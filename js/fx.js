@@ -35,7 +35,7 @@
     for (var i = 0; i < MAXP; i++) this.p[i].on = false;
     this.rings.length = this.pops.length = this.bolts.length = this.decals.length = this.corpses.length = this.flashes.length = 0;
     this.after = null; this.nicks = []; this.shieldHits = []; this.side = 1; this.trauma = 0; this.kx = this.ky = this.kvx = this.kvy = 0; this.punch = 0; this.punchV = 0; this.time = 0;
-    this.stop = 0; this.stopCool = 0; this.slowmo = 0; this.slowRate = 1;
+    this.stop = 0; this.stopCool = 0; this.slowmo = 0; this.slowRate = 1; this.panHold = 0;
     this.flash = [1, 1, 1, 0]; this.aberr = 0; this.glitch = 0; this.pulse = 0; this.danger = 0; this.boss = 0;
     this.comboHeat = 0; this.coreSq = 0; this.coreSqV = 0; this.coreFlash = 0; this.shotLights = 0;
     this.cam = { x: 0, y: this.camY, zoom: 1, rot: 0 };
@@ -180,6 +180,9 @@
           var v = this.vis(e); v.fl = 1; v.fc = ev.crit ? 1 : 0;
           this.squash(e, (ev.crit ? 0.42 : 0.2) * (e.type === 'ransom_boss' ? 0.22 : e.type === 'ddos_tank' ? 0.5 : 1), a);
         }
+        if (ev.kind === 'arc') { // 방화벽에 덴 적: 닿은 자리가 달아오르고 불똥이 바깥으로 튄다
+          this.sparks(ev.x, ev.y, a, 0.9, 9, 160, 480, 2.8, 1.3, 0.3, 0.32); this.ring(ev.x, ev.y, 4, 38, 0.2, 5, 2.6, 1.2, 0.3, 0.9); this.light(ev.x, ev.y, 120, 0.16, 1.5, 0.7, 0.15);
+        }
         if (ev.armor && !ev.crit) this.sparks(ev.x, ev.y, a, 0.5, 3, 200, 480, 2.4, 1.9, 1.0, 0.2);
         if (ev.crit) {
           this.ring(ev.x, ev.y, 4, 46, 0.2, 6, 2.4, 1.6, 0.4, 0.9);
@@ -221,7 +224,7 @@
         this.shake(0.05);
         break;
       case 'pulse':
-        c = ev.kind === 'cool' ? C.ice : ev.kind === 'boss' ? C.red : ev.kind === 'firewall' ? C.amber : C.cyan;
+        c = ev.kind === 'cool' ? C.ice : ev.kind === 'boss' ? C.red : ev.kind === 'backup' ? C.green : ev.kind === 'firewall' ? C.amber : C.cyan;
         o = this.ring(ev.x, ev.y, 40, ev.r, 0.5, 26, c[0] * 2 + 0.2, c[1] * 2 + 0.2, c[2] * 2 + 0.2, 0.95); o.sh = 1.2;
         this.ring(ev.x, ev.y, 20, ev.r * 0.82, 0.62, 9, 1.6, 1.8, 2.0, 0.6);
         for (i = 0; i < 46; i++) {
@@ -231,6 +234,9 @@
         this.light(ev.x, ev.y, ev.r * 1.25, 0.45, c[0] * 1.5, c[1] * 1.5, c[2] * 1.5);
         this.shake(ev.kind === 'boss' ? 0.4 : 0.26); this.zoomPunch(ev.kind === 'boss' ? 0.4 : 0.28); this.coreSqV += 2.4;
         if (ev.kind === 'boss') this.hitstop(36, true);
+        break;
+      case 'fizzle': // 펄스에 지워진 핑
+        this.ring(ev.x, ev.y, 4, 34, 0.24, 4, 0.6, 2.0, 2.4, 0.9); this.sparks(ev.x, ev.y, 0, Math.PI, 7, 80, 300, 1.6, 1.6, 2.4, 0.26);
         break;
       case 'blast':
         this.ring(ev.x, ev.y, 10, ev.r, 0.26, 7, 2.2, 1.2, 0.3, 0.8);
@@ -267,6 +273,12 @@
           this.light(0, 0, 420, 0.5, 0.3, 1.5, 0.8);
           this.pop({ x: 0, y: 0, up: 84, vx: 0, vy: -150, g: 190, str: '+' + Math.round(ev.amount), size: 40, rot: 0, vr: 0, r: 0.4, gg: 1.7, b: 0.9, d: 1.0, crit: true });
         } else if (ev.amount >= 1) this.pop({ x: rr(-10, 10), y: rr(-10, 10), up: 74, vx: 0, vy: -90, g: 90, str: '+' + Math.round(ev.amount), size: 22, rot: 0, vr: 0, r: 0.4, gg: 1.5, b: 0.8, d: 0.8 });
+        break;
+      case 'revive': // 백업에서 되살아남: 화면이 깨졌다가 흩어진 조각이 코어로 되감긴다
+        this.glitch = 1; this.aberr = 1.6; this.screenFlash(0.25, 1, 0.55, 0.5); this.shake(0.7); this.hitstop(60, true); this.slow(1.1, 0.3); this.zoomPunch(0.8);
+        for (i = 0; i < 70; i++) { a = rnd() * TAU; o = rr(160, 420); this.add(i % 2 ? PIXEL : EMBER, Math.cos(a) * o, Math.sin(a) * o, -Math.cos(a) * o * 2.1, -Math.sin(a) * o * 2.1, rr(0.35, 0.6), rr(6, 11), 2, 0.5, 2.4, 1.2, 1, 0.4); }
+        this.light(0, 0, 900, 0.9, 0.4, 2.2, 1.1);
+        this.pop({ x: 0, y: 0, up: 96, vx: 0, vy: -120, g: 130, str: '+' + Math.round(ev.hp), size: 54, rot: 0, vr: 0, r: 0.4, gg: 1.8, b: 0.9, d: 1.4, crit: true });
         break;
       case 'oc':
         c = { rapid_fire: C.amber, firewall: C.cyan, repair: C.green, cooling: C.ice }[ev.id] || C.cyan;

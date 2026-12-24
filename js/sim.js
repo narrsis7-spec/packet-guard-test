@@ -36,7 +36,7 @@
     var w = this.world = new PG.Physics.World({ wallX: C.WALL_X, wallY: C.WALL_Y, cell: 64, maxDebris: 900 });
     w.onHit = function (p, b, x, y, nx, ny) { return self._onHit(p, b, x, y, nx, ny); };
     w.onBounce = function (p, x, y, nx, ny, arc) { self._onBounce(p, x, y, nx, ny, arc); };
-    w.onContact = function (a, b, x, y, nx, ny, j) { self._onContact(a, b, x, y, j); };
+    w.onContact = function (a, b, x, y, nx, ny, j, arc) { if (arc) self._onArc(a, x, y, nx, ny, arc); self._onContact(a, b, x, y, j); };
 
     var hp = PG.CORE.hp * (1 + this._eff('ram'));
     this.core = { x: 0, y: 0, r: PG.CORE.r, hp: hp, maxHp: hp, hitT: 99, shield: 0 };
@@ -49,6 +49,7 @@
     this.empT = N.emp.every; this.pulseT = N.pulse.every; this.healAcc = 0; this.mineAcc = 0; this.mineT = 0;
     this.focusId = 0;
     this.hurt = {}; this.lastHit = ''; // 코어가 실제로 잃은 체력(적 종류별)과 마지막으로 때린 것
+    this.revived = false; this.graceT = 0; this._back = false; // 백업 봇의 부활: 썼는지, 남은 무적 시간, 이번 step에 되살아났는지
     this.clearT = 0; this.outroT = 0; this.bumps = 0; this.rescues = 0;
     this._id = 0; this._spawns = []; this._dead = []; this._blasts = [];
 
@@ -206,6 +207,24 @@
     return null;
   };
 
+  // 지금 눌러야 할 오버클럭과 까닭. 안내 글과 시험 손이 쓴다. 규칙은 바꾸지 않는다 → { id, why } 또는 null
+  P.advise = function () {
+    if (this.state !== 'fight' || this.outroT > 0 || this.clearT > 0) return null;
+    var self = this, hp = this.core.hp / this.core.maxHp, near = 0, n = this.enemies.length, i, e;
+    function can(id) { // 눌러도 과열되지 않을 때만 권한다
+      var o = self.oc[id], heat = self.has.hotfix ? 0 : self.ocDef[id].heat * (1 - self._eff('sink'));
+      return !(o.cd > 0) && !(o.locked > 0) && !(self.overheat > 0 && id !== 'cooling') && self.heat + heat < PG.HEAT.max;
+    }
+    for (i = 0; i < n; i++) { e = this.enemies[i]; if (hyp(e.b.x, e.b.y) - e.b.r < 230) near++; }
+    if (this.boss && this.boss.atk === 'dash' && can('firewall')) return { id: 'firewall', why: 'dash' };
+    if (hp < 0.6 && can('repair')) return { id: 'repair', why: 'hp' };
+    if (hp < 0.6 && near >= 5 && can('firewall')) return { id: 'firewall', why: 'near' };
+    if (this.rush(0.4, 9) && can('rapid_fire')) return { id: 'rapid_fire', why: 'rush' };
+    if ((this.overheat > 0 || this.heat > 62) && can('cooling')) return { id: 'cooling', why: 'heat' };
+    if (this.wave > 1 && (n >= 24 || this.boss) && can('rapid_fire')) return { id: 'rapid_fire', why: this.boss ? 'boss' : 'many' };
+    return null;
+  };
+
   // 화면 바깥 둘레의 한 점. side 0 오른쪽 1 아래 2 왼쪽 3 위
   P._edge = function (side) {
     var X = 1000, Y = 620, s = side == null ? Math.floor(this.rand() * 4) : side, u = this.rand() * 2 - 1;
@@ -326,16 +345,37 @@
 
   P._coreHit = function (dmg, x, y, src) {
     if (this.state !== 'fight' || this.outroT > 0 || this.clearT > 0) return;
-    var c = this.core, blocked = c.shield > 0, lost = blocked ? 0 : Math.min(c.hp, dmg), who = PG.HURT_SRC[src] || src;
+    var c = this.core, blocked = c.shield > 0 || this.graceT > 0, lost = blocked ? 0 : Math.min(c.hp, dmg), who = PG.HURT_SRC[src] || src;
     if (!blocked) { c.hp -= lost; c.hitT = 0; }
     if (lost > 0 && who) { this.hurt[who] = (this.hurt[who] || 0) + lost; this.lastHit = src; }
     this._ev({ t: 'coreHit', x: x, y: y, dmg: blocked ? 0 : dmg, lost: lost, hp: c.hp, blocked: blocked, src: src });
-    if (c.hp <= 0) { this.state = 'lost'; this._ev({ t: 'lost' }); }
+    if (c.hp > 0) return;
+    if (this.has.backup_bot && !this.revived) { // 백업에서 한 번 되살린다. 밀어내기는 물리 계산이 끝난 뒤에 한다
+      this.revived = this._back = true; this.graceT = N.backup.grace; c.hp = c.maxHp * N.backup.revive;
+      this._ev({ t: 'revive', hp: c.hp, src: src });
+      return;
+    }
+    this.state = 'lost'; this._ev({ t: 'lost' });
+  };
+
+  P._revive = function () {
+    this._back = false; this._wipeShots('foe');
+    this._push(N.backup.r, N.backup.blast);
+    this._ev({ t: 'pulse', x: 0, y: 0, r: N.backup.r, kind: 'backup' });
   };
 
   P._wipeShots = function (side) {
     var s = this.world.shots, i;
     for (i = 0; i < s.length; i++) if (s[i].ud.side === side) s[i].life = 0;
+  };
+
+  // 넉백 펄스: 둘레로 들어온 적 탄을 지운다
+  P._sweepShots = function (r) {
+    var s = this.world.shots, i, p;
+    for (i = 0; i < s.length; i++) {
+      p = s[i];
+      if (p.ud.side === 'foe' && p.life > 0 && hyp(p.x, p.y) < r) { p.life = 0; this._ev({ t: 'fizzle', x: p.x, y: p.y }); }
+    }
   };
 
   // 코어를 중심으로 밀어내기. 맞은 적은 잠깐 조종을 잃는다
@@ -353,9 +393,14 @@
     var u = p.ud, e = b.ud;
     if (u.side === 'foe') { if (b !== this.core.b) return false; this._coreHit(u.dmg, x, y, u.kind); return true; }
     if (b === this.core.b || !e || e.dead) return false;
-    var sp = hyp(p.vx, p.vy) || 1, k = PG.CORE.knock * (u.kind === 'drone' ? 0.5 : 1) * (u.crit ? 1.8 : 1);
+    var crit = u.crit, dmg = u.dmg;
+    if (this.has.zero_day && !e.opened && e.def.hp >= N.zeroDay.firstHp) { // 제로데이: 큰 적이 처음 맞는 탄은 반드시 치명타
+      e.opened = true;
+      if (!crit && e.type !== 'cipher') { crit = true; dmg *= PG.CORE.critMul + (this.has.overload_burst ? N.burst.critMul : 0); }
+    }
+    var sp = hyp(p.vx, p.vy) || 1, k = PG.CORE.knock * (u.kind === 'drone' ? 0.5 : 1) * (crit ? 1.8 : 1);
     this.world.impulse(b, p.vx / sp * k, p.vy / sp * k, x, y);
-    this._hurt(e, u.dmg, { x: x, y: y, nx: nx, ny: ny, crit: u.crit, kind: u.kind });
+    this._hurt(e, dmg, { x: x, y: y, nx: nx, ny: ny, crit: crit, kind: u.kind });
     return true;
   };
 
@@ -366,6 +411,14 @@
     p.ud = { side: 'ally', kind: p.ud.kind, dmg: p.ud.dmg * N.reflect.dmgMul, crit: false, tid: 0, back: true };
     p.mask = FOES; p.arcMask = 0; p.life = Math.max(p.life, 3);
     p.vx *= N.reflect.speed; p.vy *= N.reflect.speed;
+  };
+
+  // 회전 방화벽에 부딪힌 적은 데인다(튕기는 것은 물리가 한다). 법선은 적에서 벽 쪽
+  P._onArc = function (b, x, y, nx, ny, arc) {
+    var e = b.ud, k = N.reflect;
+    if (!e || e.dead || !e.def || arc.ud.kind !== 'reflect' || this.time < (e.arcT || 0)) return;
+    e.arcT = this.time + k.every;
+    this._hurt(e, this.damage() * k.touch, { x: x, y: y, nx: -nx, ny: -ny, kind: 'arc' });
   };
 
   P._onContact = function (a, b, x, y, j) {
@@ -513,6 +566,7 @@
     if (this.has.knockback_pulse && (this.pulseT -= DT) <= 1e-9) {
       this.pulseT += N.pulse.every;
       this._ev({ t: 'pulse', x: 0, y: 0, r: N.pulse.r, kind: 'card' });
+      this._sweepShots(N.pulse.r);
       this._push(N.pulse.r, N.pulse.strength, this.damage() * N.pulse.dmgMul);
     }
     for (i = 0; i < this.bots.length; i++) {
@@ -766,7 +820,7 @@
   P.step = function () {
     if (this.state !== 'fight') return;
     this.tick++; this.time = this.tick * DT; this.waveTime += DT;
-    this.core.hitT += DT; this.bumps = 0;
+    this.core.hitT += DT; this.bumps = 0; if (this.graceT > 0) this.graceT -= DT;
     if (this.combo && (this.comboT -= DT / PG.COMBO.window) <= 0) { this.combo = 0; this.comboT = 0; }
     this._stepOc();
     this._stepSpawns();
@@ -777,6 +831,7 @@
     if (this.state !== 'fight') return;
     if (this.oc.firewall.on > 0) this._shieldShots();
     this.world.step(DT);
+    if (this._back) this._revive();
     this._flush();
     this._stepPhase();
     this._count();

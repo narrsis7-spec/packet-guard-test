@@ -29,7 +29,7 @@
     crawler:    { name: '크롤러',      hp: 34,  speed: 80,  r: 26, mass: 1.6, dmg: 4,  gold: 3,  armor: 0, rest: 0.5,  acc: 420, back: 260, rest2: 1.0, aim: -170, range: 380, pingEvery: 2.4, pingSpeed: 330, pingDmg: 3, windup: 0.42 },
     ddos_tank:  { name: 'DDoS 탱커',   hp: 170, speed: 44,  r: 46, mass: 9,   dmg: 12, gold: 10, armor: 3, rest: 0.25, acc: 260, back: 150, rest2: 1.6, aim: 30 },
     cipher:     { name: '암호 블록',   hp: 45,  speed: 0,   r: 24, mass: 2.5, dmg: 1.8,  gold: 2,  armor: 2, rest: 0.6,  acc: 700, aim: 900 },
-    ransom_boss:{ name: '랜섬웨어',    hp: 3450,speed: 34,  r: 110,mass: 60,  dmg: 5, gold: 120,armor: 2, rest: 0.2,  acc: 420, aim: -60 }
+    ransom_boss:{ name: '랜섬웨어',    hp: 4400,speed: 34,  r: 110,mass: 60,  dmg: 5, gold: 120,armor: 2, rest: 0.2,  acc: 420, aim: -60 }
   };
   PG.HURT_SRC = { ping: 'crawler', key: 'ransom_boss', shock: 'ransom_boss', cipher: 'ransom_boss', bug_mini: 'bug_worm' }; // 코어를 때린 것 → 피해를 모을 적
   PG.HP_SPREAD = 0.4;                // 같은 적도 체력이 ±20% 다르다(공격력 한 칸 차이로 한 방·두 방이 확 갈리지 않게)
@@ -49,34 +49,34 @@
 
   // 카드 12장 (순서 = icons_cards 순서)
   PG.CARDS = [
-    { id: 'dual_laser',       kind: 'atk', name: '듀얼 레이저',     desc: '포탑이 하나 더 붙어 두 줄기를 동시에 쏩니다', stat: '탄 2발 · 발당 65%' },
+    { id: 'dual_laser',       kind: 'atk', name: '듀얼 레이저',     desc: '포탑이 하나 더 붙어 두 줄기를 동시에 쏩니다', stat: '탄 2발 · 발당 70%' },
     { id: 'chain_emp',        kind: 'atk', name: '연쇄 EMP',        desc: '번개가 적에게서 적으로 튀며 잠깐 멈추게 합니다', stat: '3회 튕김' },
     { id: 'rail_packet',      kind: 'atk', name: '레일 패킷',       desc: '탄이 적을 뚫고 지나가고 벽에서 한 번 튕깁니다', stat: '관통 3 · 발당 90%' },
     { id: 'overload_burst',   kind: 'atk', name: '과부하 버스트',   desc: '치명타가 자주 나고, 치명타가 작은 폭발을 일으킵니다', stat: '치명타 확률 +20%p · 치명타 피해 +20%p' },
     { id: 'slow_sandbox',     kind: 'def', name: '슬로우 샌드박스', desc: '코어 둘레에 들어온 적을 격리해 느리고 약하게 만듭니다', stat: '이동 속도 -40% · 받는 피해 +15%' },
-    { id: 'reflect_firewall', kind: 'def', name: '리플렉트 방화벽', desc: '회전하는 방화벽이 적의 핑을 각도 그대로 되돌리고, 다가오는 적도 튕겨 냅니다', stat: '적 탄 반사 · 반사 피해 5배' },
-    { id: 'backup_bot',       kind: 'def', name: '자동 백업 봇',    desc: '백업 봇이 코어를 쉬지 않고 복구합니다', stat: '초당 체력 +3' },
-    { id: 'knockback_pulse',  kind: 'def', name: '넉백 펄스',       desc: '코어가 충격파를 내보내 둘레의 적을 멀리 날려 버립니다', stat: '5초마다 발동' },
-    { id: 'gpu_mining',       kind: 'eco', name: 'GPU 마이닝',      desc: '처치 골드가 늘고, 남는 연산으로 더 빨리 쏩니다', stat: '골드 +25% · 발사 속도 +40%' },
+    { id: 'reflect_firewall', kind: 'def', name: '리플렉트 방화벽', desc: '회전하는 방화벽이 적의 핑을 되돌려 쏘고, 부딪힌 적을 튕겨 내며 태웁니다', stat: '반사 피해 5배 · 닿은 적 피해 40%' },
+    { id: 'backup_bot',       kind: 'def', name: '자동 백업 봇',    desc: '백업 봇이 코어를 쉬지 않고 복구하고, 코어가 멈추면 한 번 백업에서 되살립니다', stat: '초당 체력 +3 · 체력 30%로 부활 1회' },
+    { id: 'knockback_pulse',  kind: 'def', name: '넉백 펄스',       desc: '코어가 충격파를 내보내 날아오는 핑을 지우고 둘레의 적을 멀리 날립니다', stat: '5초마다 발동 · 피해 70%' },
+    { id: 'gpu_mining',       kind: 'eco', name: 'GPU 마이닝',      desc: '처치 골드가 늘고, 남는 연산으로 더 빨리 쏩니다', stat: '골드 +25% · 발사 속도 +50%' },
     { id: 'proxy_drone',      kind: 'eco', name: '프록시 드론',     desc: '드론이 코어를 돌며 따로 사격합니다', stat: '보조 포탑 +1' },
     { id: 'hotfix',           kind: 'eco', name: '핫픽스',          desc: '즉시 식히고, 이번 판 동안 오버클럭을 써도 발열이 없습니다. 냉각은 적을 늦추는 데 쓰세요', stat: '발열 0 · 공격력 +20% · 재사용 -30%' },
-    { id: 'zero_day',         kind: 'eco', name: '제로데이 패치',   desc: '보스의 약점을 미리 알고, 장갑과 암호를 뚫습니다', stat: '보스·탱커 피해 +40% · 장갑 무시 · 블록 체력 절반' }
+    { id: 'zero_day',         kind: 'eco', name: '제로데이 패치',   desc: '장갑과 암호를 뚫고, 큰 적에게 처음 맞힌 탄은 반드시 치명타가 됩니다', stat: '보스·탱커 피해 +40% · 장갑 무시 · 블록 체력 절반' }
   ];
   PG.CARD_KIND = { atk: '공격', def: '방어·제어', eco: '경제·특수' };
 
   PG.CARD_NUM = {
-    dual: { shotMul: 0.65 },
+    dual: { shotMul: 0.7 },
     emp: { every: 1.8, range: 620, dmgMul: 1.6, bounces: 3, jump: 260, stun: 0.35 },
     rail: { pierce: 3, shotMul: 0.9, wallBounces: 1 },
     burst: { crit: 0.20, critMul: 0.2, blastR: 95, blastMul: 0.45 },
     slow: { r: 390, mul: 0.6, hurt: 1.15 },
-    reflect: { r: 150, arcs: 3, arcLen: 1.25, spin: 0.9, dmgMul: 5, speed: 1.8 },
-    backup: { regen: 3 },
-    pulse: { every: 5, r: 420, strength: 460, dmgMul: 0.45 },
-    mining: { gold: 1.25, fire: 1.4 },
+    reflect: { r: 150, arcs: 3, arcLen: 1.25, spin: 0.9, dmgMul: 5, speed: 1.8, touch: 0.4, every: 0.5 },
+    backup: { regen: 3, revive: 0.3, grace: 1.5, r: 420, blast: 520 },
+    pulse: { every: 5, r: 420, strength: 460, dmgMul: 0.7 },
+    mining: { gold: 1.25, fire: 1.5 },
     drone: { fireRate: 2.6, dmgMul: 0.65, orbit: 135, speed: 0.9 },
     hotfix: { dmg: 1.2, cd: 0.7 },
-    zeroDay: { boss: 1.4, cipher: 0.5 }
+    zeroDay: { boss: 1.4, cipher: 0.5, firstHp: 20 }
   };
 
   // 오버클럭 4개 (순서 = icons_overclock 순서). heat: 쓸 때 오르는 발열(0~100)

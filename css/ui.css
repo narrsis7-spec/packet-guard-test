@@ -133,7 +133,7 @@ html { font-size: min(5.208333vw, 9.259259vh); }
 /* 가진 카드 */
 .b-pt { padding: .16rem 0 0 .3rem; position: relative; } .b-pt .lab b { color: var(--tx); font-size: .2rem; }
 .pts { display: flex; flex-wrap: wrap; gap: .08rem; margin-top: .06rem; } .pt { width: .64rem; height: .64rem; padding: 0; background: var(--s8); border-bottom: .04rem solid var(--k); pointer-events: auto; outline: none; } .pt img { width: 100%; height: 100%; display: block; }
-.pt:hover, .pt:focus-visible { background: var(--s7); } .pts.many { gap: .04rem; } .pts.many .pt { width: .34rem; height: .38rem; border-bottom-width: .025rem; }
+.pt:hover, .pt:focus-visible { background: var(--s7); } .pt.used { border-bottom-color: #64748B; } .pt.used img { filter: grayscale(1) brightness(.75); } .pts.many { gap: .04rem; } .pts.many .pt { width: .34rem; height: .38rem; border-bottom-width: .025rem; }
 .pt-e { position: absolute; left: .3rem; top: .56rem; color: #8494AC; font-size: .18rem; }
 .k-atk { --k: var(--am); } .k-def { --k: var(--cy); } .k-eco { --k: var(--gr); }
 
@@ -260,3 +260,9 @@ html { font-size: min(5.208333vw, 9.259259vh); }
 .foe { display: inline-flex; align-items: center; gap: .06rem; font-weight: 700; white-space: nowrap; } .foe img { width: .52rem; height: .52rem; margin: -.06rem 0; filter: brightness(1.35); } .foe em { font: 700 .17rem/1 "Noto Sans KR", "Malgun Gothic", sans-serif; padding: .04rem .07rem; color: #0A1222; background: var(--am); }
 .c-next .later { color: #94A3B8; font-size: .19rem; padding-left: .2rem; border-left: var(--hair) solid var(--s6); }
 .worst .last { display: block; font-size: .22rem; color: #fff; margin-top: .04rem; }
+/* 연속 처치 골드 배수, 남긴 오버클럭, 일시정지의 오버클럭 설명 */
+.cb-in em { font-style: normal; font-size: .2rem; font-weight: 700; color: #FFD166; }
+.worst .left { color: #FFD166; } .worst .left em { font-style: normal; font-weight: 600; color: #FFE9B8; margin-left: .12rem; }
+.pg-ui .oc-help { list-style: none; margin: .14rem 0 0; padding: .14rem .1rem 0; border-top: var(--hair) solid var(--s7); display: grid; gap: .08rem; font-size: .19rem; color: #CBD5E1; }
+.oc-help li { display: grid; grid-template-columns: .3rem .72rem 1fr; align-items: center; gap: .1rem; } .oc-help .sv { width: .28rem; height: .28rem; } .oc-help b { color: var(--tx); }
+.oc-help [data-oc=rapid_fire] .sv { color: var(--am); } .oc-help [data-oc=firewall] .sv { color: var(--cy); } .oc-help [data-oc=repair] .sv { color: var(--gr); } .oc-help [data-oc=cooling] .sv { color: #8AB4FF; }

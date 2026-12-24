@@ -55,16 +55,23 @@
       var raw = null;
       try { raw = JSON.parse(storage().getItem(PG.C.SAVE_KEY)); } catch (e) { raw = null; }
       var s = clean(raw), now = Save.now();
-      s.offlineGold = Save.offline(s, now);
-      s.gold = round(Math.min(MAX_GOLD, s.gold + s.offlineGold));
+      s.offlineGold = Save.accrue(s, now);
       Save.store(s);
       return s;
     },
 
     // 저장. 성공하면 true
     store: function (s) {
-      s.lastSeen = Save.now();
+      Save.accrue(s);
       try { storage().setItem(PG.C.SAVE_KEY, JSON.stringify(s)); return true; } catch (e) { return false; }
+    },
+
+    // 마지막으로 본 때부터 지금까지 캔 몫을 더하고 때를 옮긴다. 켜 둔 시간도 똑같이 센다. 더한 골드를 돌려준다
+    accrue: function (s, now) {
+      if (now == null) now = Save.now();
+      var g = Save.offline(s, now);
+      s.gold = round(Math.min(MAX_GOLD, s.gold + g)); s.lastSeen = now;
+      return g;
     },
 
     offline: function (s, now) {
@@ -84,6 +91,7 @@
     buy: function (s, id) {
       var u = def(id);
       if (!u) return false;
+      Save.accrue(s); // 그동안의 몫은 사기 전 단계로 센다
       var lv = s.up[id] || 0, c = Save.cost(id, lv);
       if (lv >= u.max || !(s.gold >= c)) return false;
       s.gold = round(s.gold - c);
@@ -99,17 +107,20 @@
       return u.unit.replace('{v}', String(Math.round(e * 100))).replace('{g}', e.toFixed(1));
     },
 
-    // 판이 끝났을 때(이김·전멸·그만두기) 한 번 부른다. 같은 판을 두 번 더하지 않는다
+    // 판이 끝나거나(이김·전멸·그만두기) 쪽을 떠날 때 부른다. 지난번에 더한 뒤로 늘어난 만큼만 더하므로 몇 번 불러도 되고,
+    // 떠났다가 뒤로 와서 이어 한 판도 빠지지 않는다. sim.banked = 이미 더한 것
     finish: function (s, sim) {
-      if (sim.banked) return 0;
-      sim.banked = true;
-      var won = sim.state === 'won' || sim.outroT > 0; // 보스를 잡은 직후 여운 중에 나가도 이긴 것이다
-      s.gold = round(Math.min(MAX_GOLD, s.gold + sim.gold));
-      s.runs += 1;
-      if (won) s.wins += 1;
-      s.best = Math.max(s.best, won ? PG.WAVES.length : sim.wave + 1);
+      var b = sim.banked || (sim.banked = { gold: 0, run: false, won: false, best: 0 });
+      var won = sim.state === 'won' || sim.state !== 'lost' && sim.outroT > 0; // 보스를 잡은 직후 여운 중에 나가도 이긴 것이다. 코어도 함께 멈췄으면 진 것이다
+      var add = sim.gold - b.gold, best = won ? PG.WAVES.length : sim.wave + 1;
+      if (b.run && !(add > 0) && won === b.won && best === b.best) return 0;
+      s.gold = round(Math.min(MAX_GOLD, s.gold + add));
+      if (!b.run) s.runs += 1;
+      if (won && !b.won) s.wins += 1;
+      s.best = Math.max(s.best, best);
+      b.gold = sim.gold; b.run = true; b.won = won; b.best = best;
       Save.store(s);
-      return sim.gold;
+      return add;
     }
   };
   PG.Save = Save;

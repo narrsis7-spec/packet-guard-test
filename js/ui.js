@@ -11,7 +11,7 @@
   const sec = v => { const i = Math.max(0, Math.ceil(v * 10 - 0.001)); return SEC[i] || (SEC[i] = (i / 10).toFixed(1) + '초'); };
   const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
   // 졌을 때 가장 아팠던 적에 맞춘 조언 한 줄
-  const ADVICE = { spam_bot: '떼가 붙기 전에 방화벽으로 밀어내 보세요.', bug_worm: '갈라진 조각까지 연사로 정리해 보세요.', crawler: '멀리서 쏩니다. 클릭해 먼저 잡으세요.', ddos_tank: '멀리 있을 때 클릭해 먼저 깎으세요.', ransom_boss: '암호 블록을 부수면 코어로 오는 탄이 줄어듭니다.' };
+  const ADVICE = { spam_bot: '떼가 붙기 전에 방화벽으로 밀어내 보세요.', bug_worm: '갈라진 조각까지 연사로 정리해 보세요.', crawler: '멀리서 쏩니다. 눌러서 먼저 잡으세요.', ddos_tank: '멀리 있을 때 눌러서 먼저 깎으세요.', ransom_boss: '암호 블록을 부수면 코어로 오는 탄이 줄어듭니다.' };
   const num = n => String(Math.floor(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   const mmss = t => { t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
   const el = html => { const t = D.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -153,7 +153,7 @@
           '<div class="t-wave"><div class="w-row"><span class="w-n">웨이브 <b class="num">1</b><span class="num sl">/' + waves + '</span></span><span class="w-t"></span><span class="w-p"></span><span class="w-r"><i>남은 적</i> <b class="num">0</b></span></div>' +
           '<div class="bar wbar"><i class="fl"></i></div>' +
           '<div class="bar bbar"><i class="gh"></i><i class="fl"></i>' + PG.BOSS.phases.slice(1).map(p => '<u style="left:' + p.at * 100 + '%"></u>').join('') + '<i class="fx"></i></div></div></header>' +
-          '<div class="pg-combo" data-tier="0"><div class="cb-in"><b class="num">0</b><span>연속 처치</span></div><div class="cb-t"><i></i></div></div>' +
+          '<div class="pg-combo" data-tier="0"><div class="cb-in"><b class="num">0</b><span>연속 처치</span><em></em></div><div class="cb-t"><i></i></div></div>' +
           '<div class="pg-strip" role="status"><b></b><span></span></div>' +
           '<div class="pg-hint" role="status"><span></span></div>' +
           '<footer class="pg-bot"><section class="b-hp"><div class="hp-row"><span class="lab">코어 체력</span><span class="hp-s">정상</span><span class="hp-v"><b class="num">0</b><span class="num sl">/ 0</span></span></div>' +
@@ -171,7 +171,7 @@
         gold: q('.g-n'), goldI: q('.gi'), float: q('.floats i'),
         wn: q('.w-n b'), wt: q('.w-t'), wp: q('.w-p'), wr: q('.w-r b'), wl: q('.w-r i'), wbar: q('.wbar .fl'), wave: q('.t-wave'),
         bfl: q('.bbar .fl'), bgh: q('.bbar .gh'), bfx: q('.bbar .fx'), bbar: q('.bbar'),
-        combo: q('.pg-combo'), cbIn: q('.cb-in'), cbN: q('.cb-in b'), cbT: q('.cb-t i'),
+        combo: q('.pg-combo'), cbIn: q('.cb-in'), cbN: q('.cb-in b'), cbG: q('.cb-in em'), cbT: q('.cb-t i'),
         hp: q('.b-hp'), hpN: q('.hp-v b'), hpM: q('.hp-v .sl'), hpS: q('.hp-s'), hfl: q('.hbar .fl'), hgh: q('.hbar .gh'), hsh: q('.hbar .sh'), hfx: q('.hbar .fx'),
         heat: q('.heat'), heatF: q('.tbar .fl'), heatV: q('.h-v'), ocs: q('.ocs'),
         pts: q('.pts'), ptN: q('.b-pt .lab b'), ptE: q('.pt-e'),
@@ -186,7 +186,7 @@
       this._reset();
     }
     _reset() { // 새 판이면 지난 값을 비운다
-      const c = this.c = { gold: -1, wave: -1, rem: -1, wb: -1, bmode: -1, dead: false, bp: -1, bphase: -1, bf: -1, bg: -1, combo: -1, tier: -1, ct: -1, hp: -1, max: -1, hf: -1, hg: -1, hs: '', shield: null, heat: -1, heatTxt: '', hot: null, cards: -1, floatAt: -1e9, floatSum: 0 };
+      const c = this.c = { gold: -1, wave: -1, rem: -1, wb: -1, bmode: -1, dead: false, bp: -1, bphase: -1, bf: -1, bg: -1, combo: -1, cg: null, tier: -1, ct: -1, hp: -1, max: -1, hf: -1, hg: -1, hs: '', shield: null, heat: -1, heatTxt: '', hot: null, cards: -1, floatAt: -1e9, floatSum: 0 };
       c.g1 = { v: 0, hold: 0 }; c.g2 = { v: 0, hold: 0 };
       this.e.combo.classList.remove('show'); this.e.wave.classList.remove('boss', 'down');
       this.e.pts.textContent = '';
@@ -373,7 +373,8 @@
         this._btn('resume', '이어하기', '<kbd>Space</kbd>', 'pri', true) + this._btn('restart', '다시 시작', '<kbd>R</kbd>') +
         this._btn('quit', '그만두기', '얻은 골드는 챙깁니다') +
         '<div class="ru vol"><span>볼륨</span><input type="range" aria-label="볼륨" min="0" max="100" step="1" data-act="volume" value="' + Math.round(this.vol * 100) + '" style="--v:' + this.vol + '"><b class="num vol-n">' + Math.round(this.vol * 100) + '</b>' +
-        '<button type="button" class="plate btn sm" data-act="mute"><span class="p-mute">' + (this.muted ? '소리 켜기' : '소리 끄기') + '</span></button></div></div></div>');
+        '<button type="button" class="plate btn sm" data-act="mute"><span class="p-mute">' + (this.muted ? '소리 켜기' : '소리 끄기') + '</span></button></div>' +
+        '<ul class="oc-help">' + PG.OVERCLOCKS.map(o => '<li data-oc="' + o.id + '">' + I[o.id] + '<b>' + o.name + '</b><span>' + o.desc + '</span></li>').join('') + '</ul></div></div>');
     }
 
     /* 카드 3택: 확장 카드(기판) 모양 */
@@ -415,7 +416,7 @@
       const row = (k, v, f, after) => '<div class="rs"><dt>' + k + '</dt><i></i><dd><b class="num" data-to="' + v + '" data-f="' + (f || 'n') + '">0</b>' + (after ? '<span class="num sl">' + after + '</span>' : '') + '</dd></div>';
       const buy = this._canBuy() > 0, first = d.won && this.save && this.save.wins === 1;
       const head = '<h1>' + (d.won ? '방어 성공' : '코어 정지') + '</h1>' + (first ? '<b class="first">첫 방어 성공</b>' : '') +
-        '<p>' + (d.won ? '랜섬웨어를 막아 내고 서버실을 지켰습니다.' : '웨이브 ' + w + ' 「' + PG.WAVES[w - 1].title + '」에서 코어가 멈췄습니다.') + '</p>' + (d.won ? '' : this._worst(d.hurtBy, d.lastHit));
+        '<p>' + (d.won ? '랜섬웨어를 막아 내고 서버실을 지켰습니다.' : '웨이브 ' + w + ' 「' + PG.WAVES[w - 1].title + '」에서 코어가 멈췄습니다.') + '</p>' + (d.won ? '' : this._worst(d.hurtBy, d.lastHit, d.left));
       const shop = this._btn('upgrades', '하드웨어 증설', this._shopHint(), buy ? 'big gold' : '', buy), again = this._btn('restart', '다시 시작', '<kbd>R</kbd>', buy ? '' : 'big pri', !buy);
       const n = el('<div class="scr s-result ' + (d.won ? 'won' : 'lost') + '">' + (d.won ? '<div class="rays"></div><div class="r-h">' + head + '</div>' : '') + '<div class="res"><div class="r-l">' + (d.won ? '' : head) + '<dl>' +
         row(d.won ? '막아 낸 웨이브' : '도달한 웨이브', w, 'n', '/ ' + total) + row('처치한 적', d.kills || 0) + row('최대 연속 처치', d.maxCombo || 0) + row('버틴 시간', d.time || 0, 't') + '</dl>' + this._used(d.cards) + '</div>' +
@@ -425,10 +426,10 @@
       if (d.won) n.firstChild.append(rays(), rays());
       return n;
     }
-    _worst(by, last) { // 코어를 가장 많이 깎은 적과 마지막으로 때린 적
-      let id = '', v = 0;
+    _worst(by, last, left) { // 코어를 가장 많이 깎은 적과 마지막으로 때린 적, 쓸 수 있었는데 남긴 오버클럭
+      let id = '', v = 0; if (!PG.ENEMIES[last]) last = PG.HURT_SRC[last]; // 핑·충격파는 쏜 적으로
       for (const k in by || {}) if (PG.ENEMIES[k] && by[k] > v) { id = k; v = by[k]; }
-      return Math.round(v) > 0 ? '<p class="worst">가장 큰 피해: ' + PG.ENEMIES[id].name + ' <b class="num">' + num(Math.round(v)) + '</b>' + (PG.ENEMIES[last] ? '<span class="last">마지막 공격: ' + PG.ENEMIES[last].name + '</span>' : '') + '<i>' + (ADVICE[id] || '') + '</i></p>' : '';
+      return Math.round(v) > 0 ? '<p class="worst">가장 큰 피해: ' + PG.ENEMIES[id].name + ' <b class="num">' + num(Math.round(v)) + '</b>' + (PG.ENEMIES[last] ? '<span class="last">마지막 공격: ' + PG.ENEMIES[last].name + '</span>' : '') + (left && left.length ? '<span class="last left">쓰지 않고 남긴 오버클럭 ' + left.length + '개<em>' + left.join(' · ') + '</em></span>' : '') + '<i>' + (ADVICE[id] || '') + '</i></p>' : '';
     }
     _used(cards) { // 이번 판에 쓴 패치
       if (!cards || !cards.length) return '';
@@ -527,6 +528,7 @@
         if (show) { // 끊길 때는 마지막 숫자를 남긴 채 사라진다
           let t = 0; while (t < TIER.length && cb >= TIER[t]) t++;
           if (t !== c.tier) { c.tier = t; e.combo.dataset.tier = t; }
+          const cg = sim.comboMul && sim.comboMul() > 1 ? '골드 +' + Math.round((sim.comboMul() - 1) * 100) + '%' : ''; if (cg !== c.cg) { c.cg = cg; e.cbG.textContent = cg; }
           e.cbN.textContent = cb; if (cb > c.combo) this._an(e.cbIn, 'pop', K.pop, 200);
         }
         c.combo = cb;
@@ -612,6 +614,7 @@
       cards.forEach((id, i) => {
         const k = byId(PG.CARDS, id) || { kind: 'eco', name: id };
         const n = el('<span class="pt k-' + k.kind + '" data-tip="card:' + id + '" data-id="' + id + '" tabindex="0" role="img" aria-label="' + k.name + '"><img alt="" draggable="false" src="' + this._icon('icons_cards', id) + '"></span>');
+        if (id === 'backup_bot' && this.sim && this.sim.revived) n.classList.add('used');
         e.pts.appendChild(n); if (had >= 0 && i >= had) this._an(n, 'drop', K.drop, 420, 'ease-out', { delay: 180, fill: 'backwards' });
       });
     }
@@ -689,6 +692,7 @@
           else { this._an(e.hfl, 'flash', [{ filter: 'brightness(2.4)' }, { filter: 'none' }], 180); this._an(e.hp, 'jolt', K.jolt, ev.dmg >= 10 ? 300 : 180, 'linear'); }
           break;
         case 'heal': if (ev.amount >= 5) { this._an(e.hpN, 'pop', K.pop, 340); this._an(e.hfx, 'flash', K.flash, 420); } break;
+        case 'revive': { this._an(e.hpN, 'pop', K.bigpop, 520); this._an(e.hfx, 'flash', K.flash, 700); const p = e.pts.querySelector('[data-id=backup_bot]'); if (p) { p.classList.add('used'); this._an(p, 'pop', K.bigpop, 520); } } break;
         case 'combo': this._an(e.cbIn, 'pop', K.bigpop, 460); break;
         case 'overheat': this._an(e.heat, 'jolt', K.jolt, 320, 'linear'); break;
         case 'overheatEnd': this._stripOff(); this._an(e.heatV, 'pop', K.pop, 300); break;

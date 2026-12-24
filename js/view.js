@@ -117,10 +117,11 @@
     var s = v.s, sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy), st = clamp((sp - 260) / 900, 0, 0.35), bornS = 0.55 + 0.45 * v.in, sx = (1 - s) * (1 + st) * bornS, sy = (1 + s) * (1 - st * 0.6) * bornS;
     var fl = v.fl * v.fl, slow = 1 - (e.slow == null ? 1 : e.slow);
     var r = 1.25 - slow * 0.5, g = 1.25 - slow * 0.15, bl = 1.25 + slow * 0.35; // 바닥보다 밝게 띄운다
+    var cr = e.type === 'spam_bot' && !(rim > 0) ? 1 - 0.3 * this.crowd : 1; r *= cr; g *= cr; bl *= cr; // 멀리서 떼로 올 때는 빛을 낮춰 탄과 경고를 살린다
     if (rim > 0) this.rim(this.at.frame(id, anim, at), x, y, rot, w * sx, w * sy, 2.6, 2.4, 0.75, 0.5, 0.95 * rim);
     R.sprite(1, this.at.frame(id, anim, at), x, y, rot, w * sx, w * sy, r, g, bl, 1, fl * 0.85, v.fc ? 2.2 : 1.3, v.fc ? 1.7 : 1.9, v.fc ? 0.7 : 2.1, b.r * 0.35);
     var bx = x - Math.cos(rot) * b.r, by = y - Math.sin(rot) * b.r, fl2 = 0.7 + Math.random() * 0.5;
-    if (e.type === 'spam_bot' && sp > 25) { var tl = Math.min(34, 8 + sp * 0.13) * fl2; R.line(2, bx, by, bx - Math.cos(rot) * tl, by - Math.sin(rot) * tl, 6, 2.0, 0.35, 1.0, 0.85, 0); R.line(2, bx, by, bx - Math.cos(rot) * tl * 0.5, by - Math.sin(rot) * tl * 0.5, 2.6, 2.8, 1.6, 2.2, 0.9, 0); }
+    if (e.type === 'spam_bot' && sp > 25) { var tl = Math.min(34, 8 + sp * 0.13) * fl2; R.line(2, bx, by, bx - Math.cos(rot) * tl, by - Math.sin(rot) * tl, 6, 2.0, 0.35, 1.0, 0.85 * cr * cr, 0); R.line(2, bx, by, bx - Math.cos(rot) * tl * 0.5, by - Math.sin(rot) * tl * 0.5, 2.6, 2.8, 1.6, 2.2, 0.9 * cr * cr, 0); }
     else if (e.type === 'ddos_tank') { for (var h = -1; h < 2; h += 2) R.glow(2, bx - Math.sin(rot) * h * b.r * 0.4, by + Math.cos(rot) * h * b.r * 0.4, 13 * fl2, 1.8, 0.6, 0.1, 0.5); }
     else if (e.type === 'bug_worm' || e.type === 'bug_mini') R.glow(2, x, y, b.r * 1.15, 0.16, 0.5, 0.05, 0.22 + 0.12 * Math.sin(t * 9 + v.seed * 5));
     if (st > 0.05 && e.type !== 'cipher') R.line(2, x, y, x - b.vx * 0.07, y - b.vy * 0.07, b.r * 0.8, 0.45, 0.6, 0.35, 0.3 * st * 3, 0); // 튕겨 날아가는 자취
@@ -205,7 +206,7 @@
     for (i = 0; i < l.length; i++) { o = l[i]; fire = o.fireT < this.at.animLen('proxy_drone', 'fire'); var dx = lerp(o.px, o.x, k), dy = lerp(o.py, o.y, k) + Math.sin(t * 4 + i) * 2; R.sprite(1, this.at.frame('proxy_drone', fire ? 'fire' : 'idle', fire ? o.fireT : t), dx, dy, o.a, dw, dw, 1, 1, 1, 1, 0, 1, 1, 1, 16); R.light(dx, dy, 110, 0.06, 0.4, 0.45); }
     // 백업 봇: 코어로 회복 빛줄기
     var bs = this.at.sheet('backup_bot'), bw = 22 / bs.meta.radius; l = sim.bots || [];
-    for (i = 0; i < l.length; i++) { o = l[i]; dx = lerp(o.px, o.x, k); dy = lerp(o.py, o.y, k); a = Math.atan2(-dy, -dx); if (hp < 1) R.line(2, dx, dy, Math.cos(a + Math.PI) * c.r * 0.6, Math.sin(a + Math.PI) * c.r * 0.6, 3, 0.3, 1.7, 0.8, 0.35 + 0.3 * Math.sin(t * 14), 0.1); fire = hp < 1 && bs.meta.animations.repair && sim.healAcc < this.at.animLen('backup_bot', 'repair'); /* 체력을 채우는 순간마다 집게를 움직인다 */ var bf = this.at.frame('backup_bot', fire ? 'repair' : 'idle', fire ? sim.healAcc : t); this.rim(bf, dx, dy, a, bw, bw, 1.8, 0.62, 1.0, 0.92, 0.9); R.sprite(1, bf, dx, dy, a, bw, bw, 1.3, 1.3, 1.3, 1, 0, 1, 1, 1, 13); R.light(dx, dy, 90, 0.08, 0.42, 0.2); }
+    for (i = 0; i < l.length; i++) { o = l[i]; dx = lerp(o.px, o.x, k); dy = lerp(o.py, o.y, k); a = Math.atan2(-dy, -dx); if (!sim.revived) for (var bq = 0; bq < 3; bq++) R.ring(2, dx, dy, 29, 2.6, 0.4, 2.2, 1.1, 0.85, t * 1.4 + bq * TAU / 3, t * 1.4 + bq * TAU / 3 + 1.3); /* 백업본을 지니고 있다는 고리. 쓰고 나면 사라진다 */ if (hp < 1) R.line(2, dx, dy, Math.cos(a + Math.PI) * c.r * 0.6, Math.sin(a + Math.PI) * c.r * 0.6, 3, 0.3, 1.7, 0.8, 0.35 + 0.3 * Math.sin(t * 14), 0.1); fire = hp < 1 && bs.meta.animations.repair && sim.healAcc < this.at.animLen('backup_bot', 'repair'); /* 체력을 채우는 순간마다 집게를 움직인다 */ var bf = this.at.frame('backup_bot', fire ? 'repair' : 'idle', fire ? sim.healAcc : t); this.rim(bf, dx, dy, a, bw, bw, 1.8, 0.62, 1.0, 0.92, 0.9); R.sprite(1, bf, dx, dy, a, bw, bw, 1.3, 1.3, 1.3, 1, 0, 1, 1, 1, 13); R.light(dx, dy, 90, 0.08, 0.42, 0.2); }
   };
 
   View.prototype.barriers = function (sim, t, rdt) {
@@ -249,7 +250,9 @@
       if (!foe && rail && !crit) { r = 0.9; g = 1.5; b = 2.9; }
       for (j = 0; j < n; j++) { var qx = tr[j * 2], qy = tr[j * 2 + 1], f0 = 1 - j / n, f1 = 1 - (j + 1) / n; R.line(2, px, py, qx, qy, wd * (0.2 + 0.5 * f0), r * 0.75, g * 0.75, b * 0.75, 0.7 * f0 * f0, 0.7 * f1 * f1); px = qx; py = qy; }
       if (foe) {
-        R.glow(2, x, y, p.r * 2.6, 1.6, 0.25, 0.35, 0.7); R.disc(2, x, y, p.r * 0.62, 3.0, 1.9, 1.7, 1);
+        R.glow(2, x, y, p.r * 2.6, 1.6, 0.25, 0.35, 0.7);
+        // 머리는 빛을 받지 않는 맨 위층에 어두운 테두리와 함께 그린다. 밝은 떼 위를 지나도 묻히지 않는다
+        R.disc(3, x, y, p.r * 1.45, 0.09, 0, 0.02, 0.88); R.disc(3, x, y, p.r * 1.08, 1, 0.2, 0.1, 1); R.disc(3, x, y, p.r * 0.56, 1, 0.95, 0.72, 1);
         if (u.kind === 'key') R.poly(2, x, y, this.t * 5, p.r * 1.5, 4, 2.6, 0.5, 1.4, 0.9, 0.3);
       } else {
         var a = Math.atan2(p.vy, p.vx), cx = Math.cos(a), cy = Math.sin(a), L = rail ? 22 : drone ? 9 : 14;
@@ -270,7 +273,7 @@
     for (i = 0; i < 4; i++) {
       s = S[i]; s.a += ((s.n >= 8 ? 1 : 0) - s.a) * Math.min(1, rdt * 7); if (s.n) { s.lx = s.x / s.n; s.ly = s.y / s.n; } if (s.a < 0.02 || s.lx == null) continue;
       var d = i * Math.PI / 2, blink = 0.45 + 0.55 * Math.max(0, Math.sin(t * 13)), x = clamp(s.lx, -X + 80, X - 80), y = clamp(s.ly, -Y + 80, Y - 80), dx = Math.cos(d), dy = Math.sin(d);
-      if (dx) x = Math.round(dx) * (X - 46); else y = Math.round(dy) * (Y - 46);
+      if (i % 2 === 0) x = Math.round(dx) * (X - 46); else y = Math.round(dy) * (Y - 46);
       this.R.light(x, y, 260, 0.9 * s.a * blink, 0.12 * s.a, 0.1 * s.a);
       for (var j = 0; j < 3; j++) { var q = (j - 1) * 24 - 8 * Math.sin(t * 9), cx = x - dx * q, cy = y - dy * q, al = s.a * (j === (Math.floor(t * 9) % 3) ? 1 : 0.4); this.R.line(2, cx - dx * 13, cy - dy * 13, cx + dy * 24, cy + dx * 24, 6, 2.6, 0.55, 0.25, al); this.R.line(2, cx - dx * 13, cy - dy * 13, cx - dy * 24, cy - dx * 24, 6, 2.6, 0.55, 0.25, al); }
     }
