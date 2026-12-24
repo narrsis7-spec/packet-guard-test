@@ -97,7 +97,8 @@
       case 'bounce': A.play('bounce', { x: x, gain: ev.arc ? 1 : 0.6 }); break;
       case 'chain': A.play('emp', { x: x }); break;
       case 'pulse': A.play('pulse', { x: x }); break;
-      case 'blast': A.play('blast', { x: x, gain: 0.6 }); break;
+      case 'blast': A.play('blast', ev.kind === 'boom' ? { x: x, gain: 0.32, pitch: 5 } : { x: x, gain: 0.6 }); break;
+      case 'lastStand': A.play('ocFirewall'); A.play('unlock'); A.duck(0.6, 0.7); break;
       case 'ping': A.play('ping', { x: x }); break;
       case 'coreHit': A.play(ev.blocked ? 'block' : 'coreHit', { x: x, gain: ev.blocked ? 0.8 : Math.min(1.2, 0.6 + ev.dmg / 20) }); if (!ev.blocked && ev.dmg > 10) A.duck(0.35, 0.35); break;
       case 'heal': if (ev.kind === 'repair') A.play('heal'); break;
@@ -122,10 +123,11 @@
     }
   }
   function banner(ev) {
-    if (ev.t === 'wave') ui.banner({ title: '웨이브 ' + (ev.n + 1), sub: PG.WAVES[ev.n].title, kind: 'wave' });
+    if (ev.t === 'wave') ui.banner({ title: '웨이브 ' + (ev.n + 1), sub: sim.power().say ? '화력 ' + PG.POWER.indexOf(sim.power()) + '단계 · ' + sim.power().say : PG.WAVES[ev.n].title, kind: 'wave' });
     else if (ev.t === 'bossSpawn') ui.banner({ title: '경고 · 랜섬웨어', sub: '암호 블록이 탄을 막습니다', kind: 'boss' });
     else if (ev.t === 'bossPhase') ui.banner(ev.phase === 1 ? { title: '버튼 암호화', sub: '잠긴 오버클럭은 잠시 쓸 수 없습니다', kind: 'boss' } : { title: '돌진', sub: '붉은 길이 보이면 방화벽을 켜세요', kind: 'boss' });
     else if (ev.t === 'waveClear' && ev.n < PG.WAVES.length - 1) ui.banner({ title: '방어 성공', sub: '패치를 고르세요', kind: 'clear' });
+    else if (ev.t === 'lastStand') ui.banner({ title: '비상 차단', sub: '떼를 밀어내고 오버클럭을 모두 채웠습니다', kind: 'clear' });
     else if (ev.t === 'revive') ui.banner({ title: '백업 복구', sub: '코어를 되살렸습니다. 이번 판에 한 번뿐입니다', kind: 'clear' });
     else if (ev.t === 'overheat') ui.banner({ title: '과열', sub: '발사가 느려집니다. 냉각을 누르세요', kind: 'warn' });
   }

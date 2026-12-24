@@ -128,9 +128,15 @@
     if (e.type === 'ddos_tank') { R.light(x, y, 130, 0.35, 0.09, 0.03); if (this.zero) this.weak(x, y, b.r * 0.6, t); }
     if (e.type === 'crawler' && anim === 'attack') R.glow(2, x + Math.cos(rot) * b.r * 1.5, y + Math.sin(rot) * b.r * 1.5, 12 + e.atkT * 34, 1.7, 0.6, 2.4, 0.7);
     if (e.stun > 0) for (var i = 0; i < 2; i++) { var a = Math.random() * TAU, q = b.r * 1.1; R.line(2, x + Math.cos(a) * q, y + Math.sin(a) * q, x + Math.cos(a + 0.7) * q, y + Math.sin(a + 0.7) * q, 2.4, 0.9, 1.6, 3, 0.8); }
+    if (e.elite) this.elite(e, x, y, t);
     if (e.focus) this.reticle(x, y, b.r * 1.55, t);
   };
 
+  // 정예 변종: 붉은 이중 고리와 뒤로 끌리는 불길로 보통 적과 구별한다
+  View.prototype.elite = function (e, x, y, t) {
+    var R = this.R, b = e.b, i, a; for (i = 0; i < 3; i++) { a = t * 2.4 + i * TAU / 3; R.ring(2, x, y, b.r * 1.22, 4, 3, 0.5, 0.15, 0.95, a, a + 1.3); }
+    R.line(2, x, y, x - b.vx * 0.42, y - b.vy * 0.42, b.r * 0.9, 1.6, 0.4, 0.08, 0.55, 0); R.light(x, y, 190, 0.9, 0.2, 0.06);
+  };
   // 그림 모양 그대로의 밝은 테두리: 한 가지 색으로 칠한 그림을 네 방향으로 조금씩 밀어 밑에 깐다
   View.prototype.rim = function (f, x, y, rot, w, h, d, r, g, b, a) {
     for (var i = 0; i < 4; i++) { var q = i * TAU / 4 + TAU / 8; this.R.sprite(1, f, x + Math.cos(q) * d, y + Math.sin(q) * d, rot, w, h, 1, 1, 1, a, 1, r, g, b); }

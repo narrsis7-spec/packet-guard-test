@@ -239,6 +239,7 @@
         this.ring(ev.x, ev.y, 4, 34, 0.24, 4, 0.6, 2.0, 2.4, 0.9); this.sparks(ev.x, ev.y, 0, Math.PI, 7, 80, 300, 1.6, 1.6, 2.4, 0.26);
         break;
       case 'blast':
+        if (ev.kind === 'boom') { this.boom(ev); break; }
         this.ring(ev.x, ev.y, 10, ev.r, 0.26, 7, 2.2, 1.2, 0.3, 0.8);
         this.add(GLOW, ev.x, ev.y, 0, 0, 0.16, ev.r * 0.4, ev.r * 0.8, 1.3, 0.6, 0.15, 0.55, 0);
         this.sparks(ev.x, ev.y, 0, Math.PI, 12, 160, 480, 2.8, 1.7, 0.5, 0.3);
@@ -280,6 +281,9 @@
         this.light(0, 0, 900, 0.9, 0.4, 2.2, 1.1);
         this.pop({ x: 0, y: 0, up: 96, vx: 0, vy: -120, g: 130, str: '+' + Math.round(ev.hp), size: 54, rot: 0, vr: 0, r: 0.4, gg: 1.8, b: 0.9, d: 1.4, crit: true });
         break;
+      case 'lastStand': // 비상 차단: 아슬아슬한 순간을 늘려 보여 준다
+        this.screenFlash(1, 0.62, 0.15, 0.45); this.shake(0.7); this.hitstop(60, true); this.slow(0.9, 0.35); this.zoomPunch(0.7); this.aberr = 1.2;
+        this.light(0, 0, 900, 0.7, 2.2, 1.3, 0.35); break;
       case 'oc':
         c = { rapid_fire: C.amber, firewall: C.cyan, repair: C.green, cooling: C.ice }[ev.id] || C.cyan;
         this.zoomPunch(0.35); this.coreSqV += 4; this.shake(0.14);
@@ -330,6 +334,16 @@
     }
   };
 
+  // 처치 폭발. 한 화면에 수십 개가 이어질 수 있어 먼저 온 몇 개만 다 그리고 나머지는 고리만 그린다
+  Fx.prototype.boom = function (ev) {
+    var n = this.boomN = (this.boomN || 0) + 1, k = ev.r / 90; if (n > 14) return;
+    this.ring(ev.x, ev.y, ev.r * 0.25, ev.r, 0.24, 6 * k, 2.4, 1.2, 0.35, 0.75);
+    if (n > 6) return;
+    this.add(GLOW, ev.x, ev.y, 0, 0, 0.15, ev.r * 0.35, ev.r * 0.75, 1.5, 0.6, 0.15, 0.5, 0);
+    this.sparks(ev.x, ev.y, 0, Math.PI, 6, 200, 520, 2.8, 1.5, 0.4, 0.26);
+    this.light(ev.x, ev.y, ev.r * 1.8, 0.18, 0.9, 0.45, 0.12); this.shake(0.03 + 0.03 * k);
+  };
+
   Fx.prototype.find = function (sim, id) {
     var l = sim.enemies; for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null;
   };
@@ -376,7 +390,7 @@
   // ---------- 갱신. gdt=게임 시간, rdt=실제 시간 ----------
   Fx.prototype.update = function (gdt, rdt, sim) {
     var i, o, k, n = 0;
-    this.time += rdt;
+    this.time += rdt; this.boomN = 0;
     if (this.stopCool > 0) this.stopCool -= rdt;
     for (i = 0; i < MAXP; i++) {
       o = this.p[i]; if (!o.on) continue;

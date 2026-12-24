@@ -49,7 +49,7 @@
     this.empT = N.emp.every; this.pulseT = N.pulse.every; this.healAcc = 0; this.mineAcc = 0; this.mineT = 0;
     this.focusId = 0;
     this.hurt = {}; this.lastHit = ''; // 코어가 실제로 잃은 체력(적 종류별)과 마지막으로 때린 것
-    this.revived = false; this.graceT = 0; this._back = false; // 백업 봇의 부활: 썼는지, 남은 무적 시간, 이번 step에 되살아났는지
+    this.revived = false; this.stood = false; this._stand = false; this.graceT = 0; this._back = false; // 백업 봇의 부활: 썼는지, 남은 무적 시간, 이번 step에 되살아났는지
     this.clearT = 0; this.outroT = 0; this.bumps = 0; this.rescues = 0;
     this._id = 0; this._spawns = []; this._dead = []; this._blasts = [];
 
@@ -64,7 +64,8 @@
   P._ev = function (e) { this.events.push(e); };
 
   // ── 능력치 ─────────────────────────────────────────────
-  P.damage = function () { return PG.CORE.damage * (1 + this._eff('cpu')) * (this.has.hotfix ? N.hotfix.dmg : 1); };
+  P.power = function () { return PG.POWER[Math.min(this.cards.length, PG.POWER.length - 1)]; }; // 화력 단계
+  P.damage = function () { return PG.CORE.damage * (1 + this._eff('cpu')) * this.power().dmg * (this.has.hotfix ? N.hotfix.dmg : 1); };
   // 주포와 드론에 함께 걸리는 발사 속도 배수
   P._rateMul = function () {
     return (this.has.gpu_mining ? N.mining.fire : 1) *
@@ -218,10 +219,10 @@
     for (i = 0; i < n; i++) { e = this.enemies[i]; if (hyp(e.b.x, e.b.y) - e.b.r < 230) near++; }
     if (this.boss && this.boss.atk === 'dash' && can('firewall')) return { id: 'firewall', why: 'dash' };
     if (hp < 0.6 && can('repair')) return { id: 'repair', why: 'hp' };
-    if (hp < 0.6 && near >= 5 && can('firewall')) return { id: 'firewall', why: 'near' };
+    if (hp < 0.8 && near >= 7 && can('firewall') || hp < 0.6 && near >= 5 && can('firewall')) return { id: 'firewall', why: 'near' };
     if (this.rush(0.4, 9) && can('rapid_fire')) return { id: 'rapid_fire', why: 'rush' };
-    if ((this.overheat > 0 || this.heat > 62) && can('cooling')) return { id: 'cooling', why: 'heat' };
-    if (this.wave > 1 && (n >= 24 || this.boss) && can('rapid_fire')) return { id: 'rapid_fire', why: this.boss ? 'boss' : 'many' };
+    if ((this.overheat > 0 || this.heat > 62 || hp < 0.6 && this.heat > 40) && can('cooling')) return { id: 'cooling', why: 'heat' };
+    if ((n >= 24 || this.boss) && can('rapid_fire')) return { id: 'rapid_fire', why: this.boss ? 'boss' : 'many' };
     return null;
   };
 
@@ -242,7 +243,7 @@
         if (type === 'ransom_boss') { this._spawnBoss(); continue; }
         if (g.pattern === 'cluster') { x = s.spot.x + (this.rand() - 0.5) * 200; y = s.spot.y + (this.rand() - 0.5) * 200; }
         else { p = this._edge(g.pattern === 'side' ? s.spot.s : null); x = p.x; y = p.y; }
-        this._spawn(type, x, y);
+        this._spawn(type, x, y, g.elite ? { elite: g.elite } : null);
       }
     }
   };
@@ -253,11 +254,12 @@
   P._spawn = function (type, x, y, o) {
     o = o || {};
     var d = PG.ENEMIES[type], wv = PG.WAVES[this.wave], hp = d.hp * (type === 'ransom_boss' ? 1 : (wv.hp || 1) * (1 + (this.rand() - 0.5) * PG.HP_SPREAD));
+    var el = o.elite ? PG.ELITE[o.elite] : null; if (el) hp *= el.hp;
     var boss = type === 'ransom_boss', cipher = type === 'cipher';
     var group = boss ? G.BOSS : cipher ? G.CIPHER : G.ENEMY;
     var e = {
       id: ++this._id, type: type, def: d, b: null, hp: hp, maxHp: hp, hitT: 99, stun: 0, slow: 1, atkT: 99,
-      a: Math.atan2(-y, -x), born: this.time, phase: 0, focus: false,
+      elite: o.elite || null, haste: el ? el.speed : 1, a: Math.atan2(-y, -x), born: this.time, phase: 0, focus: false,
       dead: false, dmg: d.dmg * (wv.dmg || 1), bite: 0, recoil: 0, out: 0, pend: 0,
       side: (this.rand() < 0.88 ? 1 : -1) * this.swirl, seed: this.rand() * TAU,
       lunge: 0, ring: 150 + this.rand() * 130, ping: d.pingEvery ? d.pingEvery * (0.5 + this.rand() * 0.6) : 0
@@ -293,11 +295,11 @@
     var i, k, list, f, e;
     for (i = 0; i < this._blasts.length; i++) {
       f = this._blasts[i];
-      this._ev({ t: 'blast', x: f.x, y: f.y, r: N.burst.blastR });
-      list = this.world.blast(f.x, f.y, N.burst.blastR, 130, FOES);
+      this._ev({ t: 'blast', x: f.x, y: f.y, r: f.r || N.burst.blastR, kind: f.kind || 'burst' });
+      list = this.world.blast(f.x, f.y, f.r || N.burst.blastR, f.push || 130, FOES);
       for (k = 0; k < list.length; k++) {
         e = list[k].b.ud;
-        if (e !== f.skip && !e.dead) this._hurt(e, f.dmg, { kind: 'burst' });
+        if (e !== f.skip && !e.dead) this._hurt(e, f.dmg, { kind: f.kind || 'burst' });
       }
     }
     this._blasts.length = 0;
@@ -317,9 +319,11 @@
     this.kills++; this.combo++; this.comboT = 1;
     this.maxCombo = Math.max(this.maxCombo, this.combo);
     if (this.combo === 5 || this.combo % 10 === 0) this._ev({ t: 'combo', n: this.combo });
-    var gold = d.gold * (this.has.gpu_mining ? N.mining.gold : 1) * this.comboMul();
+    var gold = d.gold * (e.elite ? PG.ELITE[e.elite].gold : 1) * (this.has.gpu_mining ? N.mining.gold : 1) * this.comboMul();
     this.gold += gold;
-    this._ev({ t: 'kill', x: x, y: y, vx: vx, vy: vy, type: e.type, r: b.r, combo: this.combo, gold: gold, crit: e.crit, a: e.a });
+    this._ev({ t: 'kill', x: x, y: y, vx: vx, vy: vy, type: e.type, r: b.r, combo: this.combo, gold: gold, crit: e.crit, a: e.a, elite: e.elite });
+    var bm = this.power().boom; // 화력 단계: 처치한 자리가 터지고, 거기 휘말려 죽은 적도 다음 순간 터진다
+    if (bm && !this.outroT && e !== this.boss) this._blasts.push({ x: x, y: y, r: bm.r * (e.elite ? PG.ELITE[e.elite].boom : 1), dmg: this.damage() * bm.mul, push: bm.push, kind: 'boom', skip: e });
     if (d.split && !this.outroT) {
       this._ev({ t: 'split', x: x, y: y, n: d.split });
       for (i = 0; i < d.split; i++) {
@@ -349,6 +353,11 @@
     if (!blocked) { c.hp -= lost; c.hitT = 0; }
     if (lost > 0 && who) { this.hurt[who] = (this.hurt[who] || 0) + lost; this.lastHit = src; }
     this._ev({ t: 'coreHit', x: x, y: y, dmg: blocked ? 0 : dmg, lost: lost, hp: c.hp, blocked: blocked, src: src });
+    if (!this.stood && lost > 0 && c.hp < c.maxHp * PG.LAST_STAND.at) { // 비상 차단. 한 방에 0이 되는 것도 한 번은 버틴다. 밀어내기는 물리 계산이 끝난 뒤에 한다
+      this.stood = this._stand = true; this.graceT = Math.max(this.graceT, PG.LAST_STAND.grace); c.hp = Math.max(c.hp, c.maxHp * 0.1);
+      this._ev({ t: 'lastStand', hp: c.hp, src: src });
+      return;
+    }
     if (c.hp > 0) return;
     if (this.has.backup_bot && !this.revived) { // 백업에서 한 번 되살린다. 밀어내기는 물리 계산이 끝난 뒤에 한다
       this.revived = this._back = true; this.graceT = N.backup.grace; c.hp = c.maxHp * N.backup.revive;
@@ -356,6 +365,14 @@
       return;
     }
     this.state = 'lost'; this._ev({ t: 'lost' });
+  };
+
+  P._lastStand = function () {
+    var L = PG.LAST_STAND, i, o;
+    this._stand = false; this._wipeShots('foe'); this._push(L.r, L.push);
+    this.heat = 0; if (this.overheat > 0) { this.overheat = 0; this._ev({ t: 'overheatEnd' }); }
+    for (i in this.oc) { o = this.oc[i]; o.locked = 0; if (o.cd > 0) { o.cd = 0; this._ev({ t: 'ocReady', id: i }); } }
+    this._ev({ t: 'pulse', x: 0, y: 0, r: L.r, kind: 'firewall' });
   };
 
   P._revive = function () {
@@ -474,7 +491,7 @@
     var r = this._roll(base), sp = PG.CORE.shotSpeed, rail = kind === 'rail';
     this.world.addShot({
       x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: kind === 'drone' ? 5 : PG.CORE.shotR, mask: FOES, arcMask: 0,
-      pierce: rail ? N.rail.pierce : 0, bounces: rail ? N.rail.wallBounces : 0, life: PG.CORE.range / sp * (rail ? 1.8 : 1),
+      pierce: (rail ? N.rail.pierce : 0) + this.power().pierce, bounces: rail ? N.rail.wallBounces : 0, life: PG.CORE.range / sp * (rail ? 1.8 : 1),
       ud: { side: 'ally', kind: kind, dmg: r.dmg, crit: r.crit, tid: tid }
     });
     this._ev({ t: 'shot', x: x + Math.cos(a) * muzzle, y: y + Math.sin(a) * muzzle, a: a, kind: kind });
@@ -617,7 +634,7 @@
       if (e.bite > 0) e.bite -= dt;
       if (e.stun > 0) { e.stun -= DT; this._steer(e, 0, 0, 500); continue; }
 
-      sp = e.def.speed * e.slow * (1 + late * 0.6); acc = e.def.acc;
+      sp = e.def.speed * e.slow * (1 + late * 0.6) * e.haste; acc = e.def.acc * e.haste;
       tx = -uy * e.side; ty = ux * e.side; // 코어를 도는 방향
       if (gap < 4 && e.bite <= 0) { this._bite(e, ux, uy); continue; }
       if (e.recoil > 0) {
@@ -638,7 +655,7 @@
           r = e.ring * (1 + this.enemies.length / 150); // 붐비면 넓게 돈다
           if (d > r + 40) { this._go(e, ux, uy, 0.28 * e.side + 0.2 * Math.sin(this.time * 1.7 + e.seed), sp, acc); break; }
           e.wait = (e.wait || 0) + dt;
-          if (e.wait > e.def.circle * (0.4 + e.seed / TAU) * (1 - late * 0.6)) { e.wait = 0; e.lunge = 2.2; break; }
+          if (e.wait > e.def.circle * (PG.WAVES[this.wave].circle || 1) * (0.4 + e.seed / TAU) * (1 - late * 0.6)) { e.wait = 0; e.lunge = 2.2; break; }
           w = clamp((d - r) / 60, -1, 1);
           this._steer(e, (tx + ux * w) * sp, (ty + uy * w) * sp, acc);
           e.a = turn(e.a, Math.atan2(ty + uy * 0.7, tx + ux * 0.7), 9 * dt);
@@ -831,6 +848,7 @@
     if (this.state !== 'fight') return;
     if (this.oc.firewall.on > 0) this._shieldShots();
     this.world.step(DT);
+    if (this._stand) this._lastStand();
     if (this._back) this._revive();
     this._flush();
     this._stepPhase();
@@ -877,6 +895,7 @@
     if (this.remaining === 0 && !this.boss) {
       this.clearT = PG.CLEAR_TIME; this._wipeShots('foe');
       this._ev({ t: 'waveClear', n: this.wave });
+      this._heal(this.core.maxHp * PG.WAVE_HEAL, 'wave');
       var g = PG.WAVES[this.wave].bonus || 0;
       if (g) { this.gold += g; this._ev({ t: 'gold', amount: g, x: 0, y: -PG.CORE.r, kind: 'wave' }); }
     }

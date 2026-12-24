@@ -381,6 +381,8 @@
     _cards(d) {
       this._cardAt = performance.now(); this._picked = false;
       const offer = d.offer || [], w = d.sim ? d.sim.wave : -1, next = PG.WAVES[w + 1];
+      const pw = PG.POWER[Math.min((d.sim ? d.sim.cards.length : 0) + 1, PG.POWER.length - 1)], pn = PG.POWER.indexOf(pw); // 고르면 오를 화력 단계
+      const pow = '<p class="pow"><b>화력 ' + pn + '단계</b> 공격력 +' + Math.round((pw.dmg - 1) * 100) + '% · ' + pw.say + '</p>';
       const sub = next ? '<p>웨이브 ' + (w + 1) + ' 방어 성공 · 다음은 「' + next.title + '」</p>' : '';
       const html = offer.map((id, i) => {
         const c = byId(PG.CARDS, id) || { id, kind: 'eco', name: id, desc: '', stat: '' };
@@ -391,7 +393,7 @@
           '<strong>' + c.name + '</strong><span class="c-d">' + c.desc + '</span><span class="c-s">' + (c.stat.length > 18 ? c.stat.replace(' · ', '<br>') : c.stat) + '</span></span><i class="pins"></i><i class="fx"></i></span>' +
           '<span class="face back"><span class="pcb"></span><i class="pins"></i></span></span></span></button>';
       }).join('');
-      return el('<div class="scr s-cards"><div class="c-h"><h1>패치를 하나 고르세요</h1>' + sub + this._foes(w + 1) + '</div><div class="deck">' + html + '</div><p class="c-help k-only"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 또는 클릭</p></div>');
+      return el('<div class="scr s-cards"><div class="c-h"><h1>패치를 하나 고르세요</h1>' + sub + pow + this._foes(w + 1) + '</div><div class="deck">' + html + '</div><p class="c-help k-only"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 또는 클릭</p></div>');
     }
     _foes(n) { // 다음 웨이브에 나올 적과, 그 뒤에 처음 나올 적(카드를 고를 근거)
       const W = PG.WAVES, first = {}, name = t => PG.ENEMIES[t].name;
