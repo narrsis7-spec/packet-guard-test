@@ -8,7 +8,6 @@
   var fps = 60, frameMs = 16.7, simMs = 0, drawMs = 0, noStop = false, hudState = {}, raf = 0;
 
   var compact = false; // 좁은 화면 배치인지
-  var tip = 0; // 처음 하는 사람 안내 단계
   function seed() { return (Math.random() * 4294967296) >>> 0; }
 
   function boot() {
@@ -51,7 +50,7 @@
   }
   function home() { bank(); sim = null; newDemo(); fx.reset(); mode = 'title'; view.quiet = true; fx.panTo = fx.panX = compact ? 0 : -400; ui.screen('title', { save: save }); audio.music('title'); }
   function start() {
-    bank(); save.offlineGold = 0; fx.reset(); view.shieldA = 0; sim = new PG.Sim({ seed: seed(), up: save.up }); demo = null; tip = 0; view.quiet = false; saved = false; acc = 0; wait = 0; comboBase = 0;
+    bank(); save.offlineGold = 0; fx.reset(); view.shieldA = 0; sim = new PG.Sim({ seed: seed(), up: save.up }); demo = null; say.left = 0; told = {}; mark = 0; tapped = false; view.quiet = false; saved = false; acc = 0; wait = 0; comboBase = 0;
     mode = 'fight'; fx.panTo = 0; ui.screen('fight', {}); audio.music('fight');
   }
   // 이번 판 골드를 저장에 더한다(한 판에 한 번만)
@@ -129,16 +128,36 @@
     else if (ev.t === 'waveClear' && ev.n < PG.WAVES.length - 1) ui.banner({ title: '방어 성공', sub: '패치를 고르세요', kind: 'clear' });
     else if (ev.t === 'overheat') ui.banner({ title: '과열', sub: '발사가 느려집니다. 냉각을 누르세요', kind: 'warn' });
   }
-  // 처음 두 판 동안의 짧은 안내
+  // 처음 두 판 동안의 짧은 안내. 한 번에 하나만 띄우고, 더 급한 것(p가 큰 것)만 앞의 글을 밀어낸다
+  var say = { id: '', p: 0, left: 0 }, told = {}, mark = 0, tapped = false;
+  function tell(h, p) { if (say.left > 0 && p <= say.p) return false; say.id = h.id || ''; say.p = p; say.left = h.sec; ui.hint(h); return true; }
+  function hush() { if (say.left > 0) { say.left = 0; ui.hint(null); } }
   function watch(ev) {
-    if (!ui.hint) return;
-    if (ev.t === 'bossAttack' && ev.kind === 'dash' && usable('firewall')) ui.hint({ id: 'firewall', text: '돌진! ' + ui.key(2) + '방화벽', sec: 1.6 });
+    if (ev.t === 'bossAttack' && ev.kind === 'dash' && usable('firewall')) tell({ id: 'firewall', text: '돌진! ' + ui.key(2) + '방화벽', sec: 1.6 }, 4);
+    if (ev.t === 'oc' && ev.id === say.id) hush();
     if (save.runs > 1) return;
-    if (ev.t === 'oc' && ev.id === 'rapid_fire' && tip < 1) tip = 1; // 이미 써 봤으면 알려 주지 않는다
-    if (tip < 1 && (ev.t === 'coreHit' || (ev.t === 'kill' && sim.time > 9))) { tip = 1; ui.hint({ id: 'rapid_fire', text: ui.key(1) + '연사를 눌러 보세요', sec: 5 }); }
-    else if (ev.t === 'wave' && ev.n === 1 && tip < 2) { tip = 2; ui.hint({ text: '적을 ' + (ui.keys ? '클릭하면' : '누르면') + ' 포탑이 그 적을 먼저 쏩니다', sec: 5 }); }
-    else if (ev.t === 'coreHit' && tip < 3 && ev.hp > 0 && ev.hp < sim.core.maxHp * 0.6 && (usable('repair') || usable('firewall'))) { tip = 3; ui.hint(usable('repair') ? { id: 'repair', text: ui.key(3) + '수리로 체력을 되돌리세요', sec: 3.5 } : { id: 'firewall', text: ui.key(2) + '방화벽으로 막으세요', sec: 3.5 }); }
-    else if (ev.t === 'bossSpawn' && tip < 4) { tip = 4; ui.hint({ id: 'firewall', text: '붉은 탄(핑)이 쏟아지면 ' + ui.key(2) + '방화벽을 켜세요', sec: 6 }); }
+    if (ev.t === 'coreHit' && !told.fix && ev.hp > 0 && ev.hp < sim.core.maxHp * 0.6 && (usable('repair') || usable('firewall'))) told.fix = tell(usable('repair') ? { id: 'repair', text: ui.key(3) + '수리로 체력을 되돌리세요', sec: 3.5 } : { id: 'firewall', text: ui.key(2) + '방화벽으로 막으세요', sec: 3.5 }, 3);
+    else if (ev.t === 'bossSpawn') tell({ id: 'firewall', text: '붉은 탄(핑)이 쏟아지면 ' + ui.key(2) + '방화벽을 켜세요', sec: 6 }, 3);
+  }
+  // 전장 아래 가운데에 뜨는 안내 글에 가려질 자리인지
+  function under(b) { var down = -(b.x * view.ux + b.y * view.uy), side = Math.abs(b.x * view.uy - b.y * view.ux); return side < 420 && down > (Math.abs(view.uy) > 0.5 ? C.WALL_Y : C.WALL_X) - 260; }
+  // 사건이 아니라 때를 보고 띄우는 안내: 적 누르기(1웨이브), 떼가 오기 직전의 연사(1~2웨이브)
+  function guide(s, rdt) {
+    say.left -= rdt;
+    if (save.runs > 1 || s.wave > 1) { mark = 0; return; }
+    if (!told.focus && s.wave === 0) {
+      if (tapped) { told.focus = true; mark = 0; hush(); tell({ text: '좋아요. 포탑이 그 적부터 쏩니다', sec: 2.2 }, 1); }
+      else if (s.waveTime > 12.5) { told.focus = true; mark = 0; }
+      else if (s.waveTime > 1.8) {
+        var l = s.enemies, m = null, d, bd = 0, i;
+        for (i = 0; i < l.length; i++) { if (l[i].dead || Math.abs(l[i].b.x) > C.WALL_X - 40 || Math.abs(l[i].b.y) > C.WALL_Y - 40) continue; if (l[i].id === mark) { m = l[i]; break; } d = Math.hypot(l[i].b.x, l[i].b.y); if (under(l[i].b)) d *= 0.01; if (d > bd) { bd = d; m = l[i]; } }
+        mark = m ? m.id : 0; // 표시한 적이 죽으면 가장 먼 적으로 옮긴다
+        if (m && !told.mark) told.mark = tell({ text: '표시된 적을 ' + (ui.keys ? '클릭하세요' : '누르세요'), sec: 8 }, 1);
+      }
+    } else {
+      mark = 0; var r = usable('rapid_fire') && s.rush(0.4, 9);
+      if (r && told.rush !== s.wave + '/' + r.t && tell({ id: 'rapid_fire', text: '몰려옵니다! ' + ui.key(1) + '연사', sec: 4 }, 2)) told.rush = s.wave + '/' + r.t;
+    }
   }
   function usable(id) { var o = sim.oc[id]; return !(o.cd > 0) && !(o.locked > 0) && !(sim.overheat > 0 && id !== 'cooling'); }
   function drain(s, loud) {
@@ -181,6 +200,7 @@
       var t1 = performance.now();
       var fgdt = fx.stop > 0 && !noStop ? rdt * 0.06 : gdt;
       fx.update(mode === 'pause' ? 0 : fgdt, mode === 'pause' ? 0 : rdt, s);
+      view.mark = sim && (mode === 'fight' || mode === 'pause') ? mark : 0;
       view.draw(s, mode === 'fight' || mode === 'title' || mode === 'upgrades' && !sim || mode === 'pause' ? Math.min(1, acc / DT) : 1, mode === 'pause' ? 0 : fgdt, rdt);
       drawMs += (performance.now() - t1 - drawMs) * 0.1;
       if (sim) audio.intensity(Math.min(1, 0.15 + sim.wave * 0.1 + Math.min(0.35, sim.enemies.length / 90) + fx.comboHeat * 0.35));
@@ -194,7 +214,7 @@
 
   // 판의 상태 변화: 카드·결과 화면은 여운을 둔 뒤 띄운다
   function flow(s, rdt) {
-    if (s.state === 'fight') { wait = 0; return; }
+    if (s.state === 'fight') { wait = 0; if (ui.hint) guide(s, rdt); return; }
     wait += rdt * (noStop ? 6 : 1);
     if (s.state === 'cards' && wait > 0.12) { mode = 'cards'; wait = 0; ui.screen('cards', { offer: s.offer, sim: s }); }
     else if (s.state === 'won' && wait > 1.1 || s.state === 'lost' && wait > 1.9) { wait = 0; result(); }
@@ -224,7 +244,7 @@
     audio.unlock(); if (mode !== 'fight' || !sim) return;
     var p = R.toWorld(e.clientX, e.clientY);
     if (compact && (Math.abs(p.x) > C.WALL_X + 90 || Math.abs(p.y) > C.WALL_Y + 90)) return; // 전장 밖(계기판)을 눌러 표적이 풀리지 않게
-    sim.focus(p.x, p.y, e.pointerType === 'touch' ? Math.max(34, 24 / R.viewScale()) : 34); // 손가락은 지름 48px 안의 적을 잡는다
+    if (sim.focus(p.x, p.y, e.pointerType === 'touch' ? Math.max(34, 24 / R.viewScale()) : 34)) tapped = true; // 손가락은 지름 48px 안의 적을 잡는다
   });
   addEventListener('pointerdown', function () { audio && audio.unlock(); }, { capture: true });
   addEventListener('keydown', function () { audio && audio.unlock(); }, { capture: true });

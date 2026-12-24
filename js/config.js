@@ -102,9 +102,11 @@
   // hp·dmg: 그 웨이브 적의 체력·피해 배수, bonus: 막아 내면 받는 골드, cap: 적이 이만큼 있으면 잠시 안 나옴
   PG.WAVES = [
     { title: '스팸 유입',      hp: 1,    dmg: 1,   bonus: 15, groups: [
-      { t: 0.5, type: 'spam_bot', n: 34, every: 0.8, pattern: 'ring' }, { t: 9, type: 'spam_bot', n: 14, every: 0.08, pattern: 'cluster' }, { t: 24, type: 'spam_bot', n: 22, every: 0.08, pattern: 'cluster' } ] },
+      { t: 0.2, type: 'spam_bot', n: 5, every: 0.12, pattern: 'cluster' }, { t: 1, type: 'spam_bot', n: 30, every: 0.75, pattern: 'ring' }, { t: 6, type: 'spam_bot', n: 9, every: 0.08, pattern: 'cluster' },
+      { t: 14, type: 'spam_bot', n: 11, every: 0.08, pattern: 'cluster' }, { t: 21.5, type: 'spam_bot', n: 19, every: 0.08, pattern: 'cluster' } ] },
     { title: '웜 감염',        hp: 1,    dmg: 1,   bonus: 25, groups: [
-      { t: 0.5, type: 'spam_bot', n: 44, every: 0.75, pattern: 'ring' }, { t: 4, type: 'bug_worm', n: 8, every: 3.6, pattern: 'side' }, { t: 20, type: 'bug_worm', n: 4, every: 0.3, pattern: 'cluster' }, { t: 28, type: 'spam_bot', n: 26, every: 0.07, pattern: 'cluster' } ] },
+      { t: 0.5, type: 'spam_bot', n: 38, every: 0.8, pattern: 'ring' }, { t: 4, type: 'bug_worm', n: 7, every: 3.8, pattern: 'side' }, { t: 18, type: 'bug_worm', n: 4, every: 0.6, pattern: 'cluster' },
+      { t: 25, type: 'spam_bot', n: 12, every: 0.15, pattern: 'cluster' }, { t: 35, type: 'spam_bot', n: 16, every: 0.15, pattern: 'cluster' } ] },
     { title: '무단 크롤링',    hp: 1.2,  dmg: 1,   bonus: 35, groups: [
       { t: 0.5, type: 'spam_bot', n: 60, every: 0.6, pattern: 'ring' }, { t: 2, type: 'crawler', n: 10, every: 3.2, pattern: 'ring' }, { t: 14, type: 'bug_worm', n: 8, every: 0.3, pattern: 'cluster' }, { t: 26, type: 'crawler', n: 4, every: 0.3, pattern: 'side' }, { t: 32, type: 'spam_bot', n: 30, every: 0.06, pattern: 'cluster' } ] },
     { title: 'DDoS 공격',      hp: 1.3,  dmg: 1.1, bonus: 50, groups: [

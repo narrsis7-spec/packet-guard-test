@@ -25,7 +25,7 @@
   function Fx() {
     this.p = new Array(MAXP);
     for (var i = 0; i < MAXP; i++) this.p[i] = { on: false, k: 0, x: 0, y: 0, vx: 0, vy: 0, dr: 0, t: 0, m: 1, s: 1, e: 0, r: 1, g: 1, b: 1, a: 1, q: 0, w: 0 };
-    this.head = 0; this.alive = 0; this.camY = PG.C.CAM_Y; this.lite = 1; this.textK = 1; this.ux = 0; this.uy = -1; // textK: 숫자 크기, ux·uy: 화면 위쪽의 월드 방향
+    this.head = 0; this.alive = 0; this.camY = PG.C.CAM_Y; this.lite = 1; this.dim = 1; this.textK = 1; this.ux = 0; this.uy = -1; // textK: 숫자 크기, ux·uy: 화면 위쪽의 월드 방향
     // camY: 카메라 가운데 y(배치에 따라 다름), lite: 약한 기기에서 연출 입자를 줄이는 비율
     this.rings = []; this.pops = []; this.bolts = []; this.decals = []; this.corpses = []; this.flashes = [];
     this.reset();
@@ -433,11 +433,11 @@
   };
 
   Fx.prototype.draw = function (R) {
-    var i, j, o, k, s, a, f;
+    var i, j, o, k, s, a, f, dim = this.dim; // dim: 붐빌 때 흐리게
     for (i = 0; i < this.flashes.length; i++) { o = this.flashes[i]; k = 1 - o.t / o.d; k *= k; R.light(o.x, o.y, o.rad, o.r * k, o.g * k, o.b * k); }
     for (i = 0; i < MAXP; i++) {
       o = this.p[i]; if (!o.on) continue;
-      k = o.t / o.m; f = 1 - k; s = o.s + (o.e - o.s) * (o.k === SMOKE || o.k === GLOW ? outCubic(k) : k);
+      k = o.t / o.m; f = (1 - k) * dim; s = o.s + (o.e - o.s) * (o.k === SMOKE || o.k === GLOW ? outCubic(k) : k);
       if (o.k === SPARK) { a = 0.03 + 0.03 * f; R.line(2, o.x, o.y, o.x - o.vx * a, o.y - o.vy * a, s + 0.4, o.r, o.g, o.b, f, 0); }
       else if (o.k === GLOW) R.glow(2, o.x, o.y, s, o.r, o.g, o.b, o.a * f * f);
       else if (o.k === SMOKE) R.glow(1, o.x, o.y, s, o.r, o.g, o.b, o.a * f);

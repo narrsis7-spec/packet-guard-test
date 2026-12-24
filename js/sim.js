@@ -197,6 +197,15 @@
     this._ev({ t: 'wave', n: n, title: def.title, boss: !!def.boss });
   };
 
+  // sec초 안에 한 점에서 몰려나올 떼(min마리 이상). 경고 화살표와 안내가 쓴다. 규칙은 바꾸지 않는다
+  P.rush = function (sec, min) {
+    for (var i = 0, s; i < this._spawns.length; i++) {
+      s = this._spawns[i];
+      if (s.g.pattern === 'cluster' && s.left === s.g.n && s.left >= (min || 8) && s.t - this.waveTime <= sec) return { n: s.left, t: s.g.t, s: s.spot.s, x: s.spot.x, y: s.spot.y };
+    }
+    return null;
+  };
+
   // 화면 바깥 둘레의 한 점. side 0 오른쪽 1 아래 2 왼쪽 3 위
   P._edge = function (side) {
     var X = 1000, Y = 620, s = side == null ? Math.floor(this.rand() * 4) : side, u = this.rand() * 2 - 1;

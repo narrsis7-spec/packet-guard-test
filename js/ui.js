@@ -390,7 +390,15 @@
           '<strong>' + c.name + '</strong><span class="c-d">' + c.desc + '</span><span class="c-s">' + (c.stat.length > 18 ? c.stat.replace(' · ', '<br>') : c.stat) + '</span></span><i class="pins"></i><i class="fx"></i></span>' +
           '<span class="face back"><span class="pcb"></span><i class="pins"></i></span></span></span></button>';
       }).join('');
-      return el('<div class="scr s-cards"><div class="c-h"><h1>패치를 하나 고르세요</h1>' + sub + '</div><div class="deck">' + html + '</div><p class="c-help k-only"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 또는 클릭</p></div>');
+      return el('<div class="scr s-cards"><div class="c-h"><h1>패치를 하나 고르세요</h1>' + sub + this._foes(w + 1) + '</div><div class="deck">' + html + '</div><p class="c-help k-only"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 또는 클릭</p></div>');
+    }
+    _foes(n) { // 다음 웨이브에 나올 적과, 그 뒤에 처음 나올 적(카드를 고를 근거)
+      const W = PG.WAVES, first = {}, name = t => PG.ENEMIES[t].name;
+      W.forEach((w, i) => w.groups.forEach(g => { if (first[g.type] === undefined) first[g.type] = i; }));
+      if (!W[n]) return '';
+      const now = Array.from(new Set(W[n].groups.map(g => g.type))).sort((a, b) => first[b] - first[a]), later = Object.keys(first).filter(t => first[t] > n);
+      return '<div class="c-next"><span class="lab">다음 적</span>' + now.map(t => '<span class="foe' + (first[t] === n ? ' new' : '') + '"><img alt="" draggable="false" src="' + this._icon(PG.ENEMIES[t].sheet || t, 'move') + '">' + name(t) + (first[t] === n ? '<em>처음</em>' : '') + '</span>').join('') +
+        (later.length ? '<span class="later">' + later.map(t => (first[t] + 1) + '웨이브 ' + name(t)).join(' · ') + '</span>' : '') + '</div>';
     }
     _cardsReady() { return this.name === 'cards' && !this._picked && performance.now() - this._cardAt >= 350; }
     _pick(id, b) {
@@ -407,7 +415,7 @@
       const row = (k, v, f, after) => '<div class="rs"><dt>' + k + '</dt><i></i><dd><b class="num" data-to="' + v + '" data-f="' + (f || 'n') + '">0</b>' + (after ? '<span class="num sl">' + after + '</span>' : '') + '</dd></div>';
       const buy = this._canBuy() > 0, first = d.won && this.save && this.save.wins === 1;
       const head = '<h1>' + (d.won ? '방어 성공' : '코어 정지') + '</h1>' + (first ? '<b class="first">첫 방어 성공</b>' : '') +
-        '<p>' + (d.won ? '랜섬웨어를 막아 내고 서버실을 지켰습니다.' : '웨이브 ' + w + ' 「' + PG.WAVES[w - 1].title + '」에서 코어가 멈췄습니다.') + '</p>' + (d.won ? '' : this._worst(d.hurtBy));
+        '<p>' + (d.won ? '랜섬웨어를 막아 내고 서버실을 지켰습니다.' : '웨이브 ' + w + ' 「' + PG.WAVES[w - 1].title + '」에서 코어가 멈췄습니다.') + '</p>' + (d.won ? '' : this._worst(d.hurtBy, d.lastHit));
       const shop = this._btn('upgrades', '하드웨어 증설', this._shopHint(), buy ? 'big gold' : '', buy), again = this._btn('restart', '다시 시작', '<kbd>R</kbd>', buy ? '' : 'big pri', !buy);
       const n = el('<div class="scr s-result ' + (d.won ? 'won' : 'lost') + '">' + (d.won ? '<div class="rays"></div><div class="r-h">' + head + '</div>' : '') + '<div class="res"><div class="r-l">' + (d.won ? '' : head) + '<dl>' +
         row(d.won ? '막아 낸 웨이브' : '도달한 웨이브', w, 'n', '/ ' + total) + row('처치한 적', d.kills || 0) + row('최대 연속 처치', d.maxCombo || 0) + row('버틴 시간', d.time || 0, 't') + '</dl>' + this._used(d.cards) + '</div>' +
@@ -417,10 +425,10 @@
       if (d.won) n.firstChild.append(rays(), rays());
       return n;
     }
-    _worst(by) { // 코어를 가장 많이 깎은 적 한 줄
+    _worst(by, last) { // 코어를 가장 많이 깎은 적과 마지막으로 때린 적
       let id = '', v = 0;
       for (const k in by || {}) if (PG.ENEMIES[k] && by[k] > v) { id = k; v = by[k]; }
-      return Math.round(v) > 0 ? '<p class="worst">가장 큰 피해: ' + PG.ENEMIES[id].name + ' <b class="num">' + num(Math.round(v)) + '</b><i>' + (ADVICE[id] || '') + '</i></p>' : '';
+      return Math.round(v) > 0 ? '<p class="worst">가장 큰 피해: ' + PG.ENEMIES[id].name + ' <b class="num">' + num(Math.round(v)) + '</b>' + (PG.ENEMIES[last] ? '<span class="last">마지막 공격: ' + PG.ENEMIES[last].name + '</span>' : '') + '<i>' + (ADVICE[id] || '') + '</i></p>' : '';
     }
     _used(cards) { // 이번 판에 쓴 패치
       if (!cards || !cards.length) return '';

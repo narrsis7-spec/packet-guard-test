@@ -254,3 +254,9 @@ html { font-size: min(5.208333vw, 9.259259vh); }
   .picked .lose, .picked .win { opacity: 0; }
 }
 .worst i { display: block; font-style: normal; font-weight: 500; font-size: .2rem; color: #FFC9CF; margin-top: .06rem; }
+/* 카드 화면의 다음 적, 결과 화면의 마지막 공격 */
+.c-h { top: .82rem; } .deck { top: 2.62rem; } .s-cards .c-help { top: 8.28rem; }
+.c-next { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: .06rem .2rem; margin-top: .08rem; font-size: .22rem; } .c-next .lab { color: #CBD5E1; }
+.foe { display: inline-flex; align-items: center; gap: .06rem; font-weight: 700; white-space: nowrap; } .foe img { width: .52rem; height: .52rem; margin: -.06rem 0; filter: brightness(1.35); } .foe em { font: 700 .17rem/1 "Noto Sans KR", "Malgun Gothic", sans-serif; padding: .04rem .07rem; color: #0A1222; background: var(--am); }
+.c-next .later { color: #94A3B8; font-size: .19rem; padding-left: .2rem; border-left: var(--hair) solid var(--s6); }
+.worst .last { display: block; font-size: .22rem; color: #fff; margin-top: .04rem; }
