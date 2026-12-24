@@ -1,0 +1,237 @@
+/* 패킷 가드 — 시작과 게임 루프. 모듈을 잇고 시간을 다룬다. */
+(function (PG) {
+  'use strict';
+  var C = PG.C, DT = C.DT, $ = function (id) { return document.getElementById(id); };
+  var canvas = $('gl'), save = PG.Save.load(), R, atlas, fx, view, audio, ui, sim, demo;
+  var mode = 'boot';            // boot | title | fight | cards | pause | result | upgrades
+  var speed = 1, fast = 1, debug = false, acc = 0, last = 0, wait = 0, back = 'title', saved = false, comboBase = 0;
+  var fps = 60, frameMs = 16.7, simMs = 0, drawMs = 0, noStop = false, hudState = {}, raf = 0;
+
+  var compact = false; // 좁은 화면 배치인지
+  var tip = 0; // 처음 하는 사람 안내 단계
+  function seed() { return (Math.random() * 4294967296) >>> 0; }
+
+  function boot() {
+    try { R = new PG.Renderer(canvas); } catch (e) { return fail(e); }
+    R.weak = !!(window.matchMedia && matchMedia('(hover: none) and (pointer: coarse)').matches); // 휴대폰은 약한 그래픽으로 보고 시작한다
+    fx = new PG.Fx(); audio = new PG.Audio();
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) fx.calm = true;
+    PG.Atlas.load().then(function (a) {
+      atlas = a; R.setAtlas(a); fx.at = a; view = new PG.View(R, a, fx);
+      ui = new PG.UI($('ui'), { icon: function (s, n) { return a.icon(s, n); }, on: handlers });
+      audio.setMute(!!save.mute); audio.setVolume(save.vol == null ? 0.8 : save.vol);
+      resize(); home(); $('boot').className = 'off';
+      last = performance.now(); raf = requestAnimationFrame(frame);
+    }).catch(fail);
+  }
+  function fail(e) {
+    var b = $('boot'); b.className = ''; b.textContent = '화면을 띄우지 못했습니다. 크롬이나 엣지 최신 버전에서 열어 주세요. (' + (e && e.message || e) + ')';
+    console.error(e);
+  }
+  // 내장 그래픽은 4K 캔버스를 화면에 올리는 값만으로도 버거워서 캔버스를 2560 폭까지만 쓴다
+  function resize() {
+    var f = ui.layout(), r = f.rect, port = f.lay === 'port', B = 60; // B: 벽 밖으로 더 보이는 폭(몰려오는 적이 보이게)
+    R.setView(r ? { x: r.x, y: r.y, w: r.w, h: r.h, rot: port ? Math.PI / 2 : 0, boxW: 2 * (port ? C.WALL_Y : C.WALL_X) + B, boxH: 2 * (port ? C.WALL_X : C.WALL_Y) + B } : null);
+    fx.camY = r ? 0 : C.CAM_Y; fx.textK = port ? 1.7 : r ? 1.4 : 1; fx.ux = port ? -1 : 0; fx.uy = port ? 0 : -1; compact = !!r;
+    if (mode === 'title') fx.panTo = fx.panX = compact ? 0 : -400;
+    var d = Math.min(window.devicePixelRatio || 1, R.weak ? 2 : 9), weak = /Intel|UHD|Iris|Radeon\(TM\) Graphics|Vega \d|Mali|Adreno|SwiftShader|Basic Render/i.test(R.info.gpu) && !/Arc\(TM\) [AB]\d/i.test(R.info.gpu), cap = PG.CANVAS_CAP || (weak ? 2560 : 3840);
+    R.resize(innerWidth, innerHeight, Math.min(d, cap / Math.max(1, innerWidth)));
+  }
+
+  // ---------- 화면 이동 ----------
+  function newDemo() { // 첫 화면 뒤에서 혼자 도는 시범 전투
+    demo = new PG.Sim({ seed: seed(), up: { cpu: 1, ram: 10, sink: 0, miner: 0 }, cards: ['dual_laser', 'chain_emp', 'knockback_pulse'], wave: 2 });
+    for (var i = 0; i < 720 && demo.state === 'fight'; i++) { feedDemo(); demo.step(); demo.events.length = 0; }
+  }
+  // 시범 전투가 비어 보이지 않게 늘 열 마리쯤 둔다(코어는 지지 않는다)
+  function feedDemo() {
+    demo.core.hp = Math.max(demo.core.hp, demo.core.maxHp * 0.6);
+    if (demo.enemies.length < 18 && demo.tick % 10 === 0) { var a = (Math.random() - 0.5) * 3.4; // 제목 판에 가리지 않는 오른쪽에서 온다
+      demo.spawn(['spam_bot', 'spam_bot', 'bug_worm', 'crawler', 'spam_bot', 'ddos_tank'][(Math.random() * 6) | 0], Math.cos(a) * 1050, Math.sin(a) * 640); }
+  }
+  function home() { bank(); sim = null; newDemo(); fx.reset(); mode = 'title'; view.quiet = true; fx.panTo = fx.panX = compact ? 0 : -400; ui.screen('title', { save: save }); audio.music('title'); }
+  function start() {
+    bank(); save.offlineGold = 0; fx.reset(); view.shieldA = 0; sim = new PG.Sim({ seed: seed(), up: save.up }); demo = null; tip = 0; view.quiet = false; saved = false; acc = 0; wait = 0; comboBase = 0;
+    mode = 'fight'; fx.panTo = 0; ui.screen('fight', {}); audio.music('fight');
+  }
+  // 이번 판 골드를 저장에 더한다(한 판에 한 번만)
+  function bank() {
+    if (sim && !saved) { saved = true; PG.Save.finish(save, sim); }
+  }
+  function result() {
+    bank(); mode = 'result';
+    ui.screen('result', { won: sim.state === 'won', wave: sim.wave + 1, kills: sim.kills, maxCombo: sim.maxCombo, gold: Math.floor(sim.gold), time: sim.time, cards: sim.cards, hurtBy: sim.hurt, lastHit: sim.lastHit, save: save });
+    audio.music(sim.state === 'won' ? 'title' : 'over'); audio.play(sim.state === 'won' ? 'win' : 'lose');
+  }
+
+  var handlers = {
+    start: function () { audio.unlock(); start(); },
+    pick: function (id) {
+      if (mode !== 'cards' || !sim.pick(id)) return;
+      audio.play('cardPick'); mode = 'fight'; ui.screen('fight', {}); audio.music(PG.WAVES[sim.wave].boss ? 'boss' : 'fight');
+    },
+    oc: function (id) { audio.unlock(); if (mode === 'fight' && sim.state === 'fight') sim.overclock(id); },
+    speed: function () { if (mode === 'fight' || mode === 'cards') { speed = speed === 1 ? 2 : 1; audio.play('click'); } },
+    pause: function () { if (mode === 'fight') { mode = 'pause'; ui.screen('pause', { save: save }); audio.play('click'); audio.duck(0.6, 0.4); } },
+    resume: function () { if (mode === 'pause') { mode = 'fight'; ui.screen('fight', {}); audio.play('click'); last = performance.now(); } },
+    restart: function () { audio.unlock(); start(); },
+    quit: function () { home(); },
+    home: function () { if (mode === 'upgrades' && back === 'result') { back = 'title'; } home(); },
+    upgrades: function () { back = mode; bank(); save.offlineGold = 0; mode = 'upgrades'; ui.screen('upgrades', { save: save }); audio.play('click'); },
+    buy: function (id) { var ok = PG.Save.buy(save, id); audio.play(ok ? 'buy' : 'deny'); if (ok) ui.screen('upgrades', { save: save, bought: id }); return ok; },
+    mute: function () { save.mute = !save.mute; audio.setMute(save.mute); PG.Save.store(save); },
+    volume: function (v) { save.vol = v; audio.setVolume(v); PG.Save.store(save); },
+    debug: function () { debug = !debug; },
+    sfx: function (n) { audio.play(n); }
+  };
+
+  // ---------- 사건 → 소리 ----------
+  // 콤보가 오르면 단조 5음을 따라 두 옥타브까지 오르고, 내려가는 일은 없다
+  var PENT = [0, 3, 5, 7, 10];
+  function comboPitch(n) { var i = Math.min(10, Math.floor(2.6 * Math.log2(1 + Math.max(0, n - 1) / 3))); return PENT[i % 5] + 12 * Math.floor(i / 5); }
+  function sfx(ev) {
+    var x = ev.x ? Math.max(-1, Math.min(1, ev.x / 960)) : 0, A = audio;
+    switch (ev.t) {
+      case 'shot': A.play(ev.kind === 'drone' ? 'shotDrone' : ev.kind === 'rail' ? 'shotRail' : 'shot', { x: x * 0.5 }); break;
+      case 'hit': A.play(ev.crit ? 'crit' : ev.armor ? 'armor' : 'hit', { x: x, pitch: ev.crit ? comboPitch(sim.combo) * 0.5 : 0 }); break;
+      case 'kill': if (ev.type !== 'ransom_boss') { A.play('kill', { x: x, pitch: comboPitch(ev.combo), gain: ev.type === 'ddos_tank' ? 1.2 : 0.9 }); if (ev.type === 'ddos_tank') { A.play('blast', { x: x }); A.duck(0.4, 0.5); } } break;
+      case 'split': A.play('split', { x: x }); break;
+      case 'bounce': A.play('bounce', { x: x, gain: ev.arc ? 1 : 0.6 }); break;
+      case 'chain': A.play('emp', { x: x }); break;
+      case 'pulse': A.play('pulse', { x: x }); break;
+      case 'blast': A.play('blast', { x: x, gain: 0.6 }); break;
+      case 'ping': A.play('ping', { x: x }); break;
+      case 'coreHit': A.play(ev.blocked ? 'block' : 'coreHit', { x: x, gain: ev.blocked ? 0.8 : Math.min(1.2, 0.6 + ev.dmg / 20) }); if (!ev.blocked && ev.dmg > 10) A.duck(0.35, 0.35); break;
+      case 'heal': if (ev.kind === 'repair') A.play('heal'); break;
+      case 'oc': A.play({ rapid_fire: 'ocRapid', firewall: 'ocFirewall', repair: 'ocRepair', cooling: 'ocCooling' }[ev.id]); break;
+      case 'ocDeny': A.play('deny'); break;
+      case 'overheat': A.play('overheat'); break;
+      case 'wave': A.play('wave'); if (ev.boss) A.music('boss'); break;
+      case 'waveClear': A.play('win', { gain: 0.5 }); break;
+      case 'cards': A.music('cards'); A.play('cardShow'); break;
+      case 'bossSpawn': A.play('bossWarn'); A.duck(0.7, 1.2); break;
+      case 'bossPhase': A.play('bossPhase'); A.duck(0.6, 0.8); break;
+      case 'bossAttack': A.play('lock', { x: x, gain: 0.5, pitch: -5 }); break;
+      case 'lock': A.play('lock'); break;
+      case 'unlock': A.play('unlock'); break;
+      case 'ocReady': A.play('ocReady'); break;
+      case 'gold': A.play('gold', { gain: 0.5 }); break;
+      case 'bossStrike': if (ev.kind === 'dash' || ev.kind === 'summon') A.play('pulse', { x: x, pitch: -4 }); break;
+      case 'bossDie': A.play('bossDie', { x: x }); A.duck(0.9, 2); break;
+      case 'combo': A.play('combo', { pitch: Math.min(12, Math.log2(ev.n / 5 + 1) * 3) }); break;
+      case 'lost': A.play('bossDie', { gain: 0.8 }); A.duck(1, 2); break;
+    }
+  }
+  function banner(ev) {
+    if (ev.t === 'wave') ui.banner({ title: '웨이브 ' + (ev.n + 1), sub: PG.WAVES[ev.n].title, kind: 'wave' });
+    else if (ev.t === 'bossSpawn') ui.banner({ title: '경고 · 랜섬웨어', sub: '암호 블록이 탄을 막습니다', kind: 'boss' });
+    else if (ev.t === 'bossPhase') ui.banner(ev.phase === 1 ? { title: '버튼 암호화', sub: '잠긴 오버클럭은 잠시 쓸 수 없습니다', kind: 'boss' } : { title: '돌진', sub: '붉은 길이 보이면 방화벽을 켜세요', kind: 'boss' });
+    else if (ev.t === 'waveClear' && ev.n < PG.WAVES.length - 1) ui.banner({ title: '방어 성공', sub: '패치를 고르세요', kind: 'clear' });
+    else if (ev.t === 'overheat') ui.banner({ title: '과열', sub: '발사가 느려집니다. 냉각을 누르세요', kind: 'warn' });
+  }
+  // 처음 두 판 동안의 짧은 안내
+  function watch(ev) {
+    if (!ui.hint) return;
+    if (ev.t === 'bossAttack' && ev.kind === 'dash' && usable('firewall')) ui.hint({ id: 'firewall', text: '돌진! ' + ui.key(2) + '방화벽', sec: 1.6 });
+    if (save.runs > 1) return;
+    if (ev.t === 'oc' && ev.id === 'rapid_fire' && tip < 1) tip = 1; // 이미 써 봤으면 알려 주지 않는다
+    if (tip < 1 && (ev.t === 'coreHit' || (ev.t === 'kill' && sim.time > 9))) { tip = 1; ui.hint({ id: 'rapid_fire', text: ui.key(1) + '연사를 눌러 보세요', sec: 5 }); }
+    else if (ev.t === 'wave' && ev.n === 1 && tip < 2) { tip = 2; ui.hint({ text: '적을 ' + (ui.keys ? '클릭하면' : '누르면') + ' 포탑이 그 적을 먼저 쏩니다', sec: 5 }); }
+    else if (ev.t === 'coreHit' && tip < 3 && ev.hp > 0 && ev.hp < sim.core.maxHp * 0.6 && (usable('repair') || usable('firewall'))) { tip = 3; ui.hint(usable('repair') ? { id: 'repair', text: ui.key(3) + '수리로 체력을 되돌리세요', sec: 3.5 } : { id: 'firewall', text: ui.key(2) + '방화벽으로 막으세요', sec: 3.5 }); }
+    else if (ev.t === 'bossSpawn' && tip < 4) { tip = 4; ui.hint({ id: 'firewall', text: '붉은 탄(핑)이 쏟아지면 ' + ui.key(2) + '방화벽을 켜세요', sec: 6 }); }
+  }
+  function usable(id) { var o = sim.oc[id]; return !(o.cd > 0) && !(o.locked > 0) && !(sim.overheat > 0 && id !== 'cooling'); }
+  function drain(s, loud) {
+    var l = s.events;
+    for (var i = 0; i < l.length; i++) { fx.event(l[i], s); if (loud) { watch(l[i]); sfx(l[i]); ui.event(l[i]); banner(l[i]); } }
+    l.length = 0;
+  }
+
+  // ---------- 루프 ----------
+  // 배속 = 한 화면에서 도는 step 수. 히트스탑 = 실제 시간만큼 step을 미루는 것. 둘 다 step 결과는 바꾸지 않는다.
+  function advance(s, rdt, rate, loud) {
+    var use = rdt, n = 0, max = Math.ceil(6 * Math.max(1, rate)), t0 = performance.now();
+    if (fx.stop > 0 && !noStop) { var h = Math.min(fx.stop, use); fx.stop -= h; use -= h; }
+    if (fx.slowmo > 0) { fx.slowmo -= rdt; rate = Math.min(rate, 1) * (noStop ? 1 : fx.slowRate); }
+    var g = use * rate; acc += g;
+    while (acc >= DT && n < max && (use > 0 || noStop)) {
+      s.step(); acc -= DT; n++; drain(s, loud);
+      if (fx.stop > 0 && !noStop) break; // 남은 몫은 멈춤이 풀린 뒤에 돈다
+      if (s.state !== 'fight') break;
+    }
+    if (n >= max) acc = Math.min(acc, DT);
+    simMs += (performance.now() - t0 - simMs) * 0.1;
+    return n ? Math.min(g, n * DT + DT) : g;
+  }
+
+  function frame(now) {
+    raf = requestAnimationFrame(frame);
+    var raw = now - last, rdt = Math.min(0.1, Math.max(0, raw / 1000)); last = now;
+    if (raw > 0 && raw < 1000) { frameMs += (raw - frameMs) * 0.06; fps = 1000 / frameMs; R.frameTime(raw); fx.lite += ((R.strained() ? 0.4 : 1) - fx.lite) * 0.02; }
+    var s = sim || demo, gdt = 0;
+    if (s) {
+      if (mode === 'fight' && s.state === 'fight') gdt = advance(s, rdt, speed * fast, true);
+      else if (mode === 'fight') { // 이기거나 진 뒤의 여운: 규칙은 멈추고 파편과 연출만 흐른다
+        if (fx.stop > 0) { fx.stop -= rdt; gdt = 0; } else { gdt = rdt * (fx.slowmo > 0 ? fx.slowRate : 1); fx.slowmo -= rdt; }
+        acc = DT; settle(s, gdt); drain(s, true);
+      }
+      else if (mode === 'title' || mode === 'upgrades' && !sim) { feedDemo(); gdt = advance(s, rdt, 1, false); if (s.state !== 'fight') { if (s.state === 'cards') s.pick(s.offer[0]); else newDemo(); } }
+      else if (mode === 'cards' || mode === 'result' || mode === 'upgrades') { gdt = rdt * (mode === 'cards' ? 0.5 : 0.6); settle(s, gdt); drain(s, mode === 'cards'); }
+      if (mode === 'fight') flow(s, rdt);
+      var t1 = performance.now();
+      var fgdt = fx.stop > 0 && !noStop ? rdt * 0.06 : gdt;
+      fx.update(mode === 'pause' ? 0 : fgdt, mode === 'pause' ? 0 : rdt, s);
+      view.draw(s, mode === 'fight' || mode === 'title' || mode === 'upgrades' && !sim || mode === 'pause' ? Math.min(1, acc / DT) : 1, mode === 'pause' ? 0 : fgdt, rdt);
+      drawMs += (performance.now() - t1 - drawMs) * 0.1;
+      if (sim) audio.intensity(Math.min(1, 0.15 + sim.wave * 0.1 + Math.min(0.35, sim.enemies.length / 90) + fx.comboHeat * 0.35));
+    }
+    hudState.speed = speed; hudState.muted = !!save.mute; hudState.debug = debug; hudState.fps = fps; hudState.objects = objects(s); hudState.gpu = R.info.gpu; hudState.res = R.info.w + '×' + R.info.h; hudState.particles = fx.alive;
+    ui.hud(s, hudState);
+  }
+  // 카드·결과 화면 뒤에서도 파편은 마저 떨어진다
+  function settle(s, dt) { var w = s.world; if (w._stepDebris) { w._first = true; w._stepDebris(Math.min(dt, 1 / 60)); } }
+  function objects(s) { if (!s) return 0; var a = s.world.stats; return (a.bodies || 0) + (a.shots || 0) + (a.debris || 0); }
+
+  // 판의 상태 변화: 카드·결과 화면은 여운을 둔 뒤 띄운다
+  function flow(s, rdt) {
+    if (s.state === 'fight') { wait = 0; return; }
+    wait += rdt * (noStop ? 6 : 1);
+    if (s.state === 'cards' && wait > 0.12) { mode = 'cards'; wait = 0; ui.screen('cards', { offer: s.offer, sim: s }); }
+    else if (s.state === 'won' && wait > 1.1 || s.state === 'lost' && wait > 1.9) { wait = 0; result(); }
+  }
+
+  // ---------- 입력·창 ----------
+  addEventListener('resize', function () { if (ui) resize(); });
+  addEventListener('orientationchange', function () { setTimeout(function () { if (ui) resize(); }, 250); }); // 돌린 직후에는 크기가 덜 바뀌어 있을 때가 있다
+  // 휴대폰: 두 번 눌러 확대, 두 손가락 확대, 당겨서 새로 고침, 길게 누르기 메뉴를 막는다
+  ['contextmenu', 'dblclick', 'gesturestart', 'selectstart', 'dragstart'].forEach(function (n) { addEventListener(n, function (e) { e.preventDefault(); }); });
+  addEventListener('touchmove', function (e) { if (e.cancelable && !(e.target && e.target.type === 'range')) e.preventDefault(); }, { passive: false });
+  // 그래픽이 끊기면 멈추고, 돌아오면 이어 한다
+  canvas.addEventListener('webglcontextlost', function () { if (!ui) return; handlers.pause(); $('boot').textContent = '화면을 다시 켜는 중'; $('boot').className = ''; });
+  canvas.addEventListener('webglcontextrestored', function () { if (!ui) return; $('boot').className = 'off'; resize(); last = performance.now(); });
+  // 다른 탭에서 저장이 바뀌면 다시 읽어 서로 덮어쓰지 않는다
+  addEventListener('storage', function (e) {
+    if (e.key !== C.SAVE_KEY || !e.newValue) return;
+    var n; try { n = JSON.parse(e.newValue); } catch (x) { return; }
+    if (!n || !n.up || typeof n.gold !== 'number') return;
+    // 여기서 다시 저장하면 두 탭이 서로를 끝없이 깨우므로 값만 옮긴다
+    ['gold', 'best', 'runs', 'wins', 'mute', 'vol', 'lastSeen'].forEach(function (k) { if (n[k] !== undefined) save[k] = n[k]; });
+    PG.UPGRADES.forEach(function (u) { save.up[u.id] = n.up[u.id] || 0; });
+    if (audio) { audio.setMute(!!save.mute); audio.setVolume(save.vol); }
+    if (ui && (mode === 'title' || mode === 'upgrades')) ui.screen(mode, { save: save });
+  });
+  canvas.addEventListener('pointerdown', function (e) {
+    audio.unlock(); if (mode !== 'fight' || !sim) return;
+    var p = R.toWorld(e.clientX, e.clientY);
+    if (compact && (Math.abs(p.x) > C.WALL_X + 90 || Math.abs(p.y) > C.WALL_Y + 90)) return; // 전장 밖(계기판)을 눌러 표적이 풀리지 않게
+    sim.focus(p.x, p.y, e.pointerType === 'touch' ? Math.max(34, 24 / R.viewScale()) : 34); // 손가락은 지름 48px 안의 적을 잡는다
+  });
+  addEventListener('pointerdown', function () { audio && audio.unlock(); }, { capture: true });
+  addEventListener('keydown', function () { audio && audio.unlock(); }, { capture: true });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) handlers.pause(); last = performance.now(); });
+  function leave() { if (sim) bank(); else PG.Save.store(save); }
+  addEventListener('beforeunload', leave);
+  addEventListener('pagehide', function (e) { if (!e.persisted) leave(); }); // 휴대폰은 beforeunload가 오지 않을 때가 있다
+
+  boot();
+})(globalThis.PG = globalThis.PG || {});

@@ -1,0 +1,278 @@
+/* 패킷 가드 — 장면 그리기. sim 상태를 읽어 렌더러에 넘긴다. 규칙은 바꾸지 않는다. */
+(function (PG) {
+  'use strict';
+  var TAU = Math.PI * 2, C = PG.COL;
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function lerp(a, b, k) { return a + (b - a) * k; }
+
+  function View(R, atlas, fx) { this.R = R; this.at = atlas; this.fx = fx; this.shieldA = 0; this.coolA = 0; this.slowA = 0; this.heatA = 0; this.t = 0; }
+
+  View.prototype.size = function (sheet, r) { return r * 2 / (sheet.meta.radius * 2); };
+
+  // k: 보간 비율(직전 step → 지금 step), gdt: 게임 시간, rdt: 실제 시간
+  View.prototype.draw = function (sim, k, gdt, rdt) {
+    var R = this.R, fx = this.fx, i;
+    this.t += gdt; var t = this.t; this.ux = -Math.sin(R.rot); this.uy = -Math.cos(R.rot); // 화면 위쪽이 월드에서 어느 방향인지(세로 화면은 전장을 돌려 그린다)
+    R.begin(fx.cam, t);
+    R.background({ danger: fx.danger, boss: fx.boss, pulse: fx.pulse, wave: sim.wave });
+    fx.drawFloor(R);
+    this.zones(sim, t, rdt);
+    this.debris(sim, k);
+    this.joints(sim, k);
+    for (i = 0; i < fx.corpses.length; i++) this.corpse(fx.corpses[i]);
+    // 큰 적이 아래, 작은 적이 위
+    var l = sim.enemies, boss = null;
+    for (i = 0; i < l.length; i++) { if (l[i].type === 'ransom_boss') { boss = l[i]; continue; } if (l[i].type === 'ddos_tank') this.enemy(l[i], k, t); }
+    this.zero = !!(sim.has && sim.has.zero_day);
+    if (boss && boss.atk === 'dash') this.lane(boss, k, t);
+    if (boss) this.boss(boss, k, t);
+    for (i = 0; i < l.length; i++) if (l[i].type !== 'ransom_boss' && l[i].type !== 'ddos_tank') this.enemy(l[i], k, t);
+    if (sim.state !== 'lost') this.core(sim, k, t, rdt);
+    this.shots(sim, k);
+    fx.draw(R);
+    if (sim.state !== 'lost') this.barriers(sim, t, rdt);
+    if (sim.state === 'fight' && !(sim.outroT > 0) && !this.quiet) this.warnSide(sim, t, rdt);
+    this.bars(sim, k);
+    fx.drawTop(R);
+    this.post(sim, t);
+    R.end();
+  };
+
+  View.prototype.zones = function (sim, t, rdt) {
+    var R = this.R, i, a, r;
+    this.slowA += ((sim.slowR > 0 ? 1 : 0) - this.slowA) * Math.min(1, rdt * 3);
+    if (this.slowA > 0.01) {
+      r = sim.slowR || PG.CARD_NUM.slow.r; a = this.slowA;
+      R.disc(0, 0, 0, r, 0.10, 0.20, 0.42, 0.20 * a);
+      R.ring(2, 0, 0, r, 2.5, 0.25, 0.55, 1.2, 0.75 * a);
+      for (i = 0; i < 24; i++) { var q = i / 24 * TAU + t * 0.08; R.ring(2, 0, 0, r - 9, 5, 0.25, 0.6, 1.3, 0.6 * a, q, q + 0.1); }
+      // 안쪽으로 천천히 잠기는 격리 물결
+      for (i = 0; i < 3; i++) { var f = (t * 0.22 + i / 3) % 1; R.ring(2, 0, 0, r * (1 - f * 0.72), 1.6, 0.2, 0.5, 1.1, 0.5 * a * Math.sin(f * Math.PI)); }
+      R.light(0, 0, r * 1.2, 0.05 * a, 0.12 * a, 0.28 * a);
+    }
+    var cool = sim.oc && sim.oc.cooling && sim.oc.cooling.on > 0 ? 1 : 0;
+    this.coolA += (cool - this.coolA) * Math.min(1, rdt * 4);
+    if (this.coolA > 0.02) R.light(0, 0, 1300, 0.10 * this.coolA, 0.26 * this.coolA, 0.42 * this.coolA);
+  };
+
+  View.prototype.debris = function (sim, k) {
+    var d = sim.world.debris, R = this.R, ux = this.ux, uy = this.uy; if (!d || !d.items) return;
+    for (var i = 0; i < d.items.length; i++) {
+      var o = d.items[i]; if (!o.alive) continue;
+      var x = lerp(o.px, o.x, k), y = lerp(o.py, o.y, k), z = lerp(o.pz, o.z, k), f = clamp(o.life / 0.8, 0, 1), s = o.size * (1 + z * 0.0035), hot = o.r > 0.5 || o.b > 0.7;
+      if (z > 2) R.glow(0, x + z * 0.12, y + z * 0.1, s * 0.9, 0, 0, 0, 0.35 * f);
+      x += ux * z * 0.55; y += uy * z * 0.55;
+      if (o.img) { // 그림 부품: 갓 떨어졌을 때 달아올라 있다가 식는다
+        var age = (o.maxLife || 3) - o.life, he = clamp(1 - age / 0.7, 0, 1), sw = o.size * (1 + z * 0.0035);
+        var cl = 0.5 + 0.6 * clamp(1.2 - age * 0.8, 0, 1); // 식은 부품은 어두워져 적과 헷갈리지 않는다
+        R.sprite(1, o.img, x, y, o.a, sw, sw, cl, cl, cl, f, he * 0.55, 1.6, 0.8, 0.35);
+        if (he > 0) R.glow(2, x, y, o.size * o.rad * 1.5, o.col[0] * he, o.col[1] * he * 0.8, o.col[2] * he * 0.6, 0.5 * he);
+        continue;
+      }
+      if (hot) { var h = 0.35 + 1.5 * clamp(o.life / (o.maxLife || 3) - 0.35, 0, 1); R.quad(1, x, y, o.a, s * 1.25, s * 0.62, o.r * h, o.g * h, o.b * h, f, 0.1); }
+      else if (o.kind === 0) R.poly(1, x, y, o.a, s * 0.72, 3, o.r, o.g, o.b, f);
+      else { R.quad(1, x, y, o.a, s * 1.3, s * (o.kind === 1 ? 0.5 : 0.95), o.r, o.g, o.b, f, 0.12); R.quad(1, x + ux * s * 0.1, y + uy * s * 0.1, o.a, s * 0.8, s * 0.16, o.r + 0.18, o.g + 0.2, o.b + 0.24, f * 0.8); }
+    }
+  };
+
+  View.prototype.joints = function (sim, k) {
+    var js = sim.world.joints, R = this.R; if (!js) return;
+    for (var i = 0; i < js.length; i++) {
+      var j = js[i]; if (!j || !j.a || !j.b || j.dead) continue;
+      var x1 = lerp(j.a.px, j.a.x, k), y1 = lerp(j.a.py, j.a.y, k), x2 = lerp(j.b.px, j.b.x, k), y2 = lerp(j.b.py, j.b.y, k), dx = x2 - x1, dy = y2 - y1, L = Math.sqrt(dx * dx + dy * dy) || 1, n = Math.max(2, Math.round(L / 17)), q = Math.atan2(dy, dx);
+      R.line(2, x1, y1, x2, y2, 7, 0.9, 0.12, 0.5, 0.28);
+      for (var m = 0; m < n; m++) { var f = (m + 0.5) / n; R.quad(1, x1 + dx * f, y1 + dy * f, q, 15, m % 2 ? 5 : 10, 0.42, 0.40, 0.50, 1, 0.45); if (!(m % 2)) R.quad(1, x1 + dx * f, y1 + dy * f, q, 8, 4, 0.08, 0.07, 0.12, 1, 0.45); }
+    }
+  };
+
+  View.prototype.sheetOf = function (type) { var e = PG.ENEMIES[type]; return (e && e.sheet) || type; };
+
+  View.prototype.corpse = function (o) {
+    var id = this.sheetOf(o.type), sh = this.at.sheet(id), f = o.t / o.d, split = !!this.fx.partSheet(o.type), w = o.r / sh.meta.radius * (1 + f * (split ? 0.12 : 0.35)), len = this.at.animLen(id, 'death');
+    if (split) { // 부품 시트가 있으면 금 가는 앞 프레임만 보이고, 부품이 떨어지면 몸은 바로 사라진다
+      if (o.done) return;
+      f = o.t / o.at; var a = sh.meta.animations.death, n = a.frames.length, fr = sh.frames[a.frames[Math.min(n - 1, (f * n) | 0)]], jt = o.type === 'ransom_boss' ? 5 : 1.5;
+      this.R.sprite(1, fr, o.x + (Math.random() - 0.5) * jt, o.y + (Math.random() - 0.5) * jt, o.a, w, w, 1, 1, 1, 1, 0.3 + f * 0.7, 1.9, 1.5, 1.4); return;
+    }
+    this.R.sprite(1, this.at.frame(id, 'death', Math.min(len * 0.999, f * len)), o.x, o.y, o.a, w, w, 1, 1, 1, 1 - f * f, (1 - f) * 0.7, 1.5, 1.3, 1.3);
+  };
+
+  View.prototype.enemy = function (e, k, t) {
+    var R = this.R, b = e.b, id = this.sheetOf(e.type), sh = this.at.sheet(id), v = this.fx.vis(e);
+    var x = lerp(b.px, b.x, k), y = lerp(b.py, b.y, k), w = b.r / sh.meta.radius, anim, at, rot = e.a || 0;
+    if (e.hitT < 0.12 && e.hitT >= 0) { anim = 'hit'; at = e.hitT; }
+    else if (e.type === 'crawler' && e.atkT != null && e.atkT >= 0 && e.atkT < 0.5) { anim = 'attack'; at = e.atkT; }
+    else if (e.type === 'cipher') { anim = e.hp < e.maxHp * 0.55 ? 'cracked' : 'idle'; at = t + v.seed; rot = lerp(b.pa, b.a, k); } // 절반쯤 깎이면 금 간 그림
+    else { anim = 'move'; at = (t + v.seed) * (0.6 + 0.4 * (e.slow == null ? 1 : e.slow)); }
+    if (!sh.meta.animations[anim]) anim = sh.meta.animations.idle ? 'idle' : Object.keys(sh.meta.animations)[0];
+    // 기절하면 부딪힌 회전 그대로 돌고, 평소엔 뒤뚱거린다
+    if (e.stun > 0) rot += Math.sin(t * 60 + v.seed) * 0.12; else if (e.type !== 'cipher') rot += Math.sin(t * 9 + v.seed * 7) * (e.type === 'ddos_tank' ? 0.015 : 0.07);
+    // 맞은 방향으로 눌렸다가 되돌아온다. 분열 조각은 속도 방향으로 길쭉해진다
+    var s = v.s, sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy), st = clamp((sp - 260) / 900, 0, 0.35), bornS = 0.55 + 0.45 * v.in, sx = (1 - s) * (1 + st) * bornS, sy = (1 + s) * (1 - st * 0.6) * bornS;
+    var fl = v.fl * v.fl, slow = 1 - (e.slow == null ? 1 : e.slow);
+    var r = 1.25 - slow * 0.5, g = 1.25 - slow * 0.15, bl = 1.25 + slow * 0.35; // 바닥보다 밝게 띄운다
+    R.sprite(1, this.at.frame(id, anim, at), x, y, rot, w * sx, w * sy, r, g, bl, 1, fl * 0.85, v.fc ? 2.2 : 1.3, v.fc ? 1.7 : 1.9, v.fc ? 0.7 : 2.1, b.r * 0.35);
+    var bx = x - Math.cos(rot) * b.r, by = y - Math.sin(rot) * b.r, fl2 = 0.7 + Math.random() * 0.5;
+    if (e.type === 'spam_bot' && sp > 25) { var tl = Math.min(34, 8 + sp * 0.13) * fl2; R.line(2, bx, by, bx - Math.cos(rot) * tl, by - Math.sin(rot) * tl, 6, 2.0, 0.35, 1.0, 0.85, 0); R.line(2, bx, by, bx - Math.cos(rot) * tl * 0.5, by - Math.sin(rot) * tl * 0.5, 2.6, 2.8, 1.6, 2.2, 0.9, 0); }
+    else if (e.type === 'ddos_tank') { for (var h = -1; h < 2; h += 2) R.glow(2, bx - Math.sin(rot) * h * b.r * 0.4, by + Math.cos(rot) * h * b.r * 0.4, 13 * fl2, 1.8, 0.6, 0.1, 0.5); }
+    else if (e.type === 'bug_worm' || e.type === 'bug_mini') R.glow(2, x, y, b.r * 1.15, 0.16, 0.5, 0.05, 0.22 + 0.12 * Math.sin(t * 9 + v.seed * 5));
+    if (st > 0.05 && e.type !== 'cipher') R.line(2, x, y, x - b.vx * 0.07, y - b.vy * 0.07, b.r * 0.8, 0.45, 0.6, 0.35, 0.3 * st * 3, 0); // 튕겨 날아가는 자취
+    if (e.type === 'ddos_tank') { R.light(x, y, 130, 0.35, 0.09, 0.03); if (this.zero) this.weak(x, y, b.r * 0.6, t); }
+    if (e.type === 'crawler' && anim === 'attack') R.glow(2, x + Math.cos(rot) * b.r * 1.5, y + Math.sin(rot) * b.r * 1.5, 12 + e.atkT * 34, 1.7, 0.6, 2.4, 0.7);
+    if (e.stun > 0) for (var i = 0; i < 2; i++) { var a = Math.random() * TAU, q = b.r * 1.1; R.line(2, x + Math.cos(a) * q, y + Math.sin(a) * q, x + Math.cos(a + 0.7) * q, y + Math.sin(a + 0.7) * q, 2.4, 0.9, 1.6, 3, 0.8); }
+    if (e.focus) this.reticle(x, y, b.r * 1.55, t);
+  };
+
+  View.prototype.reticle = function (x, y, r, t) {
+    for (var i = 0; i < 4; i++) { var a = t * 1.6 + i * TAU / 4; this.R.ring(2, x, y, r + Math.sin(t * 7) * 2, 3, 2.0, 1.3, 0.2, 0.95, a, a + 0.75); }
+  };
+
+  View.prototype.boss = function (e, k, t) {
+    var R = this.R, b = e.b, id = 'ransom_boss', sh = this.at.sheet(id), v = this.fx.vis(e), x = lerp(b.px, b.x, k), y = lerp(b.py, b.y, k), w = b.r / sh.meta.radius;
+    var atk = e.atkT != null && e.atkT >= 0 && e.atkT < Math.max(0.6, this.at.animLen(id, 'attack')), anim = atk ? 'attack' : (e.hitT < 0.05 && v.fc ? 'hit' : 'move'), at = atk ? e.atkT : anim === 'hit' ? e.hitT : t;
+    var s = v.s, p = e.phase || 0, pulse = 0.5 + 0.5 * Math.sin(t * (3 + p * 2.5)), rage = p === 2 ? 1 : 0, jit = rage * 2.2;
+    x += (Math.random() - 0.5) * jit; y += (Math.random() - 0.5) * jit;
+    R.glow(0, x, y + 16, b.r * 1.7, 0, 0, 0, 0.6);
+    R.glow(2, x, y, b.r * (1.9 + 0.2 * pulse), 0.55 + 0.25 * rage, 0.05, 0.22, 0.34 + 0.14 * pulse);
+    R.sprite(1, this.at.frame(id, anim, at), x, y, e.a || 0, w * (1 - s), w * (1 + s), 1.45 + rage * 0.25, 1.35 - rage * 0.1, 1.4 - rage * 0.1, 1, v.fl * v.fl * (e.atk === 'dash' ? 0 : v.fc ? 0.22 : 0.14), 1.1, v.fc ? 0.8 : 1.0, v.fc ? 0.5 : 1.1, 26);
+    R.light(x, y, 420, 0.75 + 0.25 * pulse, 0.22, 0.34);
+    // 어두운 몸이 바닥에 묻히지 않게 중심 자물쇠와 뒤쪽 추진구를 밝힌다
+    var ca = Math.cos(e.a || 0), sa = Math.sin(e.a || 0), hx = x - ca * b.r * 0.08, hy = y - sa * b.r * 0.08;
+    R.glow(2, hx, hy, b.r * (0.42 + 0.06 * pulse), 1.7, 0.25 + 0.5 * rage, 0.55, 0.5 + 0.25 * pulse);
+    for (var q = -2; q <= 2; q++) { var tx = x - ca * b.r * 0.98 - sa * q * b.r * 0.2, ty = y - sa * b.r * 0.98 + ca * q * b.r * 0.2, tl = b.r * (0.22 + Math.random() * 0.16) * (e.dash > 0 ? 3 : 1); R.line(2, tx, ty, tx - ca * tl, ty - sa * tl, 10, 2.2, 0.4, 0.9, 0.8, 0); }
+    for (var i = 0; i < 3 + p; i++) { var a = t * (0.5 + p * 0.35) * (i % 2 ? -1 : 1) + i * 1.9; R.ring(2, x, y, b.r * 1.16 + i * 7, 2.6, 1.9, 0.25, 0.7, 0.55, a, a + 0.9); }
+    if (this.zero) this.weak(hx, hy, b.r * 0.62, t);
+    if (e.focus) this.reticle(x, y, b.r * 1.4, t);
+  };
+  // 제로데이 패치: 약점을 겨눈 붉은 표시
+  View.prototype.weak = function (x, y, r, t) {
+    for (var i = 0; i < 4; i++) { var a = i * TAU / 4 + TAU / 8, c = Math.cos(a), s = Math.sin(a), q = r * (1 + 0.08 * Math.sin(t * 6)); this.R.ring(2, x, y, q, 2.6, 2.8, 0.35, 0.3, 0.9, a - 0.42, a + 0.42); this.R.line(2, x + c * q * 0.72, y + s * q * 0.72, x + c * q * 1.25, y + s * q * 1.25, 2.6, 2.8, 0.35, 0.3, 0.9); }
+  };
+  // 돌진 예고: 보스에서 코어까지 붉은 길을 바닥에 깐다
+  View.prototype.lane = function (e, k, t) {
+    var R = this.R, x = lerp(e.b.px, e.b.x, k), y = lerp(e.b.py, e.b.y, k), d = Math.sqrt(x * x + y * y) || 1, ux = -x / d, uy = -y / d, w = e.b.r * 0.8, p = clamp(1 - e.wind / PG.BOSS.dashWindup, 0, 1), L = d - PG.CORE.r, bl = 0.55 + 0.45 * Math.sin(t * 26), i, s, q, cx, cy, al;
+    for (s = -1; s < 2; s += 2) R.line(2, x - uy * w * s, y + ux * w * s, x + ux * L - uy * w * s, y + uy * L + ux * w * s, 5, 2.8, 0.35, 0.3, 0.75 + 0.25 * bl);
+    for (i = 0; i < 9; i++) { q = ((i / 9 + t * 1.3) % 1) * L; if (q < e.b.r * 0.9) continue; al = (q / L < p ? 1 : 0.3); cx = x + ux * q; cy = y + uy * q; for (s = -1; s < 2; s += 2) R.line(2, cx + ux * 26, cy + uy * 26, cx - uy * w * 0.8 * s, cy + ux * w * 0.8 * s, 11, 2.8, 0.4, 0.3, al * 0.85); }
+    R.ring(2, 0, 0, PG.CORE.r + 26 + (1 - p) * 90, 6, 2.8, 0.4, 0.3, 0.5 + 0.5 * bl);
+    R.light(x + ux * L / 2, y + uy * L / 2, 420, 1.3 * bl, 0.15, 0.12);
+  };
+
+  View.prototype.core = function (sim, k, t, rdt) {
+    var R = this.R, fx = this.fx, c = sim.core, sh = this.at.sheet('core'), hp = sim.state === 'won' || sim.outroT > 0 ? 1 : c.hp / c.maxHp, w = c.r / sh.meta.radius, s = fx.coreSq, i, a;
+    var anim = c.hitT < 0.12 ? 'hit' : hp < 0.35 ? 'critical' : 'idle', at = anim === 'hit' ? c.hitT : t, br = 0.5 + 0.5 * Math.sin(t * 2.2);
+    var rapid = sim.oc && sim.oc.rapid_fire && sim.oc.rapid_fire.on > 0, hot = clamp(sim.heat / 100, 0, 1), over = sim.overheat > 0;
+    this.heatA += ((over ? 1.2 : hot) - this.heatA) * Math.min(1, rdt * 5); hot = this.heatA;
+    var cr = lerp(0.12, 1.1, hot), cg = lerp(0.72, 0.36, hot), cb = lerp(0.9, 0.08, hot);
+    if (hp < 0.35) { cr = 1.1; cg = 0.18; cb = 0.14; br = 0.5 + 0.5 * Math.sin(t * 9); }
+    R.glow(0, 0, 8, c.r * 1.7, 0, 0, 0, 0.55);
+    R.glow(2, 0, 0, c.r * (2.0 + br * 0.22), cr * 0.5, cg * 0.5, cb * 0.5, 0.5);
+    R.light(0, 0, 640, cr * (0.85 + 0.2 * br), cg * (0.85 + 0.2 * br), cb * (0.85 + 0.2 * br));
+    // 발열을 보여 주는 둘레 눈금
+    if (sim.heat > 70 || over) { var hb = 0.6 + 0.4 * Math.sin(t * 12), hr = PG.CORE.mount + 40; for (i = 0; i < 48; i++) { a = i / 48 * TAU - Math.PI / 2; if (i / 48 < sim.heat / 100 || over) R.ring(2, 0, 0, hr, 2.6, 2.4, over ? 0.35 : 0.8, 0.1, hb, a, a + 0.08); } }
+    R.sprite(1, this.at.frame('core', anim, at), 0, 0, -R.rot, w * (1 + s), w * (1 + s), 1, 1, 1, 1, fx.coreFlash * 0.32, 1.6, 0.7, 0.7, 10);
+    // 맞은 방향만 붉게 달아오른다
+    for (i = 0; i < fx.nicks.length; i++) { var nk = fx.nicks[i], nf = 1 - nk.t / nk.d; R.ring(2, 0, 0, c.r + 6, 5 + nk.p * 9, 2.6, 0.45, 0.35, nf, nk.a - 0.28 - nk.p * 0.3, nk.a + 0.28 + nk.p * 0.3); }
+    // 주포
+    var ts = this.at.sheet('turret'), tw = 25 / ts.meta.radius, l = sim.turrets || [];
+    for (i = 0; i < l.length; i++) {
+      var o = l[i], fire = o.fireT < this.at.animLen('turret', 'fire'), rec = o.fireT < 0.09 ? (1 - o.fireT / 0.09) * 7 : 0;
+      R.sprite(1, this.at.frame('turret', fire ? 'fire' : 'idle', fire ? o.fireT : t), o.x - Math.cos(o.a) * rec, o.y - Math.sin(o.a) * rec, o.a, tw, tw, 1, 1, 1, 1, 0, 1, 1, 1, 7);
+      if (rapid) { var mx = o.x + Math.cos(o.a) * 40, my = o.y + Math.sin(o.a) * 40, mf = 0.6 + Math.random() * 0.6; R.glow(2, mx, my, 15 * mf, 2.4, 1.2, 0.2, 0.7); R.line(2, o.x + Math.cos(o.a) * 14, o.y + Math.sin(o.a) * 14, mx, my, 4, 2.2, 0.9, 0.1, 0.25, 0.8); if (gunSmoke()) fx.casing(o); }
+    }
+    // 드론
+    var ds = this.at.sheet('proxy_drone'), dw = 19 / ds.meta.radius; l = sim.drones || [];
+    for (i = 0; i < l.length; i++) { o = l[i]; fire = o.fireT < this.at.animLen('proxy_drone', 'fire'); var dx = lerp(o.px, o.x, k), dy = lerp(o.py, o.y, k) + Math.sin(t * 4 + i) * 2; R.sprite(1, this.at.frame('proxy_drone', fire ? 'fire' : 'idle', fire ? o.fireT : t), dx, dy, o.a, dw, dw, 1, 1, 1, 1, 0, 1, 1, 1, 16); R.light(dx, dy, 110, 0.06, 0.4, 0.45); }
+    // 백업 봇: 코어로 회복 빛줄기
+    var bs = this.at.sheet('backup_bot'), bw = 16 / bs.meta.radius; l = sim.bots || [];
+    for (i = 0; i < l.length; i++) { o = l[i]; dx = lerp(o.px, o.x, k); dy = lerp(o.py, o.y, k); a = Math.atan2(-dy, -dx); if (hp < 1) R.line(2, dx, dy, Math.cos(a + Math.PI) * c.r * 0.6, Math.sin(a + Math.PI) * c.r * 0.6, 3, 0.3, 1.7, 0.8, 0.35 + 0.3 * Math.sin(t * 14), 0.1); fire = hp < 1 && bs.meta.animations.repair && sim.healAcc < this.at.animLen('backup_bot', 'repair'); /* 체력을 채우는 순간마다 집게를 움직인다 */ R.sprite(1, this.at.frame('backup_bot', fire ? 'repair' : 'idle', fire ? sim.healAcc : t), dx, dy, a, bw, bw, 1, 1, 1, 1, 0, 1, 1, 1, 13); R.light(dx, dy, 90, 0.08, 0.42, 0.2); }
+  };
+
+  View.prototype.barriers = function (sim, t, rdt) {
+    var R = this.R, l = sim.arcs || [], i, j, a, o;
+    for (i = 0; i < l.length; i++) {
+      o = l[i]; if (o.oc) continue;
+      R.ring(2, o.x, o.y, o.r, (o.thick || 10) * 1.5, 0.1, 0.62, 0.75, 0.5, o.a0, o.a1);
+      R.ring(2, o.x, o.y, o.r, 3, 0.9, 2.3, 2.6, 1, o.a0, o.a1);
+      var n = 7; for (j = 0; j <= n; j++) { a = lerp(o.a0, o.a1, j / n); R.line(2, o.x + Math.cos(a) * (o.r - 7), o.y + Math.sin(a) * (o.r - 7), o.x + Math.cos(a) * (o.r + 7), o.y + Math.sin(a) * (o.r + 7), 2, 0.5, 1.8, 2.1, 0.8); }
+    }
+    var fw = sim.oc && sim.oc.firewall && sim.oc.firewall.on > 0 ? 1 : 0;
+    this.shieldA += (fw - this.shieldA) * Math.min(1, rdt * (fw ? 12 : 6));
+    if (this.shieldA > 0.01) {
+      var A = this.shieldA, r = PG.OVERCLOCKS[1].r * (0.8 + 0.2 * A), last = fw && sim.oc.firewall.on < 1 ? 0.5 + 0.5 * Math.sin(t * 30) : 1;
+      A *= last;
+      R.disc(2, 0, 0, r, 0.05, 0.20, 0.26, 0.22 * A);
+      R.ring(2, 0, 0, r + 9, 1.6, 0.5, 1.6, 1.9, 0.6 * A);
+      // 바깥을 향한 방패판 18장. 맞은 쪽 판이 하얗게 번쩍인다
+      var N = 18, step = TAU / N, spin = t * 0.22;
+      for (i = 0; i < N; i++) {
+        a = i * step + spin; var hitP = 0, m; for (j = 0; j < this.fx.shieldHits.length; j++) { m = this.fx.shieldHits[j]; var df = Math.abs(((a + step * 0.5 - m.a) % TAU + TAU + Math.PI) % TAU - Math.PI); hitP = Math.max(hitP, clamp(1.2 - df / 0.4, 0, 1) * (1 - m.t / m.d)); }
+        var rr2 = r - 6 + hitP * -7, w0 = a + 0.025, w1 = a + step - 0.025, sh = 0.5 + 0.5 * Math.sin(a * 3 - t * 5);
+        R.ring(2, 0, 0, rr2, 19, 0.06 + hitP * 1.6, 0.34 + hitP * 1.5, 0.44 + hitP * 1.4, (0.55 + 0.25 * sh) * A, w0, w1);
+        R.ring(2, 0, 0, rr2 + 9.5, 3, 0.9 + hitP, 2.3, 2.6, A, w0, w1); R.ring(2, 0, 0, rr2 - 9.5, 1.6, 0.4, 1.5, 1.8, 0.8 * A, w0, w1);
+        var am = a + step / 2; R.poly(2, Math.cos(am) * rr2, Math.sin(am) * rr2, am, 6.5, 6, 0.7 + hitP * 2, 2.0, 2.3, (0.5 + 0.5 * sh) * A, 2);
+      }
+      R.light(0, 0, r * 2.2, 0.1 * A, 0.8 * A, 1.0 * A);
+    }
+  };
+
+  // 탄: 지나온 자리를 짧게 기억해 꺾인 자취까지 그린다
+  View.prototype.shots = function (sim, k) {
+    var R = this.R, l = sim.world.shots, nl = 0; if (!l) return;
+    for (var i = 0; i < l.length; i++) {
+      var p = l[i]; if (!p.alive) continue;
+      var u = p.ud || {}, x = lerp(p.px, p.x, k), y = lerp(p.py, p.y, k), tr = u._tr, j, foe = u.side === 'foe', rail = u.kind === 'rail', drone = u.kind === 'drone', crit = u.crit;
+      if (!tr) tr = u._tr = [x, y];
+      if (Math.abs(tr[0] - x) + Math.abs(tr[1] - y) > 5) { tr.unshift(x, y); if (tr.length > (foe ? 12 : 16)) tr.length = foe ? 12 : 16; }
+      var r = foe ? 2.6 : crit ? 2.4 : 0.35, g = foe ? 0.45 : crit ? 1.5 : 1.9, b = foe ? 0.5 : crit ? 0.3 : 2.4, wd = foe ? 7 : rail ? 7 : drone ? 4 : 5.5, n = tr.length / 2, px = x, py = y;
+      if (!foe && rail && !crit) { r = 0.9; g = 1.5; b = 2.9; }
+      for (j = 0; j < n; j++) { var qx = tr[j * 2], qy = tr[j * 2 + 1], f0 = 1 - j / n, f1 = 1 - (j + 1) / n; R.line(2, px, py, qx, qy, wd * (0.2 + 0.5 * f0), r * 0.75, g * 0.75, b * 0.75, 0.7 * f0 * f0, 0.7 * f1 * f1); px = qx; py = qy; }
+      if (foe) {
+        R.glow(2, x, y, p.r * 2.6, 1.6, 0.25, 0.35, 0.7); R.disc(2, x, y, p.r * 0.62, 3.0, 1.9, 1.7, 1);
+        if (u.kind === 'key') R.poly(2, x, y, this.t * 5, p.r * 1.5, 4, 2.6, 0.5, 1.4, 0.9, 0.3);
+      } else {
+        var a = Math.atan2(p.vy, p.vx), cx = Math.cos(a), cy = Math.sin(a), L = rail ? 22 : drone ? 9 : 14;
+        R.line(2, x + cx * L * 0.7, y + cy * L * 0.7, x - cx * L * 1.6, y - cy * L * 1.6, wd * 1.1, r * 1.1 + 0.2, g * 1.1 + 0.2, b * 1.1 + 0.2, 0.9, 0.1);
+        R.line(2, x + cx * L * 0.6, y + cy * L * 0.6, x - cx * L * 0.5, y - cy * L * 0.5, wd * 0.5, 2.6, 2.8, 3, 1, 0.6);
+        R.glow(2, x, y, drone ? 8 : 12, r * 0.4, g * 0.4, b * 0.4, 0.4);
+      }
+      if (nl < 36) { nl++; R.light(x, y, 95, r * 0.22, g * 0.22, b * 0.22); }
+    }
+  };
+
+  // 벽 밖에서 떼가 몰려오면 그쪽 끝에 먼저 경고 화살표를 띄운다
+  View.prototype.warnSide = function (sim, t, rdt) {
+    var S = this.sides || (this.sides = [0, 1, 2, 3].map(function () { return { n: 0, x: 0, y: 0, a: 0 }; })), l = sim.enemies, X = PG.C.WALL_X, Y = PG.C.WALL_Y, i, s, b;
+    for (i = 0; i < 4; i++) S[i].n = S[i].x = S[i].y = 0;
+    for (i = 0; i < l.length; i++) { b = l[i].b; if (Math.abs(b.x) < X && Math.abs(b.y) < Y) continue; s = S[Math.abs(b.x) - X > Math.abs(b.y) - Y ? (b.x > 0 ? 0 : 2) : (b.y > 0 ? 1 : 3)]; s.n += l[i].type === 'ransom_boss' ? 20 : l[i].type === 'ddos_tank' ? 3 : 1; s.x += b.x * (l[i].type === 'ransom_boss' ? 20 : l[i].type === 'ddos_tank' ? 3 : 1); s.y += b.y * (l[i].type === 'ransom_boss' ? 20 : l[i].type === 'ddos_tank' ? 3 : 1); }
+    for (i = 0; i < 4; i++) {
+      s = S[i]; s.a += ((s.n >= 8 ? 1 : 0) - s.a) * Math.min(1, rdt * 7); if (s.n) { s.lx = s.x / s.n; s.ly = s.y / s.n; } if (s.a < 0.02 || s.lx == null) continue;
+      var d = i * Math.PI / 2, blink = 0.45 + 0.55 * Math.max(0, Math.sin(t * 13)), x = clamp(s.lx, -X + 80, X - 80), y = clamp(s.ly, -Y + 80, Y - 80), dx = Math.cos(d), dy = Math.sin(d);
+      if (dx) x = Math.round(dx) * (X - 46); else y = Math.round(dy) * (Y - 46);
+      this.R.light(x, y, 260, 0.9 * s.a * blink, 0.12 * s.a, 0.1 * s.a);
+      for (var j = 0; j < 3; j++) { var q = (j - 1) * 24 - 8 * Math.sin(t * 9), cx = x - dx * q, cy = y - dy * q, al = s.a * (j === (Math.floor(t * 9) % 3) ? 1 : 0.4); this.R.line(2, cx - dx * 13, cy - dy * 13, cx + dy * 24, cy + dx * 24, 6, 2.6, 0.55, 0.25, al); this.R.line(2, cx - dx * 13, cy - dy * 13, cx - dy * 24, cy - dx * 24, 6, 2.6, 0.55, 0.25, al); }
+    }
+  };
+
+  // 다친 적의 체력 막대(작은 적은 생략해 화면을 비운다)
+  View.prototype.bars = function (sim, k) {
+    var l = sim.enemies, R = this.R, ux = this.ux, uy = this.uy, q = -R.rot;
+    for (var i = 0; i < l.length; i++) {
+      var e = l[i], t = e.type; if (e.hp >= e.maxHp || t === 'ransom_boss' || t === 'spam_bot' || t === 'bug_mini') continue;
+      var up = e.b.r + 13, x = lerp(e.b.px, e.b.x, k) + ux * up, y = lerp(e.b.py, e.b.y, k) + uy * up, w = e.b.r * 1.7, f = clamp(e.hp / e.maxHp, 0, 1), sl = w * (1 - f) / 2;
+      R.quad(3, x, y, q, w + 4, 8, 0.02, 0.03, 0.06, 0.85, 0.3); R.quad(3, x + uy * sl, y - ux * sl, q, w * f, 4, 1.0, lerp(0.2, 0.62, f), 0.2, 1, 0.2);
+    }
+  };
+
+  View.prototype.post = function (sim, t) {
+    var P = this.R.post, fx = this.fx, calm = fx.calm ? 0.35 : 1;
+    P.bloom = 1 + fx.comboHeat * 0.35 + fx.pulse * 0.15; P.exposure = (this.quiet ? 1.35 : 1) + fx.pulse * 0.05;
+    P.aberr = (fx.aberr + Math.max(0, fx.comboHeat - 0.4) * 0.3) * calm; P.glitch = fx.glitch * calm;
+    P.flash[0] = fx.flash[0]; P.flash[1] = fx.flash[1]; P.flash[2] = fx.flash[2]; P.flash[3] = fx.flash[3] * calm;
+    P.vignette = 0.34 + fx.danger * (0.26 + 0.12 * Math.sin(t * 6)) + fx.boss * 0.08;
+    P.vigColor[0] = 0.5 * fx.danger; P.vigColor[1] = 0.01; P.vigColor[2] = 0.03 * (1 - fx.danger);
+    P.desat = sim.state === 'lost' ? 0.55 : 0; P.scan = 0;
+  };
+
+  function gunSmoke() { return Math.random() < 0.22; }
+  PG.View = View;
+})(globalThis.PG = globalThis.PG || {});
