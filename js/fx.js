@@ -23,12 +23,17 @@
     rootkit_boss:{ c: [0.60, 0.22, 1.0], n: 90, s: 15, pow: 5 }
   };
 
+  // 몸 색은 남기되 불똥과 쇠의 색으로 누른다(원색 조각이 튀면 장난감처럼 보인다)
+  Object.keys(GORE).forEach(function (k) { var c = GORE[k].c; c[0] = c[0] * 0.55 + 0.45; c[1] = c[1] * 0.55 + 0.20; c[2] = c[2] * 0.5 + 0.05; });
+  var STEEL = [1, 0.5, 0.16];
+
   function Fx() {
     this.nicks = this._bag(24, function () { return { a: 0, t: 0, d: 0.45, p: 0 }; });       // 코어가 맞은 방향
     this.shieldHits = this._bag(24, function () { return { a: 0, t: 0, d: 0.4 }; });          // 방화벽이 맞은 방향
     this.corpses = this._bag(60, function () { return { type: '', x: 0, y: 0, vx: 0, vy: 0, a: 0, r: 0, t: 0, va: 0, d: 1, at: 0, done: false }; });
     this.pops = []; this.stage = PG.StageBg ? new PG.StageBg() : null; this.textK = 1; // textK: 숫자 크기
     Eng.call(this, { max: 5200, bound: { x: PG.C.WALL_X, y: PG.C.WALL_Y } });
+    this.pillar = PG.CORE.r; this.hear = null; // hear(이름, { x, gain, pitch }): 파편이 바닥을 때리는 소리. main이 소리에 잇는다
     this.camY = PG.C.CAM_Y; this.reset(); // camY: 카메라 가운데 y(배치에 따라 다름)
   }
   Fx.prototype = Object.create(Eng.prototype); Fx.prototype.constructor = Fx;
@@ -50,48 +55,43 @@
     if (!w || !w.spawnDebris) return;
     n = Math.round(n * this.lite);
     for (var i = 0; i < n; i++) {
-      var a = rnd() * TAU, s = rr(60, 330) * (0.6 + pow * 0.35), hot = rnd() < 0.35;
+      var a = rnd() * TAU, s = rr(60, 330) * (0.6 + pow * 0.35), hot = rnd() < 0.15;
       var d = w.spawnDebris({
         x: x + Math.cos(a) * 6, y: y + Math.sin(a) * 6, z: rr(4, 22),
         vx: Math.cos(a) * s + vx * 0.45, vy: Math.sin(a) * s + vy * 0.45, vz: rr(120, 420) * (0.8 + pow * 0.12),
         a: rnd() * TAU, va: rr(-16, 16), size: size * rr(0.45, 1.25), kind: (rnd() * 4) | 0,
-        r: hot ? c[0] : 0.24 + c[0] * 0.12, g: hot ? c[1] : 0.30 + c[1] * 0.08, b: hot ? c[2] : 0.40 + c[2] * 0.08, life: rr(2.2, 4.6)
+        r: hot ? 0.8 : 0.20 + c[0] * 0.10, g: hot ? 0.24 + c[1] * 0.2 : 0.22 + c[1] * 0.07, b: hot ? 0.06 + c[2] * 0.1 : 0.24 + c[2] * 0.07, life: rr(2.2, 4.6)
       });
       if (d) d.img = null;
     }
   };
+  // 두꺼운 철판과 골조 n개. a0 쏠리는 방향(없으면 사방)
+  Fx.prototype.slabs = function (x, y, n, s0, s1, m, pow, c, a0) {
+    n = Math.round(n * (0.5 + 0.5 * this.lite)); for (var i = 0, a, v, k, o; i < n; i++) { a = a0 == null ? rnd() * TAU : a0 + rr(-0.9, 0.9); k = rr(0.6, 1.4); v = rr(130, 330) * (0.8 + pow * 0.16) / Math.sqrt(k); o = this.scrap(x + Math.cos(a) * 14, y + Math.sin(a) * 14, rr(4, 26), Math.cos(a) * v, Math.sin(a) * v, rr(260, 560) * (0.85 + pow * 0.06), rr(s0, s1) * Math.sqrt(k), m * k, i % 5 === 4 ? 2 : i % 2, rr(5, 8) + m * 0.4); o.c = c; }
+  };
+  // 튕겨 나온 큰 탄피. a 포가 보는 쪽
+  Fx.prototype.shell = function (x, y, a, s) { var q = a + Math.PI / 2 * (rnd() < 0.5 ? 1 : -1) + rr(-0.35, 0.35), v = rr(150, 240), o = this.scrap(x, y, 16, Math.cos(q) * v, Math.sin(q) * v, rr(300, 420), s, 1.2, 3, rr(3.5, 5)); o.he = 0.6; o.c = STEEL; };
+  // 엔진이 알려 주는 부딪힘 → 소리. 떼로 떨어질 때는 큰 것만 들린다
+  Fx.prototype.hearThud = function (o, v) { var h = this.hear; if (!h) return; if (o.k === 3) { if (o.t < 0.5) h('casing', { x: o.x / 960, gain: 0.9 }); } else if (v > 0.26) h('clank', { x: o.x / 960, gain: Math.min(1.3, 0.25 + v * 1.1), pitch: 5 - Math.min(11, o.m * 1.6) }); };
+  Fx.prototype._thud = function (o, v) { this.hearThud(o, v); Eng.prototype._thud.call(this, o, v); };
   // 그림 부품: 몸에 붙어 있던 자리에서 떨어져 나와 회전하며 튕긴다(<적 id>_debris 시트가 있을 때)
   Fx.prototype.partSheet = function (type) { var d = PG.ENEMIES[type]; return this.at && this.at.sheet(((d && d.sheet) || type) + '_debris'); };
   Fx.prototype.parts = function (w, o) {
-    var sh = this.partSheet(o.type); if (!sh || !sh.meta.parts || !w.spawnDebris) return;
+    var sh = this.partSheet(o.type); if (!sh || !sh.meta.parts) return;
     var d0 = PG.ENEMIES[o.type], body = this.at.sheet((d0 && d0.sheet) || o.type), cw = o.r / body.meta.radius, k = cw / body.meta.frameWidth, ca = Math.cos(o.a), sa = Math.sin(o.a);
-    var boss = PG.isBoss(o.type), mini = o.type === 'bug_mini' || o.type === 'fork_shard', l = sh.meta.parts, pow = (GORE[o.type] || GORE.spam_bot).pow;
+    var boss = PG.isBoss(o.type), mini = o.type === 'bug_mini' || o.type === 'fork_shard', l = sh.meta.parts, pow = (GORE[o.type] || GORE.spam_bot).pow, full = this.scraps.length > 170; // 많이 깔려 있으면 절반만
     for (var i = 0; i < l.length; i++) {
-      if (mini && i % 3) continue;
+      if (mini && i % 3 || full && !boss && i % 2) continue;
       var p = l[i], f = sh.frames[p.frame], ox = p.offset[0] * cw, oy = p.offset[1] * cw, m = Math.sqrt(p.mass || 1);
       if (!f) continue;
       var x = ox * ca - oy * sa, y = ox * sa + oy * ca, a = Math.atan2(y, x) + rr(-0.5, 0.5), s = rr(150, 340) * (0.8 + pow * 0.16) / m;
-      var d = w.spawnDebris({
-        x: o.x + x, y: o.y + y, z: rr(2, 12), vx: Math.cos(a) * s + o.vx * 1.1, vy: Math.sin(a) * s + o.vy * 1.1, vz: rr(230, 480) * (0.9 + pow * 0.09) / Math.sqrt(m),
-        a: o.a, va: rr(5, 15) * (rnd() < 0.5 ? -1 : 1) / m, size: sh.meta.frameWidth * k, kind: 9, r: 1, g: 1, b: 1, life: boss ? rr(6, 9) : rr(3.2, 5.5)
-      });
-      if (!d) continue;
-      d.img = f; d.rad = p.radius || 0.3; d.lz = 1; d.col = (GORE[o.type] || GORE.spam_bot).c;
+      var d = this.scrap(o.x + x, o.y + y, rr(2, 12), Math.cos(a) * s + o.vx * 1.1, Math.sin(a) * s + o.vy * 1.1, rr(290, 560) * (0.9 + pow * 0.09) / Math.sqrt(m), sh.meta.frameWidth * k, Math.max(0.8, m * m * o.r / 34), 0, boss ? rr(8, 12) : rr(3.6, 6));
+      d.a = o.a; d.fl = 0; d.f = f; d.rad = p.radius || 0.3; d.c = (GORE[o.type] || GORE.spam_bot).c;
     }
   };
-  // 부품이 바닥이나 벽에 세게 닿으면 불꽃이 튄다
-  Fx.prototype.partSparks = function (w) {
-    var l = w.debris.items, n = 0;
-    for (var i = 0; i < l.length; i++) {
-      var d = l[i]; if (!d.alive || !d.img) continue;
-      if ((d.lz < -170 && d.vz > 0 || d.lx * d.vx < -4000 || d.ly * d.vy < -4000) && n < 5) { n++; this.sparks(d.x, d.y, 0, Math.PI, 4, 60, 240, 2.4, 1.5, 0.6, 0.2); }
-      d.lz = d.vz; d.lx = d.vx; d.ly = d.vy;
-    }
-  };
-
   // 총구: 무기마다 다른 불꽃. 이름은 sim의 shot 사건과 같다
   var MUZ = {
-    packet: { c: [0.5, 1.9, 2.8], L: 58, W: 15, f: 34, gas: true }, rail: { c: [1.1, 1.4, 3.4], L: 104, W: 17, f: 56, hoop: true, gas: true }, drone: { c: [0.5, 2.2, 2.2], L: 30, W: 9, f: 19 }, rapid: { c: [3.0, 1.4, 0.3], L: 70, W: 17, f: 40, gas: true }
+    packet: { c: [2.7, 1.7, 0.75], L: 62, W: 17, f: 36, gas: true }, rail: { c: [2.2, 1.9, 1.8], L: 104, W: 17, f: 56, hoop: true, gas: true }, drone: { c: [2.0, 1.6, 0.9], L: 30, W: 9, f: 19 }, rapid: { c: [3.0, 1.4, 0.3], L: 70, W: 17, f: 40, gas: true }
   };
   // 날아가는 탄이 떨구는 자취. d만큼 갈 때마다 view가 부른다
   Fx.prototype.trail = function (kind, x, y, a) {
@@ -118,7 +118,7 @@
     switch (ev.t) {
       case 'shot':
         this.muzzle(ev.x, ev.y, ev.a, MUZ[ev.kind === 'packet' && sim.oc.rapid_fire && sim.oc.rapid_fire.on > 0 ? 'rapid' : ev.kind] || MUZ.packet);
-        if (ev.kind !== 'drone') { this.coreSqV -= 0.45; o = ev.kind === 'rail' ? 15 : 9; this.kvx -= Math.cos(ev.a) * o; this.kvy -= Math.sin(ev.a) * o; }
+        if (ev.kind !== 'drone') { this.coreSqV -= 0.45; o = ev.kind === 'rail' ? 46 : 26; this.kick(-Math.cos(ev.a) * o, -Math.sin(ev.a) * o); }
         break;
       case 'hit': {
         a = Math.atan2(ev.ny, ev.nx);
@@ -127,9 +127,8 @@
           this.flare(ev.x, ev.y, 104, 0.13, 3.0, 1.9, 0.6, 1, 1.0, a + 0.4); this.fire(ev.x, ev.y, 3, 24, 90, 0.26, [3.0, 1.3, 0.3], 1);
           this.sparks(ev.x, ev.y, a, 0.8, 13, 180, 760, 3.0, 1.9, 0.5, 0.36); this.sparks(ev.x, ev.y, a, Math.PI, 6, 90, 300, 3.0, 2.4, 1.4, 0.24);
         } else {
-          this.flare(ev.x, ev.y, 34, 0.08, 1.2, 2.3, 2.8, 0.95, 0.25); this.sparks(ev.x, ev.y, a, 0.75, 6, 130, 430, 0.8, 2.2, 2.8, 0.24);
-          o = this.ring(ev.x, ev.y, 3, 24, 0.14, 3, 0.7, 1.9, 2.4, 0.7);
-          for (i = 0; i < 2; i++) { o = a + rr(-1, 1); s = rr(60, 190); this.add(PIXEL, ev.x, ev.y, Math.cos(o) * s, Math.sin(o) * s, rr(0.2, 0.4), rr(3, 5), 0, 0.6, 2.0, 2.5, 1, 3); }
+          this.flare(ev.x, ev.y, 34, 0.08, 2.5, 1.9, 1.2, 0.95, 0.25); this.sparks(ev.x, ev.y, a, 0.6, 7, 150, 520, 2.7, 1.6, 0.6, 0.24);
+          for (i = 0; i < 2; i++) { o = a + rr(-1, 1); s = rr(60, 190); this.add(PIXEL, ev.x, ev.y, Math.cos(o) * s, Math.sin(o) * s, rr(0.2, 0.4), rr(3, 5), 0, 0.75, 0.7, 0.68, 1, 3); }
         }
         e = this.find(sim, ev.id);
         if (e) {
@@ -143,7 +142,7 @@
         if (ev.crit) {
           o = this.ring(ev.x, ev.y, 6, 74, 0.24, 10, 2.8, 1.6, 0.4, 0.95); o.nz = 1 + rnd() * 5; o.sh = 0.35;
           this.light(ev.x, ev.y, 230, 0.2, 2.0, 1.1, 0.3);
-          this.shake(0.10);
+          this.shake(0.10); this.push(a + Math.PI, 70);
           this.hitstop(PG.isBoss(ev.type) ? 40 : 28);
         } else if (PG.isBoss(ev.type) && rnd() < 0.10) this.hitstop(20);
         this.number(ev, e);
@@ -155,7 +154,9 @@
           if (!this.armKill || !this.armKill(ev, pow)) this.explode(ev.x, ev.y, pow, c.c, pow > 2);
           this.debris(w, ev.x, ev.y, ev.vx || 0, ev.vy || 0, Math.round(c.n * (1 + this.comboHeat * 0.5) * (this.partSheet(ev.type) ? 0.5 : 1)), c.s, pow, c.c);
           this.corpse(ev);
-          this.shake(pow > 2 ? 0.55 : 0.06 + pow * 0.045);
+          this.shake(pow > 2 ? 0.55 : 0.06 + pow * 0.045); a = Math.atan2(ev.y, ev.x); this.push(a, pow > 2 ? 300 : 18 + pow * 26); // 쏜 쪽(코어)에서 바깥으로 밀린다
+          if (pow > 1.5) this.slabs(ev.x, ev.y, pow > 2 ? 8 : 3, pow > 2 ? 13 : 10, pow > 2 ? 24 : 15, pow > 2 ? 3.4 : 1.8, pow, c.c, null);
+          if (pow > 1.5 && pow <= 2) { this.hitstop(32); this.zoomPunch(0.12); }
           if (pow > 2) { // 탱커: 속에 든 것이 잇달아 터진다
             this.hitstop(60, true); this.aberrate(0.8); this.zoomPunch(0.35); this.jolt(Math.atan2(ev.y, ev.x), 0.7);
             for (i = 1; i < 4; i++) (function (f, x, y, q) { f.later(0.09 * q, function () { f.explode(x, y, 1.1, [1, 0.5, 0.15], false); f.shake(0.14); }); })(this, ev.x + rr(-46, 46), ev.y + rr(-46, 46), i);
@@ -170,9 +171,9 @@
         break;
       case 'bounce':
         a = Math.atan2(ev.ny, ev.nx);
-        this.sparks(ev.x, ev.y, a, 1.0, ev.arc ? 14 : 7, 120, 460, 0.8, 2.4, 2.8, 0.26);
-        this.ring(ev.x, ev.y, 3, ev.arc ? 52 : 30, 0.22, 5, 0.6, 2.0, 2.4, 0.9);
-        this.light(ev.x, ev.y, 120, 0.15, 0.4, 1.3, 1.5);
+        this.sparks(ev.x, ev.y, a, 0.8, ev.arc ? 14 : 8, 160, 560, 2.7, 1.7, 0.7, 0.26);
+        if (ev.arc) this.ring(ev.x, ev.y, 3, 52, 0.22, 6, 0.6, 2.0, 2.4, 0.8);
+        this.light(ev.x, ev.y, 120, 0.15, 1.3, 0.8, 0.35);
         break;
       case 'chain': // 전기 연쇄: 굵은 번개가 튀고, 지나간 자리마다 한동안 지직거린다
         this.lightning(ev.pts);
@@ -341,9 +342,9 @@
   // 보스 격파. 큰 폭발의 순간에 물리 파편을 쏟는다
   Fx.prototype.bossDie = function (ev, w) {
     var type = ev.type || 'ransom_boss', c = (GORE[type] || GORE.ransom_boss).c, r = (PG.ENEMIES[type] || PG.ENEMIES.ransom_boss).r, f = this, o;
-    this.debris(w, ev.x, ev.y, 0, 0, 40, 12, 4, c);
+    this.debris(w, ev.x, ev.y, 0, 0, 40, 12, 4, c); this.slabs(ev.x, ev.y, 8, 14, 28, 3, 3, c, null);
     o = this.corpse(ev); o.type = type; o.vx = o.vy = 0; o.r = r; o.va = 0.25; o.d = 1.0; o.at = 0.62;
-    this.bossKill(ev.x, ev.y, c, function (x, y) { f.debris(w, x, y, 0, 0, 150, 17, 6, c); f.debris(w, x, y, 0, 0, 70, 9, 6.5, [1, 0.7, 0.2]); });
+    this.bossKill(ev.x, ev.y, c, function (x, y) { f.debris(w, x, y, 0, 0, 150, 17, 6, c); f.debris(w, x, y, 0, 0, 70, 9, 6.5, [1, 0.7, 0.2]); f.slabs(x, y, 34, 13, 32, 6, 6, STEEL, null); });
   };
 
   // ---------- 갱신. gdt=게임 시간, rdt=실제 시간 ----------
@@ -352,10 +353,9 @@
     this.boomN = 0; this.heat = this.comboHeat; this.step(gdt, rdt); adv(this.nicks, gdt); adv(this.shieldHits, gdt);
     if (this.coldT > 0) this.coldT -= gdt; if (this.warnT > 0) this.warnT -= rdt;
     this.cold += ((this.coldT > 0 ? Math.min(1, this.coldT) : 0) - this.cold) * Math.min(1, gdt * 5);
-    if (sim && sim.boss && this.warnT > 0 && !this.stomped && Math.abs(sim.boss.b.x) < PG.C.WALL_X - 60) { this.stomped = true; this.bossStomp(sim.boss.b.x, sim.boss.b.y); } // 보스가 벽을 넘어 들어선 순간
+    if (sim && sim.boss && this.warnT > 0 && !this.stomped && Math.abs(sim.boss.b.x) < PG.C.WALL_X - 60) { this.stomped = true; this.bossStomp(sim.boss.b.x, sim.boss.b.y); this.slabs(sim.boss.b.x, sim.boss.b.y, 7, 14, 30, 3, 3, STEEL, Math.atan2(-sim.boss.b.y, -sim.boss.b.x)); if (this.hear) this.hear('wreck', { x: sim.boss.b.x / 960, gain: 1.2, pitch: -5 }); } // 보스가 벽을 넘어 들어선 순간
     for (i = 0; i < this.corpses.length; i++) { o = this.corpses[i]; o.x += o.vx * gdt; o.y += o.vy * gdt; o.a += o.va * gdt; if (!o.done && o.t + gdt >= o.at && sim) { o.done = true; this.parts(sim.world, o); } }
     adv(this.corpses, gdt);
-    if (sim && gdt > 0) this.partSparks(sim.world);
     for (i = this.pops.length - 1; i >= 0; i--) {
       o = this.pops[i]; o.t += gdt; if (o.t >= o.d) { this.pops.splice(i, 1); continue; }
       o.vy += o.g * gdt; if (o.vy > 60) o.vy = 60; o.x += o.vx * gdt; o.y += o.vy * gdt; o.vx *= Math.exp(-2.5 * gdt); o.rot += o.vr * gdt;

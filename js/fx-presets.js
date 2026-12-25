@@ -25,7 +25,8 @@
     this.sparks(x, y, 0, Math.PI, Math.round(n * 0.45), 240, 700 + pow * 130, 3.0, 2.5, 1.8, 0.3);
     for (i = 0; i < (3 + pow * 4) * L; i++) { a = rnd() * TAU; s = rr(80, 280) * (0.7 + pow * 0.25); this.add(K.EMBER, x, y, Math.cos(a) * s, Math.sin(a) * s, rr(0.35, 0.9), rr(5, 9) * (0.8 + pow * 0.15), 1, r * 1.2, g * 1.1, b, 0.9, 2.6); }
     for (i = 0; i < (3 + pow * 3) * L; i++) { a = rnd() * TAU; s = rr(60, 280); this.add(K.PIXEL, x, y, Math.cos(a) * s, Math.sin(a) * s, rr(0.35, 0.8), rr(4, 8), 0, c[0] * 2, c[1] * 2, c[2] * 2, 1, 3); }
-    if (!this.finale || this.finale.t > 2) { o = this.ring(x, y, 8, 46 + pow * 40, 0.24 + pow * 0.05, 6 + pow * 3, c[0] * 1.7 + 0.5, c[1] * 1.7 + 0.45, c[2] * 1.7 + 0.45, 0.85); o.nz = 1 + rnd() * 7; } // 보스 격파 동안은 큰 고리만 남긴다
+    if (!this.finale || this.finale.t > 2) { o = this.ring(x, y, 8, 46 + pow * 40, 0.20 + pow * 0.05, 9 + pow * 4, r * 0.75, g * 0.75, b * 0.75 + 0.1, 0.6); o.nz = 1 + rnd() * 7; } // 보스 격파 동안은 큰 고리만 남긴다
+    if (pow > 1.5) this.shove(x, y, 90 + pow * 60, 150 + pow * 130);
     this.light(x, y, 190 + pow * 105, 0.32 + pow * 0.07, r * 0.8 * z, g * 0.8 * z, b * 0.8 * z);
     if (pow > 1.1 || rnd() < 0.5) this.decal(x, y, 30 + pow * 20, c);
     if (big) { o = this.ring(x, y, 20, 220 + pow * 75, 0.55, 20, 2.4, 1.9, 1.6, 0.9); o.sh = 1.2; o.nz = 3; this.bloomPulse(0.35); }
@@ -45,7 +46,7 @@
     var z = this.dazzle(0.2), o = this.ring(x, y, 10, r * 1.15, 0.3, 16, 2.4, 0.9, 2.2, 0.95); o.nz = 1 + rnd() * 6; o.sh = 0.4;
     this.fire(x, y, 5, r * 0.42, 190, 0.40, PL, 1); this.fire(x, y, 3, r * 0.34, 120, 0.34, PH, 1);
     this.flare(x, y, r * 1.3, 0.13, 2.8, 1.5, 2.6, 0.35 + 0.55 * z, 0.7); this.sparks(x, y, 0, Math.PI, 16, 200, 620, 2.8, 1.3, 2.2, 0.32);
-    this.light(x, y, r * 2.8, 0.26, 1.7 * z, 0.8 * z, 1.6 * z); this.shake(0.14);
+    this.shove(x, y, r * 1.6, 320); this.light(x, y, r * 2.8, 0.26, 1.7 * z, 0.8 * z, 1.6 * z); this.shake(0.14);
   };
 
   // ───────── 충격파 ─────────
@@ -161,7 +162,7 @@
   };
   var RED = [2.8, 0.6, 0.35], RED2 = [3, 0.6, 0.6], MAROON = [1, 0.25, 0.2];
   // 큰 몸이 바닥을 딛는 순간
-  E.bossStomp = function (x, y) { this.shake(0.7); this.hitstop(60, true); this.shockwave(x, y, 90, 620, 0.7, 28, RED, 1, 1.4, 2); this.fire(x, y, 12, 60, 420, 0.8, RED, 0.6); this.light(x, y, 800, 0.6, 2.6, 0.4, 0.3); this.decal(x, y, 190, MAROON); this.sparks(x, y, 0, Math.PI, 36, 250, 900, 3, 1, 0.5, 0.5); };
+  E.bossStomp = function (x, y) { this.shake(0.7); this.push(Math.atan2(-y, -x), 400); this.shove(x, y, 620, 520); this.hitstop(60, true); this.shockwave(x, y, 90, 620, 0.7, 28, RED, 1, 1.4, 2); this.fire(x, y, 12, 60, 420, 0.8, RED, 0.6); this.light(x, y, 800, 0.6, 2.6, 0.4, 0.3); this.decal(x, y, 190, MAROON); this.sparks(x, y, 0, Math.PI, 36, 250, 900, 3, 1, 0.5, 0.5); };
   // 국면이 바뀌는 순간
   E.bossRage = function (x, y) {
     this.shockwave(x, y, 60, 720, 0.7, 34, RED2, 1, 1.8, 3); this.fire(x, y, 14, 70, 460, 0.7, RED2, 1); this.flare(x, y, 420, 0.24, 3, 0.8, 0.9, 1, 1); this.sparks(x, y, 0, Math.PI, 40, 300, 1100, 3, 0.8, 0.7, 0.6); this.light(x, y, 900, 0.7, 2.8, 0.4, 0.5);
@@ -192,7 +193,7 @@
     this.sparks(x, y, 0, Math.PI, 120, 400, 1900, 3.2, 1.9, 0.9, 0.95);
     for (i = 0; i < 90 * this.lite; i++) { a = rnd() * TAU; s = rr(120, 900); this.add(K.EMBER, x, y, Math.cos(a) * s, Math.sin(a) * s, rr(1.2, 3.2), rr(5, 11), 1, 3, 1.2, 0.3, 1, 1.4); }
     this.decal(x, y, 230, [1, 0.45, 0.2]); this.light(x, y, 1700, 1.5, 3.4, 1.7, 1.0);
-    s = Math.hypot(x, y) || 1; this.kvx -= x / s * 900; this.kvy -= y / s * 900; this.jolt(Math.atan2(y, x), 1);
+    s = Math.hypot(x, y) || 1; this.kick(-x / s * 900, -y / s * 900); this.shove(x, y, 900, 900); this.jolt(Math.atan2(y, x), 1);
     this.trauma = 1; this.screenFlash(1, 0.93, 0.84, 0.72); this.aberrate(2); this.glitch = 0.7; this.bloomPulse(1); this.zoomPunch(1.3); this.hitstop(60, true); this.slowmo = Math.max(this.slowmo, 0.5); this.rank = -1;
     for (i = 0; i < 4; i++) (function (q, ax, ay) { f.later(0.30 + q * 0.27, function () { f.explode(ax, ay, 1 + 1.2 * f.fl.big, [1, 0.45, 0.25], false); f.shake(0.24); }); })(i, x + rr(-230, 230), y + rr(-190, 190));
   };

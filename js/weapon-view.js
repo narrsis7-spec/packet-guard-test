@@ -78,7 +78,7 @@
         if (Math.hypot(ev.x, ev.y) < 200) { // 포구: 뒤로 크게 밀리고 옆으로 가스가 샌다
           x = ev.x + ca * 34; y = ev.y + sa * 34; jet(f, x, y, a, 230, 30, 0.14, c, 1); f.flare(x, y, 150, 0.13, 1.6, 2.2, 3.4, 0.4 + 0.5 * z, 1, a); for (i = -1; i < 2; i += 2) jet(f, x, y, a + i * 1.9, 78, 15, 0.16, c, 0.9);
           for (i = 0; i < 4; i++) mist(f, x, y, -ca * rr(20, 90) + rr(-50, 50), -sa * rr(20, 90) + rr(-50, 50), 0.7, 12, 38, [0.5, 0.65, 0.85], 0.35);
-          f.kick(-ca * 330, -sa * 330); f.shake(0.2); f.jolt(a, 0.5); if (ev.n > 3) f.hitstop(36);
+          f.kick(-ca * 520, -sa * 520); f.shake(0.24); f.jolt(a, 0.6); f.zoomPunch(0.14); f.shell(ev.x - ca * 14, ev.y - sa * 14, a, 15); if (ev.n > 3) f.hitstop(36);
         }
         f.flare(ev.x2, ev.y2, 90, 0.16, 1.6, 2.2, 3.4, 0.3 + 0.6 * z, 0.7); f.sparks(ev.x2, ev.y2, a + Math.PI, 1.0, 18, 220, 800, 1.4, 2.2, 3.4, 0.4); f.decal(ev.x2, ev.y2, 46, [0.4, 0.7, 1]); // 벽에 박힌 자리
         if (evo) for (i = 50; i < d; i += 52 / f.lite) { k = rnd() < 0.5 ? 1 : -1; x = ev.x + ca * i; y = ev.y + sa * i; f.wait = i / 5200; f.spike(x, y, a + k * rr(0.7, 1.5), rr(26, 62), rr(0.5, 0.9)); f.wait = 0; if (rnd() < 0.5) flake(f, x, y, rr(20, 90), rr(9, 16), rr(0.6, 1.2)); if (rnd() < 0.3) mist(f, x, y, rr(-20, 20), rr(-20, 20), 0.9, 18, 52, [0.6, 1, 1.4], 0.3); }
@@ -90,7 +90,7 @@
         for (i = 0; i < n; i++) { a = ev.a + (i / (n - 1) - 0.5) * ev.arc; jet(f, ev.x, ev.y, a, rr(120, 190), 26, 0.16, c, 0.8); mist(f, ev.x, ev.y, Math.cos(a) * rr(260, 520), Math.sin(a) * rr(260, 520), 0.4, 12, 40, c, 0.7).h = 0.75; }
         f.fan(ev.x, ev.y, ev.a, ev.arc / 2, ev.range, c);
         f.flare(ev.x, ev.y, 120, 0.1, c[0], c[1], c[2], 0.4 + 0.5 * z, 0.35, ev.a); f.light(ev.x + ca * 90, ev.y + sa * 90, 330, 0.24, c[0] * 0.6 * z, c[1] * 0.6 * z, c[2] * 0.6 * z);
-        f.kick(-ca * 260, -sa * 260); f.shake(0.16); f.jolt(ev.a, 0.4); break;
+        f.kick(-ca * 380, -sa * 380); f.shake(0.18); f.jolt(ev.a, 0.45); f.shell(ev.x - ca * 26, ev.y - sa * 26, ev.a, 11); break;
       case 'zap':
         c = COL[ev.id] || COL.weapon_chain_lightning; evo = ev.id === 'evo_arc_laser'; n = ev.pts.length / 2; k = evo ? 0 : 0.03; z = f.dazzle(evo ? 0.05 : 0.25);
         f.chainArc(ev.pts, c, evo ? 4 : 8, k, k * n + (evo ? 0.14 : 0.24));
@@ -107,13 +107,13 @@
       case 'missile':
         evo = ev.mode === 'swarm'; c = COL[evo ? 'evo_plasma_swarm' : 'weapon_homing_missile']; a = ev.a + Math.PI; x = ev.x + Math.cos(ev.a) * 20; y = ev.y + Math.sin(ev.a) * 20; if (ev.kid) break;
         jet(f, x, y, a, 70, 18, 0.14, c, 0.9); f.flare(x, y, 40, 0.09, c[0], c[1], c[2], 0.8, 0.3); for (i = 0; i < 3; i++) mist(f, x, y, Math.cos(a) * rr(60, 200) + rr(-30, 30), Math.sin(a) * rr(60, 200) + rr(-30, 30), rr(0.5, 0.9), 9, 32, evo ? [0.8, 0.3, 0.7] : [0.55, 0.55, 0.6], 0.5);
-        f.kick(-Math.cos(ev.a) * 40, -Math.sin(ev.a) * 40); break;
+        f.kick(-Math.cos(ev.a) * 60, -Math.sin(ev.a) * 60); break;
       case 'missileHit':
         n = this.armHits = (this.armHits || 0) + 1; evo = ev.mode === 'swarm'; c = COL[evo ? 'evo_plasma_swarm' : 'weapon_homing_missile']; k = ev.kid ? 0.6 : 1; x = ev.x; y = ev.y; z = f.dazzle(0.25 * k);
         o = f.ring(x, y, 8, ev.r * 1.1 * k, 0.24, 9 * k, c[0], c[1], c[2], 0.9); if (evo) o.nz = 2; if (n > 7) break;
         f.fire(x, y, evo ? 3 : 4, ev.r * 0.55 * k, 120, 0.42, evo ? [2.8, 0.7, 1.9] : [3, 1.2, 0.2], 1); f.flare(x, y, ev.r * 1.25 * k, 0.11, c[0], c[1], c[2], 0.3 + 0.6 * z, 0.6); f.sparks(x, y, 0, Math.PI, 10, 240, 700, c[0], c[1], c[2], 0.32);
         if (!evo) for (i = 0; i < 3; i++) mist(f, x, y, rr(-60, 60), rr(-60, 60), rr(0.7, 1.2), 20 * k, 58 * k, [0.4, 0.38, 0.38], 0.45); // 검은 연기가 남는다
-        f.decal(x, y, 40 * k, c); f.light(x, y, ev.r * 3.4 * k, 0.26, c[0] * 0.55 * z, c[1] * 0.55 * z, c[2] * 0.55 * z); f.shake(0.07 * k); break;
+        f.decal(x, y, 40 * k, c); f.light(x, y, ev.r * 3.4 * k, 0.26, c[0] * 0.55 * z, c[1] * 0.55 * z, c[2] * 0.55 * z); f.shake(0.07 * k); f.push(Math.atan2(y, x), 60 * k); f.shove(x, y, ev.r * 1.5, 260 * k); break;
       case 'missileEnd': f.fire(ev.x, ev.y, 1, 18, 30, 0.3, [2.4, 1, 0.2], 0.8, 0.6); break;
       case 'freeze': f.iced[ev.id] = 1; // 눈 결정이 찍히며 굳는다
         n = this.armHits = (this.armHits || 0) + 1; if (n > 14) break;
@@ -189,14 +189,15 @@
   };
 
   V.arms = function (sim, k, t, rdt) {
-    var R = this.R, fx = this.fx, dt = this.armDt || 0, l = sim.arms || [], i, o, id, sh, w, fire, rec, c, a, q, j, x, y, ca, sa, p, s, n, d, evo;
+    var R = this.R, fx = this.fx, dt = this.armDt || 0, l = sim.arms || [], i, o, id, sh, w, fire, rec, big, c, a, q, j, x, y, ca, sa, p, s, n, d, evo;
     for (i = 0; i < l.length; i++) {
       o = l[i]; id = o.def.sheet || o.id; sh = this.at.sheet(id); if (!sh) continue; c = COL[o.id]; ca = Math.cos(o.a); sa = Math.sin(o.a);
-      w = 24 / sh.meta.radius; fire = o.fireT < this.at.animLen(id, 'fire'); rec = !o.on && o.fireT < 0.2 ? (1 - o.fireT / 0.2) * (/rail/.test(o.id) ? 18 : /plasma_sh/.test(o.id) ? 14 : 7) : 0;
-      R.glow(0, o.x, o.y + 5, 34, 0, 0, 0, 0.5);
+      w = 24 / sh.meta.radius; fire = o.fireT < this.at.animLen(id, 'fire'); big = /rail/.test(o.id), rec = o.on ? 0 : big ? fx.recoil(o.fireT, 27, 0.12) : /plasma_sh/.test(o.id) ? fx.recoil(o.fireT, 21, 0.1) : /emp/.test(o.id) ? fx.recoil(o.fireT, 17, 0.1) : fx.recoil(o.fireT, 9, 0.06); // 포신이 받침 위에서 통째로 밀린다
+      R.glow(0, o.x, o.y + 5, 34, 0, 0, 0, 0.5); R.quad(1, o.x - ca * 5, o.y - sa * 5, o.a, 46, 17, 0.10, 0.105, 0.12, 1, 0.12); R.quad(1, o.x - ca * 5, o.y - sa * 5, o.a, 40, 3, 0.30, 0.30, 0.31, 0.9, 0.3); // 받침 레일: 포신이 물러나면 드러난다
       if (o.def.kind === 'evo') for (j = 0; j < 3; j++) { a = t * 1.6 + j * TAU / 3; R.ring(2, o.x, o.y, 31, 2.6, c[0], c[1], c[2], 0.9, a, a + 1.2); }
       else for (j = 1; j < o.lv; j++) R.glow(2, o.x - ca * 18 + sa * (j * 12 - 18), o.y - sa * 18 - ca * (j * 12 - 18), 6, c[0], c[1], c[2], 0.9);
       R.sprite(1, this.at.frame(id, fire ? 'fire' : 'idle', fire ? o.fireT : t), o.x - ca * rec, o.y - sa * rec, o.a, w, w, 1.1, 1.1, 1.1, 1, 0, 1, 1, 1, 7);
+      if (big && !(o.charge > 0) && o.fireT < 0.9) { q = 1 - o.fireT / 0.9; for (j = 0; j < 3; j++) R.glow(2, o.x + ca * (14 + j * 8 - rec), o.y + sa * (14 + j * 8 - rec), 9, 2.4 * q * q, 0.8 * q * q, 0.2 * q * q, 0.6 * q); } // 달아오른 포신이 식는다
       x = o.x + ca * 30; y = o.y + sa * 30;
       if (o.charge > 0) { // 레일건: 조준선이 가늘게 뜨고 빛이 포구로 모인다
         q = 1 - o.charge / A.railgun.charge; R.line(2, x, y, x + ca * 1900, y + sa * 1900, 1.4 + q * 1.6, c[0], c[1], c[2], 0.15 + 0.4 * q, 0.05);

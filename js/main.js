@@ -13,7 +13,7 @@
   function boot() {
     try { R = new PG.Renderer(canvas); } catch (e) { return fail(e); }
     R.weak = !!(window.matchMedia && matchMedia('(hover: none) and (pointer: coarse)').matches); // 휴대폰은 약한 그래픽으로 보고 시작한다
-    fx = new PG.Fx(); audio = new PG.Audio();
+    fx = new PG.Fx(); audio = new PG.Audio(); fx.hear = function (n, o) { if (sim) audio.play(n, o); }; // 구르는 파편의 쇳소리
     if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) fx.calm = true;
     fx.setFlash(save.flash || (fx.calm ? 'low' : 'full'));
     PG.Atlas.load().then(function (a) {
@@ -52,7 +52,7 @@
   function home() { bank(); PG.Save.store(save); sim = null; newDemo(); fx.reset(); mode = 'title'; view.quiet = true; fx.panTo = fx.panX = compact ? 0 : -400; ui.screen('title', { save: save }); audio.music('title'); }
   function start() {
     bank(); save.offlineGold = 0; fx.reset(); view.shieldA = 0; sim = new PG.Sim({ seed: seed(), up: save.up }); demo = null; say.left = 0; told = {}; mark = 0; tapped = false; view.quiet = false; rookie = save.runs <= 1; acc = 0; wait = 0; comboBase = 0;
-    mode = 'fight'; fx.panTo = 0; ui.screen('fight', {}); audio.music('fight');
+    mode = 'fight'; fx.panTo = 0; ui.screen('fight', {}); audio.follow(sim); audio.music('fight');
   }
   // 이번 판 골드를 저장에 더한다(여러 번 불러도 늘어난 만큼만)
   function bank() { if (sim) PG.Save.finish(save, sim); }
@@ -60,7 +60,7 @@
     bank(); mode = 'result';
     ui.screen('result', { won: sim.state === 'won', clears: sim.clears, lostGold: Math.floor(sim.gold - sim.payout()), wave: sim.wave + 1, kills: sim.kills, maxCombo: sim.maxCombo, gold: Math.floor(sim.payout()), time: sim.time, cards: sim.arms.map(function (t) { return t.id; }).concat(sim.cards), hurtBy: sim.hurt, lastHit: sim.lastHit, save: save,
       left: sim.state === 'lost' ? PG.OVERCLOCKS.filter(function (o) { return usable(o.id); }).map(function (o) { return o.name; }) : null });
-    audio.music(sim.state === 'won' ? 'title' : 'over'); if (sim.state !== 'won' || !sim.choice) audio.play(sim.state === 'won' ? 'win' : 'lose'); // 갈림길에서 돌아왔으면 팡파르는 이미 났다
+    audio.music(sim.state === 'won' ? 'safe' : 'over'); if (sim.state !== 'won' || !sim.choice) audio.play(sim.state === 'won' ? 'win' : 'lose'); // 갈림길에서 돌아왔으면 팡파르는 이미 났다
   }
 
   var handlers = {
@@ -73,8 +73,8 @@
     speed: function () { if (mode === 'fight' || mode === 'cards') { speed = speed === 1 ? 2 : 1; audio.play('click'); } },
     advance: function () { if (mode !== 'choice' || !sim.advance()) return; mode = 'fight'; wait = -1.5; ui.screen('fight', {}); }, // 카드 화면은 내려가는 장면을 보여 준 뒤에 띄운다
     retreat: function () { if (mode !== 'choice' || !sim.retreat()) return; mode = 'fight'; ui.screen('fight', {}); },
-    pause: function () { if (mode === 'fight' && sim.state === 'fight') { mode = 'pause'; ui.screen('pause', { save: save, sim: sim }); audio.play('click'); audio.duck(0.6, 0.4); } },
-    resume: function () { if (mode === 'pause') { mode = 'fight'; ui.screen('fight', {}); say.on = false; if (say.left > 0 && !say.mark) show(); audio.play('click'); last = performance.now(); } },
+    pause: function () { if (mode === 'fight' && sim.state === 'fight') { mode = 'pause'; ui.screen('pause', { save: save, sim: sim }); audio.play('click'); audio.hold(true); } },
+    resume: function () { if (mode === 'pause') { mode = 'fight'; ui.screen('fight', {}); say.on = false; if (say.left > 0 && !say.mark) show(); audio.play('click'); audio.hold(false); last = performance.now(); } },
     restart: function () { audio.unlock(); start(); },
     quit: function () { home(); },
     home: function () { if (mode === 'upgrades' && back === 'result') { back = 'title'; } home(); },
@@ -133,7 +133,7 @@
       case 'ocReady': A.play('ocReady'); break;
       case 'gold': A.play('gold', { gain: 0.5 }); break;
       case 'bossStrike': if (ev.kind === 'dash' || ev.kind === 'summon' || ev.kind === 'release') A.play('pulse', { x: x, pitch: -4 }); break;
-      case 'bossDie': A.play('bossDie', { x: x }); A.duck(0.9, 2); break;
+      case 'bossDie': A.play('bossDie', { x: x }); A.duck(0.9, 2); A.music('clear'); break;
       case 'combo': A.play('combo', { pitch: Math.min(12, Math.log2(ev.n / 5 + 1) * 3) }); break;
       case 'lost': A.play('bossDie', { gain: 0.8 }); A.duck(1, 2); break;
     }
@@ -235,7 +235,7 @@
       view.mark = sim && (mode === 'fight' || mode === 'pause') ? mark : 0;
       view.draw(s, mode === 'fight' || mode === 'title' || mode === 'upgrades' && !sim || mode === 'pause' ? Math.min(1, acc / DT) : 1, mode === 'pause' ? 0 : fgdt, rdt);
       drawMs += (performance.now() - t1 - drawMs) * 0.1;
-      if (sim) audio.intensity(Math.min(1, 0.15 + sim.wave * 0.1 + Math.min(0.35, sim.enemies.length / 90) + fx.comboHeat * 0.35));
+      if (sim) audio.follow(sim); // 음악이 단·웨이브·적·연속 처치·보스를 따라간다
     }
     hudState.speed = speed; hudState.muted = !!save.mute; hudState.debug = debug; hudState.fps = fps; hudState.objects = objects(s); hudState.gpu = R.info.gpu; hudState.res = R.info.w + '×' + R.info.h; hudState.particles = fx.alive;
     ui.hud(s, hudState);
@@ -249,7 +249,7 @@
     if (s.state === 'fight') { wait = 0; if (ui.hint) guide(s, rdt); return; }
     wait += rdt * (noStop ? 6 : 1);
     if (s.state === 'cards' && wait > 0.12) { mode = 'cards'; wait = 0; ui.screen('cards', { offer: s.offer, sim: s }); }
-    else if (s.state === 'choice' && wait > 0.9) { mode = 'choice'; wait = 0; bank(); ui.screen('choice', { sim: s, save: save }); audio.music('cards'); audio.play('win'); }
+    else if (s.state === 'choice' && wait > 0.9) { mode = 'choice'; wait = 0; bank(); ui.screen('choice', { sim: s, save: save }); audio.music('choice'); audio.play('win'); }
     else if (s.state === 'won' && wait > 1.1 || s.state === 'lost' && wait > 1.9) { wait = 0; result(); }
   }
 

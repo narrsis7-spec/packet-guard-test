@@ -23,6 +23,9 @@
     low: { screen: 0.3, big: 0.4, ring: 0.7, gl: 0.4, ramp: 0.08, daz: 3 },
     off: { screen: 0, big: 0.10, ring: 0.4, gl: 0, ramp: 0.25, daz: 6 }
   };
+  var STOP_SAVE = 0.08; // 멈출 수 있는 초 가운데 큰 것(force)만 쓸 수 있는 몫. 자잘한 치명타가 다 써 버려 큰 적이 터질 때 멈칫하지 않는 일이 없게
+  var PUSH_BANK = 420, PUSH_RATE = 900; // 맞은 방향으로 미는 카메라의 몫: 모아 둘 수 있는 양과 1초마다 차는 양. 떼가 한꺼번에 터져도 화면이 떠내려가지 않는다
+  var FALL = 2500, DRAG = 380; // 무거운 파편이 떨어지는 빠르기와 바닥에서 느려지는 정도
   var FLASH_GAP = 0.36; // 화면 전체 번쩍임은 이 간격보다 자주 나오지 않는다(초당 세 번 아래)
   var BIG = 420, BIG_FLARE = 180; // 이보다 큰 빛·섬광은 화면 번쩍임으로 본다
   var CELL = 40, GW = 56, GH = 36; // 지킬 자리 격자
@@ -44,6 +47,7 @@
     this.images = this._bag(24, function () { return { f: null, x: 0, y: 0, q: 0, w: 0, h: 0, t: 0, d: 1, r: 1, g: 1, b: 1, a: 1 }; });
     this.strokes = this._bag(140, function () { return { k: '', x: 0, y: 0, x2: 0, y2: 0, r: 0, r2: 0, w: 0, q: 0, s: 0, step: 0, evo: false, pts: null, c: null, t: 0, d: 1 }; });
     this.ribbons = this._bag(140, function () { return { p: new Float32Array(28), n: 0, i: 0, len: 10, x: 0, y: 0, S: null, live: false, t: 0, d: 0.16, id: 0 }; });
+    this.scraps = this._bag(260, function () { return { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, a: 0, va: 0, fl: 0, vf: 0, s: 0, m: 1, k: 0, g: 0.3, he: 0, f: null, rad: 0.5, c: null, still: false, t: 0, d: 1 }; });
     this.late = this._bag(80, function () { return { t: 0, f: null }; });
     this.guard = new Float32Array(GW * GH); this.cov = new Float32Array(96 * 4); this.cn = 0; this.lum = this.lumT = 0; this.ease = 1;
     this.lite = 1; this.dim = 1; this.hold = false; this.ux = 0; this.uy = -1; // lite: 약한 기기에서 줄이는 비율, dim: 붐빌 때 흐리게, hold: 상한을 줄이지 않음(부하 시험), ux·uy: 화면 위쪽의 월드 방향
@@ -76,10 +80,10 @@
     for (i = this.max - 1; i >= 0; i--) { o = this.pool[i]; o.on = false; o.prev = null; o.next = this.free; this.free = o; }
     for (i = 0; i < 3; i++) { this.first[i] = this.last[i] = null; this.count[i] = 0; } this.kinds = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     this.alive = 0; this.dropped = 0; this.wait = 0; this.rank = -1; // wait: 지금 만드는 것이 나타날 때까지 초, rank: 지금 만드는 것의 중요도(-1이면 종류대로)
-    [this.rings, this.flashes, this.decals, this.zaps, this.images, this.strokes, this.ribbons, this.late].forEach(drain);
+    [this.rings, this.flashes, this.decals, this.zaps, this.images, this.strokes, this.ribbons, this.late, this.scraps].forEach(drain);
     this.guard.fill(0);
     this.time = 0; this.lastFlash = -9; this.glare = 0; this.heat = 0; this.finale = null; // heat: 연속 처치로 달아오른 정도 0~1
-    this.trauma = 0; this.kx = this.ky = this.kvx = this.kvy = 0; this.jx = this.jy = this.jt = 0; this.punch = this.punchV = 0; this.panTo = this.panX = 0; this.panHold = 0;
+    this.trauma = 0; this.kx = this.ky = this.kvx = this.kvy = 0; this.jx = this.jy = this.jt = 0; this.pushBank = PUSH_BANK; this.thuds = 0; this.punch = this.punchV = 0; this.panTo = this.panX = 0; this.panHold = 0;
     this.stop = 0; this.stopCool = 0; this.stopBank = STOP_BANK; this.slowmo = 0; this.slowRate = 1;
     this.flash = [1, 1, 1, 0]; this.aberr = 0; this.glitch = 0; this.pulse = 0; this.pulseCol = null; this.bloomP = 0;
     this.cam = { x: 0, y: this.camY, zoom: this.zoom0, rot: 0 };
@@ -102,7 +106,7 @@
     if (!(this.feel.stop > 0)) return; ms = clamp(ms, 20, 60) / 1000 * Math.min(2, this.feel.stop);
     if (this.stopCool > 0 && !force) return;
     // 큰 것이 잇달아 와도 1초에 0.2초쯤만 멈춘다. 상한이 없으면 게임 시간이 거의 흐르지 않고, 그동안 늙지 않는 이펙트가 쌓여 화면이 느려진다
-    var more = Math.min(ms - this.stop, this.stopBank); if (more < (this.stop > 0 ? 0.001 : 0.02)) return; // 20ms보다 짧은 멈춤은 느껴지지 않고 끊겨만 보인다
+    var more = Math.min(ms - this.stop, this.stopBank - (force ? 0 : STOP_SAVE)); if (more < (this.stop > 0 ? 0.001 : 0.02)) return; // 20ms보다 짧은 멈춤은 느껴지지 않고 끊겨만 보인다
     this.stop += more; this.stopBank -= more;
     this.stopCool = ms + 0.16;
   };
@@ -111,7 +115,12 @@
   E.jolt = function (a, v) { // a 방향으로만 떨림. 어디서 맞았는지 손에 전한다
     v = Math.min(1, v); if (v < this.jt * 0.6) return; this.jx = Math.cos(a); this.jy = Math.sin(a); this.jt = Math.max(this.jt, v);
   };
-  E.kick = function (dx, dy) { this.kvx += dx; this.kvy += dy; };                        // 한 번 밀렸다 돌아옴
+  // 한 번 밀렸다 돌아옴. 첫 화면에서 바로 밀려야 묵직하다(스프링에만 맡기면 세 화면 뒤에야 가장 멀리 가서 물렁하다)
+  E.kick = function (dx, dy) { this.kx += dx * 0.02; this.ky += dy * 0.02; this.kvx += dx * 0.4; this.kvy += dy * 0.4; };
+  // a 방향으로 맞았다: 그쪽으로 민다. 잇달아 오면 남은 몫만큼만 민다
+  E.push = function (a, v) { v = Math.min(v, this.pushBank); if (v < 4) return; this.pushBank -= v; this.kick(Math.cos(a) * v, Math.sin(a) * v); };
+  // 포신 반동: 쏜 지 t초에 뒤로 물러난 길이. 바로 끝까지 밀렸다가 돌아오며 살짝 앞으로 넘친다. n 물러나는 길이, tau 돌아오는 시간
+  E.recoil = function (t, n, tau) { return t > tau * 7 ? 0 : t < 0.018 ? n * (0.65 + 0.35 * t / 0.018) : n * Math.exp((0.018 - t) / tau) * Math.cos((t - 0.018) / tau * 0.9); };
   E.zoomPunch = function (v) { this.punchV += v; };
   E.aberrate = function (v) { if (v > this.aberr) this.aberr = v; };
   E.bloomPulse = function (v) { if (v > this.bloomP) this.bloomP = v; };
@@ -167,6 +176,69 @@
   E.jet = function (x, y, a, len, wd, life, r, g, b, al) { var o = this.add(JET, x, y, 0, 0, life, len, wd, r, g, b, al, 0); o.q = a; o.w = 0; return o; };
   // 고리 하나를 툭 떨군다(레일·미사일 자취)
   E.hoop = function (x, y, r0, r1, life, th, r, g, b, a) { this.add(HOOP, x, y, 0, 0, life, r0, r1, r, g, b, a, 0).l = th; };
+
+  // ───────── 무거운 파편: 떨어져 튕기고, 모서리를 덜컹이며 구르다 멈춘다. 화면 연출일 뿐 규칙의 물리와 따로 논다 ─────────
+  // s 크기(그림이면 그림 폭), m 무게(1 가벼운 판~8 보스의 골조). 모양 k: 0 장갑판, 1 골조, 2 너트, 3 탄피. 그림을 쓰면 f와 rad를 적는다
+  E.scrap = function (x, y, z, vx, vy, vz, s, m, k, life) {
+    var o = this._new(this.scraps); o.x = x; o.y = y; o.z = z; o.vx = vx; o.vy = vy; o.vz = vz; o.s = s; o.m = m; o.k = k; o.d = life; o.a = rnd() * TAU; o.va = rr(4, 11) * (rnd() < 0.5 ? -1 : 1) / Math.sqrt(m); o.fl = rnd() * TAU; o.vf = rr(5, 12) / Math.sqrt(m);
+    o.g = rr(0.17, 0.32); o.he = 1; o.f = null; o.rad = 0.5; o.c = null; o.still = false; return o;
+  };
+  // 폭발이 둘레의 파편을 다시 밀어 굴린다
+  E.shove = function (x, y, r, v) {
+    for (var l = this.scraps, i = 0, o, dx, dy, d, k; i < l.length; i++) { o = l[i]; dx = o.x - x; dy = o.y - y; d = dx * dx + dy * dy; if (d > r * r || o.t < 0.05) continue; d = Math.sqrt(d) || 1; k = v * (1 - d / r) / Math.sqrt(o.m); if (k < 30) continue; o.vx += dx / d * k; o.vy += dy / d * k; if (k > 90) o.vz = Math.max(o.vz, k * 0.7); o.va += rr(-6, 6) / o.m; o.still = false; }
+  };
+  // 바닥이나 벽을 때림. v 0~1
+  E._thud = function (o, v) {
+    if (v < 0.12) return; if (this.hear) this.hear(o, v); if (++this.thuds > 5) return;
+    this.sparks(o.x, o.y, 0, Math.PI, 2 + v * 6, 50, 130 + v * 300, 2.6, 1.3, 0.45, 0.2);
+    if (v > 0.3 && o.k !== 3) { var p = this.add(PUFF, o.x, o.y, rr(-20, 20), rr(-20, 20), 0.55, 6 + v * 8, 20 + v * 30, 0.42, 0.4, 0.38, 0.3, 2); p.h = 0; if (o.m > 2.5) this.shake(0.05 * v); }
+  };
+  E._scraps = function (dt) {
+    var l = this.scraps, B = this.bound, i, o, v, q, n, hit; this.thuds = 0; adv(l, dt); if (!(dt > 0)) return;
+    for (i = 0; i < l.length; i++) {
+      o = l[i]; if (o.t < 0 || o.still) continue; hit = Math.sqrt(o.m) / 1300;
+      if (o.z > 0 || o.vz > 0) {
+        o.z += o.vz * dt - 0.5 * FALL * dt * dt; o.vz -= FALL * dt;
+        if (o.z <= 0) { v = -o.vz; o.z = 0; o.vz = v * 0.36 / (1 + 0.1 * o.m); if (o.vz < 75) o.vz = 0; o.vx *= 0.74; o.vy *= 0.74; o.va *= 0.7; this._thud(o, Math.min(1, v * hit)); } // 무거울수록 덜 튄다
+      } else {
+        v = Math.sqrt(o.vx * o.vx + o.vy * o.vy); q = DRAG * dt;
+        if (v <= q) { // 멈춤: 누운 면으로 가라앉는다
+          o.vx = o.vy = o.vf = 0; o.va *= Math.exp(-14 * dt); n = Math.round(o.fl / Math.PI) * Math.PI; o.fl += (n - o.fl) * Math.min(1, 16 * dt); if (Math.abs(n - o.fl) < 0.03 && Math.abs(o.va) < 0.1) { o.fl = n; o.still = true; }
+        } else { q = 1 - q / v; o.vx *= q; o.vy *= q; n = Math.floor(o.fl / Math.PI); o.vf = Math.min(16, v / Math.max(6, o.f ? o.s * o.rad : o.s) * 1.1); o.va *= Math.exp(-3 * dt); if (Math.floor((o.fl + o.vf * dt) / Math.PI) !== n && v > 90) { o.vz = Math.min(130, v * 0.45); o.vx *= 0.9; o.vy *= 0.9; } } // 모서리를 넘을 때마다 덜컹 뜬다
+      }
+      o.x += o.vx * dt; o.y += o.vy * dt; o.a += o.va * dt; o.fl += o.vf * dt;
+      if (B) { // 안에 있던 것만 벽에서 튕긴다
+        if (Math.abs(o.x) > B.x && Math.abs(o.x - o.vx * dt) <= B.x) { this._thud(o, Math.min(1, Math.abs(o.vx) * hit * 1.4)); o.vx *= -0.42; o.x = o.x > 0 ? B.x : -B.x; }
+        if (Math.abs(o.y) > B.y && Math.abs(o.y - o.vy * dt) <= B.y) { this._thud(o, Math.min(1, Math.abs(o.vy) * hit * 1.4)); o.vy *= -0.42; o.y = o.y > 0 ? B.y : -B.y; }
+      }
+      if (this.pillar) { q = o.x * o.x + o.y * o.y; v = this.pillar; if (q < v * v) { q = Math.sqrt(q) || 1; n = (o.vx * o.x + o.vy * o.y) / q; if (n < 0) { o.vx -= 1.4 * n * o.x / q; o.vy -= 1.4 * n * o.y / q; } o.x *= v / q; o.y *= v / q; } } // 가운데 기둥(코어)
+    }
+  };
+  E._drawScraps = function (R) {
+    for (var l = this.scraps, i = 0, o, f, x, y, s, h, he, g, c, q, dim = this.dim; i < l.length; i++) {
+      o = l[i]; if (o.t < 0) continue; f = Math.min(1, (o.d - o.t) / 0.9) * dim; s = o.s * (1 + o.z * 0.003); c = Math.cos(o.fl); h = 0.4 + 0.6 * Math.abs(c); he = Math.max(0, 1 - o.t / (0.7 + 0.25 * o.m)) * o.he; he *= he;
+      g = (o.f ? s * o.rad : s) * 1.15; R.glow(0, o.x + 3 + o.z * 0.16, o.y + 5 + o.z * 0.14, g * (1 + o.z * 0.004), 0, 0, 0, 0.62 * f / (1 + o.z * 0.012)); // 뜰수록 멀고 옅은 그림자
+      x = o.x + this.ux * o.z * 0.6; y = o.y + this.uy * o.z * 0.6;
+      if (o.f) { // 몸의 부품: 식으면서 원색이 빠져 어두운 쇳빛이 된다(살아 있는 적과 헷갈리지 않게)
+        q = Math.min(1, o.t / 1.4); g = (1.05 - 0.6 * q) * (0.85 + 0.15 * c); R.sprite(1, o.f, x, y, o.a, s, s * h, g, g * (1 + 0.15 * q), g * (1 - 0.25 * q), f, he * 0.5, 1.7, 0.7, 0.2);
+      } else {
+        g = o.g * (0.8 + 0.35 * c) * (o.still ? 0.8 : 1); var r = g + he * 0.62, gg = g * 0.98 + he * 0.15, b = g * 1.02 + he * 0.01, ca = Math.cos(o.a), sa = Math.sin(o.a), ux = this.ux, uy = this.uy, er = r + 0.16 + he * 1.5, eg = gg + 0.16 + he * 0.62, eb = b + 0.17 + he * 0.1, w, u;
+        if (o.k === 3) { R.quad(1, x, y, o.a, s * 1.5, s * 0.5, 0.42 + he, 0.30 + he * 0.4, 0.13, f, 0.4); R.quad(1, x + ux * s * 0.08, y + uy * s * 0.08, o.a, s * 1.2, s * 0.12, 0.8 + he, 0.62 + he * 0.4, 0.34, f * 0.8); }
+        else if (o.k === 2) { w = s * 0.62 * (0.7 + 0.3 * h); R.poly(1, x, y, o.a, w, 6, r * 0.7, gg * 0.7, b * 0.7, f, 0.45); R.poly(1, x + ux, y + uy, o.a, w * 0.97, 6, er * 0.8, eg * 0.8, eb * 0.8, f * 0.7, 0.88); }
+        else if (o.k === 1) { // 골조: 가운데가 파인 I형 쇠막대, 찢긴 끝이 달아 있다
+          w = s * 2; q = s * 0.5 * h; R.quad(1, x, y, o.a, w, q, r * 0.35, gg * 0.35, b * 0.35, f, 0.05);
+          R.quad(1, x - sa * q * 0.36, y + ca * q * 0.36, o.a, w, q * 0.28, r * 0.85, gg * 0.85, b * 0.85, f, 0.05); R.quad(1, x + sa * q * 0.36, y - ca * q * 0.36, o.a, w, q * 0.28, r + 0.08, gg + 0.08, b + 0.09, f, 0.05);
+          R.quad(1, x + ca * w * 0.46, y + sa * w * 0.46, o.a + 0.35, w * 0.1, q * 1.05, er, eg, eb, f * 0.9, 0.05);
+        } else { // 장갑판: 어두운 옆면, 앞면, 위 모서리 빛, 찢긴 귀퉁이, 볼트 둘
+          w = s * 1.3; q = s * h; R.quad(1, x - ux * 1.5, y - uy * 1.5, o.a, w, q, r * 0.4, gg * 0.4, b * 0.4, f, 0.08); R.quad(1, x, y, o.a, w * 0.95, q * 0.92, r * 0.85, gg * 0.85, b * 0.85, f, 0.06); R.quad(1, x, y, o.a, w * 0.7, q * 0.6, r * 0.62, gg * 0.62, b * 0.62, f, 0.06);
+          R.quad(1, x + ca * w * 0.42 - sa * q * 0.18, y + sa * w * 0.42 + ca * q * 0.18, o.a + 0.6, w * 0.26, q * 0.5, r * 0.7, gg * 0.7, b * 0.7, f, 0.05);
+          R.quad(1, x + sa * q * 0.42, y - ca * q * 0.42, o.a, w * 0.92, Math.max(1.2, q * 0.08), er * 0.85, eg * 0.85, eb * 0.85, f * 0.85);
+          if (s > 13) for (u = -1; u < 2; u += 2) R.quad(1, x + ca * w * 0.36 * u, y + sa * w * 0.36 * u, o.a, 3, 3, er * 0.8, eg * 0.8, eb * 0.8, f, 1);
+        }
+      }
+      if (he > 0.05) { c = o.c; g = (o.f ? s * o.rad : s) * 1.5; R.glow(2, x, y, g, (c ? c[0] : 1) * 0.8 * he, (c ? c[1] : 0.42) * 0.5 * he, (c ? c[2] : 0.12) * 0.35 * he, 0.4 * he * dim); }
+    }
+  };
   // t초 뒤에 할 일(게임 시간). 자주 부르는 것은 함수를 만들지 말고 wait를 쓴다
   E.later = function (t, f) { var o = this._new(this.late); o.t = t; o.f = f; };
 
@@ -212,7 +284,7 @@
   // ───────── 갱신. gdt=게임 시간, rdt=실제 시간 ─────────
   E.step = function (gdt, rdt) {
     var i, o, k, p, nx, B = this.bound;
-    this.time += rdt; this.cap = this.limit(); if (this.stopCool > 0) this.stopCool -= rdt; this.stopBank = Math.min(STOP_BANK, this.stopBank + rdt * STOP_RATE);
+    this.time += rdt; this.cap = this.limit(); if (this.stopCool > 0) this.stopCool -= rdt; this.stopBank = Math.min(STOP_BANK, this.stopBank + rdt * STOP_RATE); this.pushBank = Math.min(PUSH_BANK, this.pushBank + rdt * PUSH_RATE); this._scraps(gdt);
     for (i = this.late.length - 1; i >= 0; i--) { o = this.late[i]; if ((o.t -= gdt) <= 0) { k = o.f; o.f = null; this.late.splice(i, 1); this.late.spare.push(o); k(); } }
     for (p = 0; p < 3; p++) for (o = this.first[p]; o; o = nx) {
       nx = o.next; o.t += gdt; if (o.t < 0) continue; if (o.t >= o.m) { this._unlink(o); continue; }
@@ -244,7 +316,7 @@
     this.panX += (this.panTo - this.panX) * Math.min(1, rdt * 2.6);
     this.cam.x = this.camX + this.panX + m * (T * A * (Math.sin(t * 71) + Math.sin(t * 113 + 1.7)) * 0.6 + this.kx + J * this.jx);
     this.cam.y = this.camY + m * (T * A * (Math.sin(t * 83 + 4) + Math.sin(t * 127 + 0.4)) * 0.6 + this.ky + J * this.jy);
-    this.cam.rot = m * T * 0.022 * Math.sin(t * 61 + 2);
+    this.cam.rot = m * (T * 0.022 * Math.sin(t * 61 + 2) + clamp(this.kx * 0.0006, -0.008, 0.008)); // 옆으로 밀리면 살짝 기운다
     this.cam.zoom = this.zoom0 * (1 + m * (clamp(this.punch, -0.06, 0.06) + T * 0.014));
   };
 
@@ -257,6 +329,7 @@
   };
   E.drawUnder = function (R) {
     var i, o, k, f, p, dim = this.dim, pd = 0.45 + 0.55 * dim; this.cn = 0; this.lum += (this.lumT / 2e5 - this.lum) * 0.35; this.lumT = 0; this.ease = 1 / (1 + 2.2 * Math.max(0, this.lum - 0.08)); // 2e5: 보통 폭발 하나쯤
+    this._drawScraps(R);
     var ez = 0.25 + 0.75 * this.ease; // 불길이 겹칠수록 빛을 낮춰 색이 남게 한다
     for (i = 0; i < this.images.length; i++) { o = this.images[i]; if (o.t < 0) continue; f = 1 - o.t / o.d; R.sprite(1, o.f, o.x, o.y, o.q, o.w, o.h, 1, 1, 1, o.a * f, 1, o.r, o.g, o.b); }
     for (p = 0; p < 3; p++) for (o = this.first[p]; o; o = o.next) {

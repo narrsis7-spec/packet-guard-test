@@ -244,7 +244,7 @@
     // 주포
     var ts = this.at.sheet('turret'), tw = 25 / ts.meta.radius, l = sim.turrets || [];
     for (i = 0; i < l.length; i++) {
-      var o = l[i], fire = o.fireT < this.at.animLen('turret', 'fire'), rec = o.fireT < 0.09 ? (1 - o.fireT / 0.09) * 7 : 0;
+      var o = l[i], fire = o.fireT < this.at.animLen('turret', 'fire'), rec = fx.recoil(o.fireT, 10, 0.042);
       R.sprite(1, this.at.frame('turret', fire ? 'fire' : 'idle', fire ? o.fireT : t), o.x - Math.cos(o.a) * rec, o.y - Math.sin(o.a) * rec, o.a, tw, tw, 1, 1, 1, 1, 0, 1, 1, 1, 7);
       if (rapid) { var mx = o.x + Math.cos(o.a) * 40, my = o.y + Math.sin(o.a) * 40, mf = 0.6 + Math.random() * 0.6; R.glow(2, mx, my, 15 * mf, 2.4, 1.2, 0.2, 0.7); R.line(2, o.x + Math.cos(o.a) * 14, o.y + Math.sin(o.a) * 14, mx, my, 4, 2.2, 0.9, 0.1, 0.25, 0.8); if (gunSmoke()) fx.casing(o); }
     }
