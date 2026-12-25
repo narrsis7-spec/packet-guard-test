@@ -52,6 +52,7 @@
   PG.isBoss = function (type) { return /_boss$/.test(type); };
   PG.HURT_SRC = { ping: 'crawler', key: 'ransom_boss', shock: 'ransom_boss', cipher: 'ransom_boss', bug_mini: 'bug_worm', fork_shard: 'fork_bomb', root: 'rootkit_boss', root_node: 'rootkit_boss' }; // 코어를 때린 것 → 피해를 모을 적
   PG.HP_SPREAD = 0.4;                // 같은 적도 체력이 ±20% 다르다(공격력 한 칸 차이로 한 방·두 방이 확 갈리지 않게)
+  PG.NO_CARD = { heal: 0.15, gold: 200 }; // 낼 카드가 없을 때 카드 대신 받는 것: 최대 체력의 몫과 골드
   PG.LIMIT = 130;                    // 동시에 있을 수 있는 적
 
   // 랜섬웨어. at: 이 체력 비율 아래로 내려가면 시작, hold: 코어와 두는 거리, every: 공격 간격(초), keys: 코어를 겨눈 핑 수
@@ -267,7 +268,14 @@
     { name: '수랭 데이터센터', say: '냉각이 빨라지고, 뭉친 적은 연쇄로 터집니다', gold: 1.6, keep: 0.5, heal: 0.5, cool: 2.4, cd: 0.7, threat: { hp: 0.55, dmg: 0.55 }, solo: 1.7,
       arm: { weapon_railgun: 3.12, weapon_laser: 4.52, weapon_plasma_shotgun: 2.78, weapon_chain_lightning: 2.62, weapon_homing_missile: 4.3, weapon_cryo_cannon: 1.37, weapon_emp_cannon: 1.41, evo_shatter_rail: 1.55, evo_arc_storm: 0.58, evo_plasma_swarm: 0.76, evo_arc_laser: 1.65 },
       jam: 0.05, stun: 0.33, leak: 0.3, mire: 0.9, volt: 0.87, // 교란된 적이 더 아픈 몫, EMP 장판의 기절 시간, 레이저가 교란된 적에서 튀는 피해, 장판 위의 빠르기. EMP의 묶는 힘을 줄인다(떼가 촘촘해 늘 걸려 있으므로)
-      chain: { crowd: 3, spread: 3, r: 130, delay: 0.1, blast: 100, mul: 1.6, decay: 0.8, max: 6, cap: 32, push: 150 } }
+      chain: { crowd: 3, spread: 3, r: 130, delay: 0.1, blast: 100, mul: 1.6, decay: 0.8, max: 6, cap: 32, push: 150 } },
+    // 3단의 물리(js/orbit.js). orbit.grip: 적이 스스로 움직이는 힘의 배수(작을수록 굼뜸), slip: 밀리거나 기절한 동안의 배수(작을수록 멀리 미끄러짐), damp: 몸의 감쇠, turn·shotTurn: 밀린 몸과 튕긴 탄이 코어 쪽으로 도는 빠르기(라디안/초), debris: 파편(lift 떠오름이 줄어드는 빠르기, stay 머무는 시간 배수)
+    // solar: 태양풍. first·every: 웨이브의 첫 예고까지와 그 뒤의 간격(초), warn: 예고, dur: 부는 시간, ramp: 세지고 약해지는 시간, body·shot·debris: 미는 가속도, weak·weakFor: 처음 몇 초 동안의 발사 속도 배수, grow: 웨이브마다 더해지는 세기, bossGap: 보스 등장과 두는 사이
+    { name: '궤도 서버실', say: '밀린 적은 멀리 미끄러지고, 태양풍이 불면 적의 보호막이 꺼집니다', gold: 2.4, keep: 0.5, heal: 0.5, cool: 1, cd: 1, chain: null, threat: { hp: 0.4, dmg: 0.4 }, solo: 2.1, volt: 0.66,
+      arm: { weapon_railgun: 3.8, weapon_laser: 5.9, weapon_plasma_shotgun: 5.5, weapon_chain_lightning: 3.52, weapon_homing_missile: 4.6, weapon_cryo_cannon: 1.42, weapon_emp_cannon: 2.0, evo_shatter_rail: 2.5, evo_arc_storm: 0.58, evo_plasma_swarm: 0.82, evo_arc_laser: 2.75 },
+      jam: 0.05, stun: 0.33, leak: 0.3, mire: 0.9, // 2단과 같은 뜻
+      orbit: { grip: 0.35, slip: 0.15, damp: 0.05, turn: 0.9, shotTurn: 0.8, debris: { gravity: 30, rest: 0.75, fric: 0.12, drag: 0.8, wallRest: 0.8, lift: 3, stay: 2.2, turn: 0.35 } },
+      solar: { first: 9, every: 15, warn: 3, dur: 4.5, ramp: 0.4, body: 170, shot: 260, debris: 240, weak: 0.6, weakFor: 1.8, grow: 0.08, bossGap: 4 } }
   ];
   PG.stage = function (wave) { return PG.STAGES[Math.min(PG.STAGES.length - 1, Math.floor(wave / PG.STAGE_LEN))]; };
   // 스테이지 n(0부터)에서 벌 수 있는 골드 어림(콤보·카드 빼고). 계속할지 고르는 화면이 쓴다

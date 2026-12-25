@@ -203,7 +203,7 @@
 
   var FS_POST = DITHER + GRADE + [
     'uniform sampler2D u_scene,u_bloom,u_warp;uniform vec4 u_shock[8];uniform float u_shockA[8];uniform int u_ns;',
-    'uniform vec2 u_res;uniform float u_exp,u_ab,u_gli,u_vig,u_desat,u_scan,u_time,u_last,u_aspect,u_jit;uniform vec4 u_flash;uniform vec3 u_vigC;',
+    'uniform vec2 u_res;uniform float u_exp,u_ab,u_gli,u_vig,u_desat,u_scan,u_time,u_last,u_aspect,u_jit;uniform vec4 u_flash;uniform vec3 u_vigC,u_edge;',
     'in vec2 v_uv;out vec4 o;',
     'vec3 tone(vec3 c){float pk=max3(c);const float s=.60;if(pk>s){float d=1.-s,np=1.-d*d/(pk+d-s);c*=np/pk;float g=1.-1./(.10*max(pk-np-.6,0.)+1.);c=mix(c,vec3(np),g);}return c;}',
     'void main(){',
@@ -238,6 +238,7 @@
     ' vec3 s=grade(toSrgb(c));',
     '#ifdef FX',
     ' s=mix(s,u_flash.rgb,clamp(u_flash.a,0.,1.));',
+    ' if(u_edge.z>0.){vec2 e=abs(cd)*2.,q=cd*vec2(u_aspect,1.);s=mix(s,vec3(.80,.09,.06),smoothstep(.64,1.04,max(e.x,e.y))*(.4+.6*max(0.,dot(q/max(length(q),1e-3),u_edge.xy)))*u_edge.z);}', // 맞은 쪽 가장자리
     ' if(u_scan>0.)s*=1.-u_scan*.22*(.5+.5*cos(v_uv.y*3393.));',
     '#endif',
     ' s+=(ign(gl_FragCoord.xy+u_jit)-.5)*(u_last>.5?.0135-.009*s.g:.001);',
@@ -284,7 +285,7 @@
     opt = opt || {};
     this.canvas = canvas; this._opt = opt;
     this.quality = 'auto'; this.lost = false; this.profile = false; this.prof = {};
-    this.post = { bloom: 1, exposure: 1, aberr: 0, glitch: 0, flash: [1, 1, 1, 0], grade: [0.42, 0.84, 0.3, 0.6], vignette: 0.35, vigColor: [0, 0, 0], desat: 0, scan: 0 };
+    this.post = { bloom: 1, exposure: 1, aberr: 0, glitch: 0, flash: [1, 1, 1, 0], edge: [1, 0, 0], grade: [0.42, 0.84, 0.3, 0.6], vignette: 0.35, vigColor: [0, 0, 0], desat: 0, scan: 0 };
     this.info = { gpu: '', w: 0, h: 0, scale: 1, draws: 0, instances: 0, gpuMs: 0, hdr: true };
     this._css = { w: 1920, h: 1080, dpr: 1 };
     this._fit = null; this.rot = 0; this.body = 1; this.deep = 0; this.weak = false; // 전장을 놓을 자리(setView), 바탕 회전, 약한 그래픽으로 볼지
@@ -924,19 +925,19 @@
 
     // 5) 마무리
     this._qBegin('post');
-    var fl = p.flash || [0, 0, 0, 0], vc = p.vigColor || [0, 0, 0], num = function (v, d) { return v === undefined || v !== v ? d : v; };
+    var ed = p.edge || [1, 0, 0], fl = p.flash || [0, 0, 0, 0], vc = p.vigColor || [0, 0, 0], num = function (v, d) { return v === undefined || v !== v ? d : v; };
     if (this._ns && rt.warp) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, rt.warp.f); gl.viewport(0, 0, rt.warp.w, rt.warp.h); gl.useProgram(this._pWarp.p); u = this._pWarp.u;
       gl.uniform1i(u.u_ns, this._ns); gl.uniform4fv(u.u_shock, this._shock); gl.uniform1fv(u.u_shockA, this._shockA); gl.uniform1f(u.u_aspect, rt.w / rt.h); this._full();
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, rt.ldr ? rt.ldr.f : null); gl.viewport(0, 0, rt.w, rt.h);
-    var all = p.glitch > 0.001 || p.desat > 0.001, fx = all || this._ns || p.aberr > 0.02 || p.scan > 0 || fl[3] > 0.001, pp = all ? this._fin(this._pPostAll) : fx ? this._pPostFx : this._pPost, jit = Math.floor(this._time * 60 % 64) * 5.588;
+    var all = p.glitch > 0.001 || p.desat > 0.001, fx = all || this._ns || p.aberr > 0.02 || p.scan > 0 || fl[3] > 0.001 || ed[2] > 0.001, pp = all ? this._fin(this._pPostAll) : fx ? this._pPostFx : this._pPost, jit = Math.floor(this._time * 60 % 64) * 5.588;
     gl.useProgram(pp.p); u = pp.u; gl.uniform1f(u.u_jit, jit);
     this._bind(0, rt.scene.t); this._bind(1, B[0].t); gl.uniform1i(u.u_scene, 0); gl.uniform1i(u.u_bloom, 1);
     if (fx) gl.uniform1i(u.u_ns, this._ns); if (this._ns && rt.warp) { this._bind(2, rt.warp.t); gl.uniform1i(u.u_warp, 2); } else if (this._ns) { gl.uniform4fv(u.u_shock, this._shock); gl.uniform1fv(u.u_shockA, this._shockA); }
     gl.uniform1f(u.u_aspect, rt.w / rt.h); gl.uniform1f(u.u_exp, num(p.exposure, 1)); gl.uniform1f(u.u_ab, num(p.aberr, 0)); gl.uniform1f(u.u_gli, num(p.glitch, 0));
     var gd = p.grade || [1, 1, 0, 0]; gl.uniform4f(u.u_gr, gd[0], gd[1], gd[2], gd[3]); gl.uniform1f(u.u_vig, num(p.vignette, 0.35)); gl.uniform1f(u.u_desat, num(p.desat, 0)); gl.uniform1f(u.u_scan, num(p.scan, 0)); gl.uniform1f(u.u_time, this._time % 600);
-    gl.uniform1f(u.u_last, rt.ldr ? 0 : 1); gl.uniform4f(u.u_flash, fl[0], fl[1], fl[2], fl[3] || 0); gl.uniform3f(u.u_vigC, vc[0], vc[1], vc[2]);
+    gl.uniform1f(u.u_last, rt.ldr ? 0 : 1); gl.uniform4f(u.u_flash, fl[0], fl[1], fl[2], fl[3] || 0); gl.uniform3f(u.u_vigC, vc[0], vc[1], vc[2]); gl.uniform3f(u.u_edge, ed[0], ed[1], ed[2]);
     this._full();
     this._qEnd('post');
     if (rt.ldr) {

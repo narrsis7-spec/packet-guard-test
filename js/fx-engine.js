@@ -26,6 +26,7 @@
   var STOP_SAVE = 0.08; // 멈출 수 있는 초 가운데 큰 것(force)만 쓸 수 있는 몫. 자잘한 치명타가 다 써 버려 큰 적이 터질 때 멈칫하지 않는 일이 없게
   var PUSH_BANK = 420, PUSH_RATE = 900; // 맞은 방향으로 미는 카메라의 몫: 모아 둘 수 있는 양과 1초마다 차는 양. 떼가 한꺼번에 터져도 화면이 떠내려가지 않는다
   var FALL = 2500, DRAG = 380; // 무거운 파편이 떨어지는 빠르기와 바닥에서 느려지는 정도
+  var EDGE_GAP = 1; // 맞았을 때 가장자리가 붉어지는 가장 짧은 간격(초)
   var FLASH_GAP = 0.36; // 화면 전체 번쩍임은 이 간격보다 자주 나오지 않는다(초당 세 번 아래)
   var DEEP0 = 0.06, DEEP1 = 0.2; // 덮은 빛(peak)이 이 사이에서 겹친 폭발을 짙게 하기 시작해 끝낸다. 폭발 하나는 0.054까지라 그대로다
   var MANY0 = 6, MANY1 = 20; // 함께 떠 있는 폭발 고리 수. 폭발 하나에 고리 하나라 둘셋이 겹친 것은 들지 않고, 떼가 한꺼번에 터지면 스물을 넘는다
@@ -85,20 +86,25 @@
     this.alive = 0; this.dropped = 0; this.wait = 0; this.rank = -1; // wait: 지금 만드는 것이 나타날 때까지 초, rank: 지금 만드는 것의 중요도(-1이면 종류대로)
     [this.rings, this.flashes, this.decals, this.zaps, this.images, this.strokes, this.ribbons, this.late, this.scraps].forEach(drain);
     this.guard.fill(0);
-    this.time = 0; this.lastFlash = -9; this.glare = 0; this.heat = 0; this.finale = null; // heat: 연속 처치로 달아오른 정도 0~1
+    this.time = 0; this.lastFlash = -9; this.lastEdge = -9; this.glare = 0; this.heat = 0; this.finale = null; // heat: 연속 처치로 달아오른 정도 0~1
     this.trauma = 0; this.kx = this.ky = this.kvx = this.kvy = 0; this.jx = this.jy = this.jt = 0; this.pushBank = PUSH_BANK; this.thuds = 0; this.punch = this.punchV = 0; this.panTo = this.panX = 0; this.panHold = 0;
     this.stop = 0; this.stopCool = 0; this.stopBank = STOP_BANK; this.slowmo = 0; this.slowRate = 1;
-    this.flash = [1, 1, 1, 0]; this.aberr = 0; this.glitch = 0; this.pulse = 0; this.pulseCol = null; this.bloomP = 0;
+    this.flash = [1, 1, 1, 0]; this.edge = [1, 0, 0]; this.aberr = 0; this.glitch = 0; this.pulse = 0; this.pulseCol = null; this.bloomP = 0;
     this.cam = { x: 0, y: this.camY, zoom: this.zoom0, rot: 0 };
   };
 
   // ───────── 번쩍임 설정 ─────────
   Engine.FLASH = FLASH;
-  E.setFlash = function (mode) { this.flashMode = FLASH[mode] ? mode : 'full'; this.fl = FLASH[this.flashMode]; if (this.flash && !this.fl.screen) this.flash[3] = 0; return this.flashMode; };
+  E.setFlash = function (mode) { this.flashMode = FLASH[mode] ? mode : 'full'; this.fl = FLASH[this.flashMode]; if (this.flash && !this.fl.screen) this.flash[3] = this.edge[2] = 0; return this.flashMode; };
   E.screenFlash = function (r, g, b, a) {
     a *= this.fl.screen; if (!(a > 0)) return;
     if (a > 0.05) { if (this.time - this.lastFlash < FLASH_GAP) return; this.lastFlash = this.time; }
     if (a > this.flash[3]) { this.flash[0] = r; this.flash[1] = g; this.flash[2] = b; this.flash[3] = a; }
+  };
+  // 크게 맞음: 맞은 쪽 가장자리만 붉어진다(가운데 전장은 그대로, js/renderer.js의 u_edge). 1초에 한 번만 켜지고, 켜졌으면 true. a는 맞은 쪽(월드 각도)
+  E.edgeHit = function (a, v) {
+    v *= this.fl.screen; if (!(v > 0) || this.time - this.lastEdge < EDGE_GAP) return false;
+    this.lastEdge = this.time; this.edge[0] = Math.cos(a); this.edge[1] = Math.sin(a); this.edge[2] = Math.min(0.8, v); return true;
   };
   // 빛 예산: 짧은 사이에 터짐이 겹칠수록 새 빛을 약하게 해, 같은 자리가 자꾸 번쩍이지 않게 한다. 돌려주는 값을 빛 세기에 곱한다
   E.dazzle = function (w) { var k = 1 / (1 + this.glare * this.fl.daz); this.glare = Math.min(4, this.glare + w); return k; };
@@ -305,7 +311,7 @@
     if (this.finale) this.runFinale(gdt);
     this._camera(rdt);
     this.flash[3] = Math.max(0, this.flash[3] - rdt * (this.flash[3] > 0.4 ? 2.2 : 1.1));
-    this.aberr = Math.max(0, this.aberr - rdt * 3.4); this.glitch = Math.max(0, this.glitch - rdt * 2.4); this.pulse = Math.max(0, this.pulse - rdt * 1.4); this.bloomP = Math.max(0, this.bloomP - rdt * 2.6);
+    this.edge[2] = Math.max(0, this.edge[2] - rdt * 1.5); this.aberr = Math.max(0, this.aberr - rdt * 3.4); this.glitch = Math.max(0, this.glitch - rdt * 2.4); this.pulse = Math.max(0, this.pulse - rdt * 1.4); this.bloomP = Math.max(0, this.bloomP - rdt * 2.6);
   };
   // 카메라: trauma²에 비례하는 흔들림 + 방향 떨림 + 밀림 스프링 + 확대 튕김(실제 시간으로 줄어든다)
   E._camera = function (rdt) {

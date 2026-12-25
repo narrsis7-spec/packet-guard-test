@@ -133,15 +133,24 @@
   // gold: 지금까지 번 것(무엇을 고르든 지킨다), more: 다음 스테이지에서 벌 수 있는 어림, risk: 졌을 때 잃을 수 있는 최대 어림, keep: 져도 지키는 몫
   P._makeChoice = function () {
     var n = this.wave + 1, st = PG.stage(n), more = PG.stageGold(n / PG.STAGE_LEN);
-    return { stage: n / PG.STAGE_LEN + 1, from: n + 1, to: Math.min(n + PG.STAGE_LEN, PG.WAVES.length), gold: Math.floor(this.gold), more: more, risk: Math.round(more * (1 - st.keep)), keep: st.keep, mul: st.gold, heal: st.heal };
+    return { stage: n / PG.STAGE_LEN + 1, from: n + 1, to: n + PG.STAGE_LEN, endless: !!st.endless, gold: Math.floor(this.gold), more: more, risk: Math.round(more * (1 - st.keep)), keep: st.keep, mul: st.gold, heal: st.heal };
   };
   P.advance = function () {
     if (this.state !== 'choice') return false;
     this._ev({ t: 'advance', stage: this.choice.stage });
     this._heal(this.core.maxHp * this.choice.heal, 'stage');
-    this.choice = null; this.offer = this._makeOffer(); this.state = 'cards';
-    this._ev({ t: 'cards', offer: this.offer.slice() });
+    this.choice = null; this._deal();
     return true;
+  };
+  // 카드 석 장을 낸다. 무한에서 카드와 무기를 다 가져 낼 것이 없으면 카드 대신 회복과 골드를 받고 바로 다음 웨이브로 간다
+  P._deal = function () {
+    this.offer = this._makeOffer();
+    if (!this.offer.length) {
+      var g = PG.NO_CARD.gold * PG.stage(this.wave).gold; this.offer = null; this.state = 'fight';
+      this._heal(this.core.maxHp * PG.NO_CARD.heal, 'wave'); this.gold += g; this._ev({ t: 'gold', amount: g, x: 0, y: -PG.CORE.r, kind: 'wave' });
+      this._startWave(this.wave + 1); return;
+    }
+    this.state = 'cards'; this._ev({ t: 'cards', offer: this.offer.slice() });
   };
   P.retreat = function () {
     if (this.state !== 'choice') return false;
@@ -295,7 +304,7 @@
 
   P._spawn = function (type, x, y, o) {
     o = o || {};
-    var d = PG.ENEMIES[type], wv = PG.WAVES[this.wave], hp = d.hp * (d.boss ? 1 : (wv.hp || 1) * (1 + (this.rand() - 0.5) * PG.HP_SPREAD));
+    var d = PG.ENEMIES[type], wv = PG.WAVES[this.wave], hp = d.boss && wv.bossHp || d.hp * (d.boss ? 1 : (wv.hp || 1) * (1 + (this.rand() - 0.5) * PG.HP_SPREAD));
     var el = o.elite ? PG.ELITE[o.elite] : null; if (el) hp *= el.hp; hp *= this.threat().hp;
     var boss = !!d.boss, cipher = !!d.block;
     var group = boss ? G.BOSS : cipher ? G.CIPHER : G.ENEMY;
@@ -703,6 +712,7 @@
         continue;
       }
       if (this.honey && this._lured(e, sp, acc)) continue;
+      if (e.def.ai) { if (gap > AP.near) sp *= 1 + (AP.far - 1) * clamp((gap - AP.near) / 120, 0, 1); this[e.def.ai](e, d, ux, uy, tx, ty, sp, acc, dt); continue; } // 3단의 적: js/foes3.js
       if (e.wind > 0 || e.lunge <= 0) { if (this._approach(e, ux, uy, gap, dt)) continue; if (gap > AP.near && !(e.lunge > 0)) sp *= e.type === 'fork_bomb' && e.b.inside ? AP.bomb : 1 + (AP.far - 1) * clamp((gap - AP.near) / 120, 0, 1); else if (gap < AP.near && !e.def.circle && !(e.lunge > 0)) sp *= 1 - (1 - AP.slow) * clamp((AP.near - gap) / 90, 0, 1); }
       switch (e.type) {
         case 'crawler': this._crawl(e, d, ux, uy, tx, ty, sp, acc, dt, late); continue;
@@ -976,8 +986,7 @@
     }
     if (this.clearT > 0) {
       if ((this.clearT -= DT) <= 0) {
-        this.clearT = 0; this.offer = this._makeOffer(); this.state = 'cards';
-        this._ev({ t: 'cards', offer: this.offer.slice() });
+        this.clearT = 0; this._deal();
       }
       return;
     }

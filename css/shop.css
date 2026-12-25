@@ -9,3 +9,5 @@
   .blade { grid-template-columns: 1.2rem 1fr 2.6rem; grid-template-rows: auto auto; column-gap: .24rem; row-gap: .05rem; height: auto; min-height: 1.4rem; margin: 0; padding: .1rem .22rem .1rem 0; }
   .b-ic { grid-row: 1 / 3; width: 1.2rem; height: 100%; padding: .2rem .16rem; display: grid; place-items: center; } .b-lv { grid-column: 2 / 4; grid-row: 2; } .b-lv .lad { height: .2rem; } .b-ef { margin-top: .03rem; } .buy { height: .74rem; }
 }
+/* 첫 화면의 골드 칸은 최고 기록과 점수가 한 줄 더 들어가게 늘어난다 */
+.pg-ui:is([data-lay=port], [data-lay=land]) .ru-gold { height: auto; min-height: .56rem; padding-top: .08rem; padding-bottom: .08rem; }

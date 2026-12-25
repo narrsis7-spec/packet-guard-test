@@ -27,7 +27,7 @@
   function blank() {
     var up = {};
     PG.UPGRADES.forEach(function (u) { up[u.id] = 0; });
-    return { v: 1, gold: 0, up: up, best: 0, runs: 0, wins: 0, mute: false, vol: 0.7, flash: '', lastSeen: 0, offlineGold: 0 };
+    return { v: 1, gold: 0, up: up, best: 0, score: 0, runs: 0, wins: 0, mute: false, vol: 0.7, flash: '', lastSeen: 0, offlineGold: 0 };
   }
 
   // 무엇이 들어와도 쓸 수 있는 저장으로 고친다. 살릴 수 있는 칸은 살린다
@@ -38,6 +38,7 @@
     var up = raw.up && typeof raw.up === 'object' ? raw.up : {};
     PG.UPGRADES.forEach(function (u) { s.up[u.id] = Math.floor(num(up[u.id], 0, u.max, 0)); });
     s.best = Math.floor(num(raw.best, 0, 9999, 0)); // 닿아 본 가장 높은 웨이브
+    s.score = Math.floor(num(raw.score, 0, 1e12, 0));
     s.runs = Math.floor(num(raw.runs, 0, 1e9, 0));
     s.wins = Math.floor(num(raw.wins, 0, s.runs, 0));
     s.mute = raw.mute === true;
@@ -117,11 +118,12 @@
       var b = sim.banked || (sim.banked = { gold: 0, run: false, won: false, best: 0 });
       var won = sim.clears > 0 || sim.state === 'won' || sim.state !== 'lost' && sim.outroT > 0; // 첫 스테이지를 막아 냈으면 그 뒤에 져도 이긴 판이다. 보스를 잡은 직후 여운 중에 나가도 이긴 것이다
       var pay = sim.payout(), add = pay - b.gold, best = sim.wave + 1; // payout은 줄지 않는다: 스테이지 도중에는 지킬 몫만, 막아 내면 전부
-      if (b.run && !(add > 0) && won === b.won && best === b.best) return 0;
+      var pts = sim.score ? sim.score() : 0;
+      if (b.run && !(add > 0) && won === b.won && best === b.best && !(pts > s.score)) return 0;
       s.gold = round(Math.min(MAX_GOLD, s.gold + add));
       if (!b.run) s.runs += 1;
       if (won && !b.won) s.wins += 1;
-      s.best = Math.max(s.best, best);
+      s.best = Math.max(s.best, best); s.score = Math.max(s.score, pts);
       b.gold = pay; b.run = true; b.won = won; b.best = best;
       Save.store(s);
       return add;

@@ -20,7 +20,11 @@
     fork_shard:  { c: [1.0, 0.55, 0.12], n: 3, s: 5,   pow: 0.6 },
     cryptojacker:{ c: [1.0, 0.75, 0.18], n: 24, s: 11, pow: 2.3 },
     root_node:   { c: [0.55, 0.25, 1.0], n: 5, s: 6,   pow: 0.9 },
-    rootkit_boss:{ c: [0.60, 0.22, 1.0], n: 90, s: 15, pow: 5 }
+    rootkit_boss:{ c: [0.60, 0.22, 1.0], n: 90, s: 15, pow: 5 },
+    logic_bomb:  { c: [1.0, 0.30, 0.14], n: 16, s: 8,  pow: 1.8 },
+    mitm_phantom:{ c: [0.55, 0.85, 1.0], n: 20, s: 9,  pow: 2 },
+    worm_hive:   { c: [0.50, 1.0, 0.22], n: 28, s: 11, pow: 2.5 },
+    zero_day_boss:{ c: [1.0, 0.62, 0.12], n: 90, s: 15, pow: 5 }
   };
 
   // 몸 색은 남기되 불똥과 쇠의 색으로 누른다(원색 조각이 튀면 장난감처럼 보인다)
@@ -224,10 +228,11 @@
           this.coreFlash = Math.max(this.coreFlash, big ? 1 : 0.45); this.coreSqV += 1.5 + pow * 5;
           o = this._new(this.nicks); o.a = a; o.p = pow; o.t = 0;
           this.sparks(ev.x, ev.y, a, 1.2, 10 + pow * 14, 120, 560, 2.8, 0.7, 0.4, 0.4); this.fire(ev.x, ev.y, 1 + pow * 2, 13 + pow * 8, 90, 0.28, [2.8, 0.9, 0.2], 1); this.flare(ev.x, ev.y, 40 + pow * 36, 0.10, 2.6, 0.8, 0.5, 0.9, 0.6);
-          if (big) { this.ring(0, 0, PG.CORE.r, PG.CORE.r + 90 + pow * 70, 0.36, 10, 2.4, 0.5, 0.4, 0.8); this.light(0, 0, 420, 0.3, 1.6, 0.25, 0.2); }
+          if (big) { this.ring(0, 0, PG.CORE.r, PG.CORE.r + 90 + pow * 70, 0.36, 10, 2.4, 0.5, 0.4, 0.8); this.light(0, 0, 260, 0.3, 1.6, 0.25, 0.2); }
           this.shake(big ? 0.16 + pow * 0.36 : 0.05 + pow * 0.2); this.kick(-Math.cos(a) * 260 * pow, -Math.sin(a) * 260 * pow); this.jolt(a, 0.25 + pow * 0.5);
-          if (big) { this.aberr = Math.max(this.aberr, 0.35 + pow * 0.6); this.screenFlash(0.9, 0.08, 0.1, 0.10 + pow * 0.14); }
-          if (pow > 0.8) { this.hitstop(44, true); this.glitch = Math.max(this.glitch, 0.45); }
+          // 화면 전체를 덮는 색은 쓰지 않는다. 잇달아 맞아도 가장자리와 화면 깨짐은 1초에 한 번이다
+          if (big && this.edgeHit(a, 0.42 + pow * 0.27)) { this.aberr = Math.max(this.aberr, 0.35 + pow * 0.6); if (pow > 0.8) this.glitch = Math.max(this.glitch, 0.45); }
+          if (pow > 0.8) this.hitstop(44, true);
         }
         break;
       case 'heal':

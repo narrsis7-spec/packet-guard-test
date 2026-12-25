@@ -1,4 +1,4 @@
-/* 패킷 가드 — 스테이지 2의 적·연쇄 폭발·루트킷 그리기와 그 사건의 이펙트. PG.View와 PG.Fx에 덧붙인다. 규칙(sim)은 읽기만 한다 */
+/* 패킷 가드 — 스테이지 2의 적·연쇄 폭발·루트킷과 스테이지 3의 적·제로데이 그리기와 그 사건의 이펙트. PG.View와 PG.Fx에 덧붙인다. 규칙(sim)은 읽기만 한다 */
 (function (PG) {
   'use strict';
   var V = PG.View.prototype, F = PG.Fx.prototype, TAU = Math.PI * 2, rnd = Math.random;
@@ -14,7 +14,9 @@
       if (d.aura && e.cast) { f = 1 - clamp(e.aura / d.aura.windup, 0, 1); R.ring(2, x, y, d.aura.r * (0.35 + 0.65 * f), 4, 0.4, 1.5, 2.6, 0.35 + 0.5 * f); R.disc(0, x, y, d.aura.r * f, 0.05, 0.2, 0.34, 0.35); }
       if (d.pull) this.well(x, y, d.pull.r * (e.pull > 0 ? 1.25 : 1), t, e.pull > 0 ? 1 : 0.35, [2.6, 1.7, 0.4]);
     }
-    e = sim.boss; if (!e || e.type !== 'rootkit_boss' || e.dead) return;
+    this.sim3 = sim; // 제로데이가 태양풍을 읽는다
+    e = sim.boss; if (e && e.type === 'zero_day_boss' && !e.dead) this.zeroGround(e, k, t);
+    if (!e || e.type !== 'rootkit_boss' || e.dead) return;
     if (e.pull > 0) this.well(e.b.x, e.b.y, PG.ROOTKIT.pull.r, t, 1.2, [2.4, 0.5, 2.8]);
     if (e.hidden) { // 숨어 있는 동안 바닥에 찍히는 신호. 누르면 끌려 나온다
       f = 1 - clamp(e.sigT / PG.ROOTKIT.signal, 0, 1); x = e.sigX; y = e.sigY; r = e.b.r; a = e.hideT < PG.ROOTKIT.traceAfter ? 0.35 : 1;
@@ -33,7 +35,7 @@
 
   // ───────── 적 위에 얹는 것: 불붙은 심지, 크립토재커의 달아오름, 포크 조각의 고리 ─────────
   V.foeOver = function (e, x, y, t) {
-    var R = this.R, r = e.b.r * this.B, f, j, a;
+    var R = this.R, r = e.b.r * this.B, f, j, a, n;
     if (e.fuse > 0) { f = 0.6 + 0.4 * Math.sin(t * 60 + e.seed); R.glow(2, x, y, r * 1.9, 3.0, 1.1, 0.25, 0.75 * f); R.ring(2, x, y, r * 1.35, 3, 3.2, 1.8, 0.5, 0.95 * f); }
     if (e.wind > 0) { // 달려들기 예고: 코어 쪽으로 길어지는 붉은 주황 줄. 무거운 적과 정예일수록 길고 굵다
       j = e.elite || e.def.mass >= 8 ? 1 : 0.45; f = 1 - e.wind / (e.elite === 'fast' && !e.leap ? PG.APPROACH.elite : PG.APPROACH.windup * (e.type === 'bug_worm' ? 1 : 1.5)); a = Math.atan2(-y, -x);
@@ -41,6 +43,12 @@
     }
     if (e.type === 'cryptojacker') { f = e.pull > 0 ? 1 : 0.35; R.glow(2, x, y, r * (1.0 + 0.15 * Math.sin(t * 14)), 2.6, 1.6, 0.3, 0.45 * f); }
     if (e.type === 'fork_bomb') R.glow(2, x, y, r * 1.2, 2.4, 0.9, 0.2, 0.25 + 0.15 * Math.sin(t * 8 + e.seed));
+    if (e.type === 'logic_bomb') { // 남은 시간이 줄어드는 고리. 돌진하면 붉게 깜박인다
+      f = clamp((e.clock === undefined ? e.def.bomb.clock : e.clock) / e.def.bomb.clock, 0, 1); a = e.clock < e.def.bomb.rush ? 0.5 + 0.5 * Math.sin(t * 40) : 0.75;
+      R.ring(2, x, y, r * 1.45, 4, 3, 0.5 + 1.2 * f, 0.25, a, -Math.PI / 2, -Math.PI / 2 + TAU * f); if (e.clock < 3) R.glow(2, x, y, r * 1.6, 2.6, 0.5, 0.15, 0.5 * a);
+    }
+    if (e.type === 'mitm_phantom') this.mirrorArc(x, y, r * 1.35, e, e.def.mirror, t);
+    if (e.type === 'worm_hive') { n = e.pods === undefined ? e.def.nest.pods : e.pods; for (j = 0; j < n; j++) { a = -Math.PI / 2 + j * TAU / e.def.nest.pods; R.ring(2, x, y, r * 1.28, 5, 0.8, 2.4, 0.4, 0.85, a, a + 0.34); } } // 남은 알
     if (e.type === 'trojan' && e.cast) for (j = 0; j < 4; j++) { a = t * 5 + j * TAU / 4; R.ring(2, x, y, r * 1.3, 4, 0.6, 1.9, 3.0, 0.9, a, a + 0.7); }
   };
 
@@ -64,6 +72,54 @@
     if (this.status) this.status(e, x, y, t);
     if (e.focus) this.reticle(x, y, BR * 1.4, t);
   };
+
+  // 앞쪽 거울. 멈춰 있으면(과열·교란) 흐린 점선만 남는다
+  V.mirrorArc = function (x, y, r, e, M, t) {
+    var R = this.R, on = this.sim3 && this.sim3._mirrorUp(e), a = e.a || 0, i, f = 1 - (e.glare || 0) / M.hits;
+    if (on) { R.ring(2, x, y, r, 6, 1.6, 2.4, 3.0, 0.95, a - M.arc, a + M.arc); R.ring(2, x, y, r + 9, 3, 2.8, 1.2 + f, 0.6 + 2 * f, 0.8, a - M.arc * f, a + M.arc * f); } // 바깥 줄은 과열까지 남은 횟수
+    else for (i = -2; i < 3; i++) R.ring(2, x, y, r, 3, 0.7, 2.6, 1.1, 0.45 + 0.3 * Math.sin(t * 14), a + i * M.arc * 0.4 - 0.1, a + i * M.arc * 0.4 + 0.1);
+  };
+
+  // ───────── 제로데이 ─────────
+  // 바닥: 창이 날아올 세 줄(예고 동안 차오른다)
+  V.zeroGround = function (e, k, t) {
+    if (e.atk !== 'lance') return;
+    var R = this.R, L = PG.ZERODAY.lance, x = lerp(e.b.px, e.b.x, k), y = lerp(e.b.py, e.b.y, k), f = 1 - clamp(e.wind / PG.ZERODAY.windup, 0, 1), foe = Math.atan2(-y, -x), d = Math.sqrt(x * x + y * y), i, a, c, s;
+    for (i = 0; i < L.lines; i++) {
+      a = foe + (i - (L.lines - 1) / 2) * L.spread; c = Math.cos(a); s = Math.sin(a);
+      R.line(2, x + c * e.b.r * this.B, y + s * e.b.r * this.B, x + c * d, y + s * d, 3, 2.8, 0.9, 0.25, 0.4);
+      R.line(2, x + c * e.b.r * this.B, y + s * e.b.r * this.B, x + c * (e.b.r * this.B + (d - e.b.r * this.B) * f), y + s * (e.b.r * this.B + (d - e.b.r * this.B) * f), 9, 3, 1.2, 0.3, 0.85);
+    }
+  };
+  V.zeroday = function (e, k, t) {
+    var R = this.R, Z = PG.ZERODAY, sim = this.sim3, b = e.b, BR = b.r * this.B, id = 'zero_day_boss', sh = this.at.sheet(id), v = this.fx.vis(e), x = lerp(b.px, b.x, k), y = lerp(b.py, b.y, k), w = BR / sh.meta.radius, p = e.phase || 0, a = e.a || 0, s = v.s, pulse = 0.5 + 0.5 * Math.sin(t * (3 + p * 2)), wind = !!sim && sim._zeroWind(e), naked = wind || e.bare > 0, anim, at, i, q, f;
+    // 바람이 부는 동안은 펼친 그림(rage)에 머물고, 그치면 거꾸로 접힌다
+    this.petal = clamp((this.petal || 0) + (naked ? 1 : -1) * 0.05, 0, 1);
+    if (this.petal > 0) { anim = 'rage'; at = this.petal * this.at.animLen(id, 'rage') * 0.999; } else if (e.atkT >= 0 && e.atkT < Math.max(0.6, this.at.animLen(id, 'attack'))) { anim = 'attack'; at = e.atkT * 0.45; } else if (e.hitT < 0.05 && v.fc) { anim = 'hit'; at = e.hitT; } else { anim = 'move'; at = t; }
+    R.glow(0, x, y + 16, BR * 1.7, 0, 0, 0, 0.6);
+    R.glow(0, x, y, BR * (1.9 + 0.2 * pulse), 0.5, 0.26, 0.05, 0.5); // 빛은 몸 아래에만. 위에 얹으면 검은 결정이 씻긴다
+    R.sprite(1, this.at.frame(id, anim, at), x, y, a, w * (1 - s), w * (1 + s), 1.4, 1.35, 1.35, 1, v.fl * v.fl * (v.fc ? 0.22 : 0.12), 1.2, 1.1, 0.8, 26);
+    R.light(x, y, 420, 0.42 + 0.12 * pulse, 0.34, 0.26);
+    // 장갑이 막는 쪽은 어두운 주황 호, 틈은 밝은 호. 틈이 코어를 보면 초록이 된다
+    for (i = 0; i < 2 && !naked; i++) {
+      q = a + i * Math.PI; f = e.isOpen && Math.cos(q - Math.atan2(-y, -x)) > 0;
+      R.ring(2, x, y, BR * 1.22, 5, 1.5, 0.55, 0.12, 0.55, q + Z.gap + 0.06, q + Math.PI - Z.gap - 0.06);
+      R.ring(2, x, y, BR * 1.22, f ? 9 : 4, f ? 0.7 : 2.4, f ? 3.0 : 2.2, f ? 1.2 : 1.8, f ? 1 : 0.7, q - Z.gap, q + Z.gap);
+    }
+    if (e.isOpen) { R.glow(2, x, y, BR * (naked ? 0.6 : 0.4), 0.5, 2.6, 0.9, 0.25 + 0.15 * Math.sin(t * 12)); this.weak(x, y, BR * (naked ? 0.8 : 0.5), t); }
+    if (naked) { f = wind ? sim.solar.t / PG.STAGES[2].solar.dur : e.bare / Z.mirror.open; R.ring(2, x, y, BR * 1.5, 7, 0.7, 3.0, 1.2, 0.95, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(f, 0, 1)); }
+    if (e.mirror > 0) this.mirrorArc(x, y, BR * 1.4, e, Z.mirror, t);
+    // 훔치는 중: 그 적의 그림이 핵으로 빨려 든다
+    if (e.atk === 'steal') {
+      f = clamp(e.wind / Z.stealWindup, 0, 1); q = { shield: 'trojan', mirror: 'mitm_phantom', bomb: 'logic_bomb' }[e.what]; i = 46 / this.at.sheet(q).meta.radius;
+      for (var j = 0; j < 3; j++) { at = t * 2 + j * TAU / 3; R.sprite(1, this.at.frame(q, 'move', t), x + Math.cos(at) * BR * 2.1 * f, y + Math.sin(at) * BR * 2.1 * f, at + Math.PI, i * (0.5 + 0.5 * f), i * (0.5 + 0.5 * f), 1.5, 1.4, 1.2, 0.9); }
+      R.ring(2, x, y, BR * (1 + 1.1 * f), 6, 2.8, 1.4, 0.3, 0.9);
+    }
+    if (this.status) this.status(e, x, y, t);
+    if (e.focus) this.reticle(x, y, BR * 1.4, t);
+  };
+  var bossOf = V.boss;
+  V.boss = function (e, k, t) { return e.type === 'zero_day_boss' ? this.zeroday(e, k, t) : bossOf.call(this, e, k, t); };
 
   // ───────── 사건 → 이펙트. main이 사건마다 부른다 ─────────
   F.foeEvent = function (ev, sim) {
@@ -109,6 +165,15 @@
         this.fire(ev.x, ev.y, ev.traced ? 4 : 12, ev.traced ? 40 : 80, 420, ev.traced ? 0.35 : 0.7, ev.traced ? [0.4, 1.3, 0.5] : [2.4, 0.5, 2.2], 1); this.shake(ev.traced ? 0.4 : 0.75); this.glitch = 0.7; if (!ev.traced) this.hitstop(50, true);
         this.sparks(ev.x, ev.y, 0, Math.PI, 40, 260, 1000, ev.traced ? 1 : 2.6, ev.traced ? 2.8 : 0.7, ev.traced ? 1.2 : 2.4, 0.6);
         break;
+      // 스테이지 3. 알아볼 만큼만 그린다
+      case 'mirror': this.flare(ev.x, ev.y, 60, 0.12, 1.8, 2.4, 3, 0.8, 0.5); break;
+      case 'mirrorOpen': o = this.ring(ev.x, ev.y, 30, 170, 0.35, 10, 0.8, 2.8, 1.2, 0.9); o.nz = 2; break;
+      case 'bombRush': this.flare(ev.x, ev.y, 110, 0.16, 3, 0.8, 0.3, 0.9, 0.8); break;
+      case 'bombBoom': o = this.ring(ev.x, ev.y, 20, ev.r, 0.35, 16, 3, 1.0, 0.3, 0.95); o.nz = 2; this.shake(0.2); break;
+      case 'hatch': this.flare(ev.x, ev.y, 44, 0.12, 0.8, 2.4, 0.4, 0.7, 0.3); break;
+      case 'hiveBurst': o = this.ring(ev.x, ev.y, 20, 140, 0.35, 12, 0.8, 2.6, 0.4, 0.9); o.nz = 2; break;
+      case 'coreOpen': if (ev.full) { o = this.ring(ev.x, ev.y, 60, 320, 0.45, 14, 0.8, 2.9, 1.2, 0.95); o.nz = 2; } break;
+      case 'steal': o = this.ring(ev.x, ev.y, 260, 40, 0.4, 14, 2.8, 1.5, 0.4, 0.95); o.nz = 2; break;
       case 'advance': this.pulse = 1; this.pulseCol = [0.75, 0.5, 0.18]; this.shake(0.3); break;
     }
   };

@@ -143,7 +143,7 @@
     var R = this.R, b = e.b, br = b.r * this.B, id = this.sheetOf(e.type), sh = this.at.sheet(id), v = this.fx.vis(e);
     var x = lerp(b.px, b.x, k), y = lerp(b.py, b.y, k), w = br / sh.meta.radius, anim, at, rot = e.a || 0;
     if (e.hitT < 0.12 && e.hitT >= 0) { anim = 'hit'; at = e.hitT; }
-    else if ((e.type === 'crawler' || e.type === 'trojan' || e.type === 'cryptojacker') && e.atkT != null && e.atkT >= 0 && e.atkT < 0.5) { anim = 'attack'; at = e.atkT; }
+    else if ((e.type === 'crawler' || e.type === 'trojan' || e.type === 'cryptojacker' || e.type === 'logic_bomb' || e.type === 'mitm_phantom' || e.type === 'worm_hive') && e.atkT != null && e.atkT >= 0 && e.atkT < 0.5) { anim = 'attack'; at = e.atkT; }
     else if (e.type === 'cipher') { anim = e.hp < e.maxHp * 0.55 ? 'cracked' : 'idle'; at = t + v.seed; rot = lerp(b.pa, b.a, k); } // 절반쯤 깎이면 금 간 그림
     else { anim = 'move'; at = (t + v.seed) * (0.6 + 0.4 * (e.slow == null ? 1 : e.slow)); }
     if (!sh.meta.animations[anim]) anim = sh.meta.animations.idle ? 'idle' : Object.keys(sh.meta.animations)[0];
@@ -182,8 +182,8 @@
 
   // 정예 변종: 붉은 이중 고리와 뒤로 끌리는 불길로 보통 적과 구별한다
   View.prototype.elite = function (e, x, y, t) {
-    var R = this.R, b = e.b, i, a, sh = this.at.sheet('elite_ring'), w; if (sh) { w = b.r * 1.45 / sh.meta.radius; i = e.elite === 'fast'; R.sprite(2, this.at.frame('elite_ring', 'idle', t), x, y, t * (i ? 1.6 : 0.5), w, w, i ? 1.5 : 0.5, i ? 0.55 : 1.0, i ? 0.35 : 1.6, 0.9); } if (e.elite !== 'fast') return; for (i = 0; i < 3; i++) { a = t * 2.4 + i * TAU / 3; R.ring(2, x, y, b.r * 1.22, 4, 3, 0.5, 0.15, 0.95, a, a + 1.3); }
-    R.line(2, x, y, x - b.vx * 0.42, y - b.vy * 0.42, b.r * 0.9, 1.6, 0.4, 0.08, 0.55, 0); R.light(x, y, 190, 0.9, 0.2, 0.06);
+    var R = this.R, b = e.b, br = b.r * this.B, i, a, sh = this.at.sheet('elite_ring'), w, dim = 1 - 0.5 * this.crowd; if (sh) { w = br * 1.45 / sh.meta.radius; i = e.elite === 'fast'; R.sprite(2, this.at.frame('elite_ring', 'idle', t), x, y, t * (i ? 1.6 : 0.5), w, w, i ? 1.5 : 0.5, i ? 0.55 : 1.0, i ? 0.35 : 1.6, 0.9 * dim); } if (e.elite !== 'fast') return; for (i = 0; i < 3; i++) { a = t * 2.4 + i * TAU / 3; R.ring(2, x, y, br * 1.22, 4, 3, 0.5, 0.15, 0.95 * dim, a, a + 1.3); } // 붐비면 고리를 낮춰 서로 겹친 빛이 적과 숫자를 가리지 않게 한다
+    R.line(2, x, y, x - b.vx * 0.42, y - b.vy * 0.42, br * 0.9, 1.6, 0.4, 0.08, 0.55 * dim, 0); R.light(x, y, 190, 0.9 * dim, 0.2 * dim, 0.06);
   };
   // 그림 모양 그대로의 밝은 테두리: 한 가지 색으로 칠한 그림을 네 방향으로 조금씩 밀어 밑에 깐다
   View.prototype.rim = function (f, x, y, rot, w, h, d, r, g, b, a) {
@@ -351,6 +351,7 @@
 
   View.prototype.post = function (sim, t) {
     var P = this.R.post, fx = this.fx; fx.post(P); // 블룸·색 번짐·깨짐·번쩍임은 엔진이 정한다
+    var E = fx.edge; P.edge[2] = E[2]; if (E[2] > 0) { var c0 = this.R.toScreen(0, 0), c1 = this.R.toScreen(E[0] * 100, E[1] * 100), ex = c1.x - c0.x, ey = c0.y - c1.y, el = Math.hypot(ex, ey) || 1; P.edge[0] = ex / el; P.edge[1] = ey / el; } // 세로 화면은 전장이 돌아가 있다
     P.bloom *= 0.54; var gr = this.look ? this.look.sat : 0.42; P.grade[0] = gr; P.grade[1] = 0.84; P.grade[2] = 0.22; P.grade[3] = 0.62; // 무광 톤(js/renderer.js의 GRADE)
     P.exposure = (this.quiet ? 1.35 : 1) + fx.pulse * 0.05 * fx.fl.big;
     P.vignette = 0.34 + fx.danger * (0.26 + 0.12 * Math.sin(t * 6)) + fx.boss * 0.05;

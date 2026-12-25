@@ -138,5 +138,11 @@
 .pg-ui:is([data-lay=port], [data-lay=land]) { .lab, .w-r, .h-v, .btn .bh, .btn.sm, .r-gold .lab, .cb-in em { font-size: max(.18rem, 12px); } .sl { font-size: max(.72em, 12px); } .pg-banner .sl { font-size: 1em; } .vol, .oc-help { font-size: max(.2rem, 12px); } .oc .tx small, .oc.weak .tx small { font-size: max(.18rem, 12px) !important; } }
 
 .pg-ui:is([data-lay=port], [data-lay=land]) { .ch-g, .ch-s, .ch-r, .ch-b li, .r-lost { font-size: max(.2rem, 13px); } .ch-g { flex-wrap: wrap; } .ch-b strong { font-size: .36rem; } .ch-b kbd { display: none; } }
-.pg-ui[data-lay=port] { .s-choice .rack { left: .2rem; right: .2rem; width: auto; top: 50%; transform: translateY(-50%); padding: .26rem .26rem .3rem; } .ch { grid-template-columns: 1fr; gap: .18rem; } .ch-b li { flex-wrap: wrap; justify-content: space-between; gap: 0 .2rem; } }
+.pg-ui[data-lay=port] { .s-choice h1 { font-size: .46rem; white-space: nowrap; } .s-choice .rack { left: .2rem; right: .2rem; width: auto; top: 50%; transform: translateY(-50%); padding: .26rem .26rem .3rem; } .ch { grid-template-columns: 1fr; gap: .18rem; } .ch-b li { flex-wrap: wrap; justify-content: space-between; gap: 0 .2rem; } }
 .pg-ui[data-lay=land] { .s-choice .rack { top: 50%; width: min(13rem, calc(100vw - var(--sl) - var(--sr) - .3rem)); padding: .14rem .3rem .2rem; } .s-choice h1 { font-size: .4rem; } .ch-g { margin: 0 0 .1rem; } .ch-b { padding: .14rem .22rem .16rem; gap: .02rem; } .ch-b ul { margin-top: .04rem; } .ch-b li { padding-top: .03rem; } }
+/* 가로: 최고 기록과 점수는 보유 골드 아랫줄에 한 줄로 둔다 */
+.pg-ui[data-lay=land] { .ru-gold { flex-wrap: wrap; row-gap: 0; } .ru-gold .lab { white-space: nowrap; } }
+/* 낮은 가로: 「다음 적」 줄이 넘칠 때만(full은 ui.js의 _foes가 재서 붙인다) 더 뒤에 나올 적을 숨기고 사이를 좁힌다. 그래도 모자라면 그림부터 줄어든다(이름은 줄지 않는다) */
+@media (max-height: 375px) { .pg-ui[data-lay=land] { .c-next :is(.lab, .later) { white-space: nowrap; } .c-next.full { gap: .1rem; padding: 0 .1rem; .later { display: none; } .foe { gap: .03rem; } .foe img { width: 100%; max-width: .44rem; object-fit: contain; } }
+  .s-title .btn.big.pri { gap: .1rem; padding-left: .42rem; .bl { font-size: .27rem; } } /* 「방어 시작」의 설명 글이 단추 끝에 붙지 않게 */
+  .pg-hud:has(.t-wave.boss) .pg-hint.line { height: calc(var(--ct) * .44); } } } /* 보스 때 도움말 판이 체력 막대 위에서 끝나게 */

@@ -7,7 +7,7 @@
   // 이 웨이브가 속한 단의 규칙을 건다. opt.plain이면 1단 규칙으로 고정한다(규칙을 끄고 비교할 때)
   P._setRule = function () {
     var st = this.plain ? PG.STAGES[0] : PG.stage(this.wave), was = this.rule;
-    this.rule = st;
+    this.rule = st; if (this._orbitRule) this._orbitRule(); // 3단: js/orbit.js
     if (was === st) return;
     for (var id in this.oc) { var o = this.oc[id]; o.cdMax = this._cdMax(id); o.cd = Math.min(o.cd, o.cdMax); }
     if (st !== PG.STAGES[0]) this._ev({ t: 'stage', n: PG.STAGES.indexOf(st) + 1, name: st.name, say: st.say });
@@ -44,6 +44,7 @@
 
   P._stepChain = function () {
     var i, e, k, c;
+    if (this.rule.orbit && this._stepOrbit) this._stepOrbit();
     if (!this._chain) return;
     for (i = 0; i < this.enemies.length; i++) {
       e = this.enemies[i];

@@ -9,10 +9,11 @@
   for (let i = 0; i <= BAR_N; i++) SX.push('scaleX(' + (i / BAR_N).toFixed(4) + ')');
   const sec = v => { const i = Math.max(0, Math.ceil(v * 10 - 0.001)); return SEC[i] || (SEC[i] = (i / 10).toFixed(1) + '초'); };
   const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
-  const eul = w => w + ((w.charCodeAt(w.length - 1) - 0xAC00) % 28 > 0 ? '을' : '를'); // 받침에 맞는 조사
+  const tail = (w, a, b) => w + ((w.charCodeAt(w.length - 1) - 0xAC00) % 28 > 0 ? a : b), eul = w => tail(w, '을', '를'), gwa = w => tail(w, '과', '와'); // 받침에 맞는 조사
   // 졌을 때 가장 아팠던 적에 맞춘 조언 한 줄
   const ADVICE = { spam_bot: '떼가 붙기 전에 방화벽으로 밀어내 보세요.', bug_worm: '갈라진 조각까지 연사로 정리해 보세요.', crawler: '멀리서 쏩니다. 눌러서 먼저 잡으세요.', ddos_tank: '멀리 있을 때 눌러서 먼저 깎으세요.', ransom_boss: '암호 블록을 부수면 코어로 오는 탄이 줄어듭니다.',
-    trojan: '부수면 나눠 준 보호막이 모두 꺼집니다. 눌러서 먼저 잡으세요.', fork_bomb: '터지면 조각이 달려듭니다. 멀리 있을 때 터뜨리세요.', fork_shard: '흩어진 조각은 방화벽으로 밀어내세요.', cryptojacker: '탄을 끌어당깁니다. 둘레의 적을 먼저 정리하세요.', rootkit_boss: '숨으면 바닥의 초록 신호를 누르세요. 끌려 나와 약해집니다.' };
+    trojan: '부수면 나눠 준 보호막이 모두 꺼집니다. 눌러서 먼저 잡으세요.', fork_bomb: '터지면 조각이 달려듭니다. 멀리 있을 때 터뜨리세요.', fork_shard: '흩어진 조각은 방화벽으로 밀어내세요.', cryptojacker: '탄을 끌어당깁니다. 둘레의 적을 먼저 정리하세요.', rootkit_boss: '숨으면 바닥의 초록 신호를 누르세요. 끌려 나와 약해집니다.',
+    logic_bomb: '코어에 닿기 전에 떼 가운데서 부수세요.', mitm_phantom: '앞에서 쏜 탄은 되돌아옵니다. 레이저나 체인, EMP로 잡으세요.', worm_hive: '웜을 계속 낳습니다. 눌러서 먼저 잡으세요.', zero_day_boss: '장갑의 틈이 초록일 때 연사하세요. 창은 방화벽으로 막습니다.' };
   const num = n => String(Math.floor(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   const mmss = t => { t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
   const el = html => { const t = D.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -71,7 +72,7 @@
   };
   const GLYPH = '█▓▒░#%&$@!?0123456789ABCDEF';
   const TIER = [5, 10, 20, 40, 80];
-  const PHASE = { ransom_boss: ['핑 살포', '버튼 암호화', '돌진'], rootkit_boss: ['은신', '뿌리', '중력 우물'] };
+  const PHASE = { ransom_boss: ['핑 살포', '버튼 암호화', '돌진'], rootkit_boss: ['은신', '뿌리', '중력 우물'], zero_day_boss: ['결정 장갑', '능력 탈취', '태양풍'] };
   const MAIN_SFX = { pause: 1, resume: 1, speed: 1, upgrades: 1 }; // 딸깍 소리를 main이 내는 것(겹치지 않게)
   const CTL_KEY = { speed: 'F', pause: 'Space', mute: 'M', debug: 'F3' };
 
@@ -83,6 +84,7 @@
     jolt: [{ transform: 'translate(-.07rem,.03rem)' }, { transform: 'translate(.06rem,-.03rem)' }, { transform: 'translate(-.03rem,.02rem)' }, { transform: 'none' }],
     flash: [{ opacity: .95 }, { opacity: 0 }],
     pop: [{ transform: 'scale(1.32)' }, { transform: 'scale(.94)', offset: .55 }, { transform: 'none' }],
+    grow: [{ transform: 'scale(.9)', opacity: 0 }, { transform: 'none', opacity: 1 }], // 다 자란 크기를 넘지 않는다: 위 막대의 도움말 판이 보스 체력 막대와 단추를 덮지 않게
     goldpop: [{ transform: 'scale(1.2)', color: '#fff' }, { transform: 'scale(.97)', offset: .5 }, { transform: 'none' }], // 위아래 글자를 덮지 않는 만큼만
     bigpop: [{ transform: 'scale(1.75) rotate(-5deg)' }, { transform: 'scale(.9) rotate(1deg)', offset: .5 }, { transform: 'scale(1.05)', offset: .75 }, { transform: 'none' }],
     gain: [{ transform: 'scale(1.14)' }, { transform: 'scale(.97)', offset: .55 }, { transform: 'none' }],
@@ -381,7 +383,7 @@
         '<div class="ru ru-load" hidden role="status"><span class="ld-t"></span><b class="num ld-n"></b><div class="bar ldbar"><i class="fl"></i></div></div>' +
         this._btn('upgrades', '하드웨어 증설', this._shopHint(), 'big') +
         '<div class="ru ru-gold"><span class="gi">' + I.gold + '</span><span class="lab">보유 골드</span><b class="num">' + num(s.gold) + '</b>' +
-        (best > 0 ? '<span class="lab rec">최고 기록 웨이브 <b class="num">' + Math.min(best, PG.WAVES.length) + '</b></span>' : '') + '</div>' +
+        (best > 0 ? '<span class="lab rec">최고 기록 웨이브 <b class="num">' + best + '</b>' + (s.score > 0 ? ' · 점수 <b class="num">' + num(s.score) + '</b>' : '') + '</span>' : '') + '</div>' +
         (off > 0 ? '<div class="ru ru-off"><i></i><span>자리를 비운 동안 채굴기가 골드 <b class="num">' + num(off) + '</b>개를 캤습니다.</span></div>' : '') +
         '</div><ul class="keys">' + key('1~4', '오버클럭') + key('클릭', '먼저 쏠 적 고르기') + key('Space', '일시정지') + key('F', '배속') + key('M', '음소거') + key('F3', '디버그') + '</ul></div>');
     }
@@ -416,8 +418,8 @@
     /* 갈림길: 더 갈지, 챙겨 돌아갈지. 잃을 수 있는 골드를 고르기 전에 숫자로 보여 준다 */
     _choice(d) {
       const c = d.sim.choice, st = PG.stage(c.from - 1), g = v => '<b class="num">' + num(v) + '</b>', li = (k, v, cls) => '<li' + (cls ? ' class="' + cls + '"' : '') + '><span>' + k + '</span><em>' + v + '</em></li>';
-      return el('<div class="scr s-choice"><div class="rack"><h1>스테이지 ' + (c.stage - 1) + ' 돌파</h1><p class="ch-g"><span class="gi">' + I.gold + '</span><span>지금까지 번 골드 ' + g(c.gold) + '. 어느 쪽을 골라도 지킵니다.</span></p><div class="ch">' +
-        '<button type="button" class="plate ch-b go" data-act="advance" data-focus><kbd>1</kbd><strong>계속 돌파</strong><span class="ch-s">스테이지 ' + c.stage + ' · ' + st.name + ' · ' + c.from + '~' + c.to + '웨이브</span><span class="ch-r">' + st.say + '</span><ul>' +
+      return el('<div class="scr s-choice"><div class="rack"><h1>' + (c.from - 1 > PG.MAIN_WAVES ? '웨이브 ' + (c.from - 1) : '스테이지 ' + (c.stage - 1)) + ' 돌파</h1><p class="ch-g"><span class="gi">' + I.gold + '</span><span>지금까지 번 골드 ' + g(c.gold) + '. 어느 쪽을 골라도 지킵니다.</span></p><div class="ch">' +
+        '<button type="button" class="plate ch-b go" data-act="advance" data-focus><kbd>1</kbd><strong>계속 돌파</strong><span class="ch-s">' + (c.endless ? '무한 ' : '스테이지 ' + c.stage + ' · ') + st.name + ' · ' + c.from + '~' + c.to + '웨이브</span><span class="ch-r">' + st.say + '</span><ul>' +
           li('더 벌 수 있는 골드', '약 ' + g(c.more), 'up') + li('코어 체력', '절반 회복') + li('도중에 지면', '새로 번 골드의 ' + Math.round((1 - c.keep) * 100) + '%를 잃음 (최대 약 ' + g(c.risk) + ')', 'down') + '</ul></button>' +
         '<button type="button" class="plate ch-b" data-act="retreat"><kbd>2</kbd><strong>안전 귀환</strong><span class="ch-s">여기서 마칩니다</span><ul>' + li('가져가는 골드', g(c.gold) + ' 모두') + li('기록', '방어 성공') + '</ul></button></div></div></div>');
     }
@@ -451,7 +453,7 @@
         const evo = PG.WEAPONS.find(v => v.kind === 'evo' && v.from.includes(id) && sim && sim.arm && v.from.some(w => w !== id && sim.arm(w)));
         f.top = own ? '무기 ' + (own.lv + 1) + '단계' : '새 무기 · ' + c.role;
         if (own) { f.desc = c.up[own.lv - 1]; f.line = '피해 +' + PG.armGain(id, own.lv) + '%'; f.stat = f.line; }
-        else if (evo) { f.stat = nm(evo.from.find(w => w !== id)) + '와 합치면 ' + evo.name; f.line = '<b class="syn">짝 ' + nm(evo.from.find(w => w !== id)) + '<br>→ ' + evo.name + '</b>'; }
+        else if (evo) { f.stat = gwa(nm(evo.from.find(w => w !== id))) + ' 합치면 ' + evo.name; f.line = '<b class="syn">짝 ' + nm(evo.from.find(w => w !== id)) + '<br>→ ' + evo.name + '</b>'; }
         else { f.stat = c.stat + ' · 약점 ' + c.weak; f.line = c.stat + '<br>약점: ' + c.weak; }
       }
       return f;
@@ -460,6 +462,7 @@
       const W = PG.WAVES, first = {}, name = t => PG.ENEMIES[t].name;
       W.forEach((w, i) => w.groups.forEach(g => { if (first[g.type] === undefined) first[g.type] = i; }));
       if (!W[n]) return '';
+      queueMicrotask(() => { const s = this.cur, e = s && s.querySelector('.c-next'); if (e) new ResizeObserver(() => { e.classList.remove('full'); e.classList.toggle('full', e.lastElementChild.getBoundingClientRect().right > s.getBoundingClientRect().right - 1); }).observe(s); }); // 한 줄에 다 들어가지 않으면 full(그리기 전에, 화면을 돌릴 때마다 다시 잰다)
       const now = Array.from(new Set(W[n].groups.map(g => g.type))).sort((a, b) => first[b] - first[a]), later = Object.keys(first).filter(t => first[t] > n && first[t] < this._end(n) && t !== 'root_node');
       return '<div class="c-next"><span class="lab">다음 적</span>' + now.map(t => '<span class="foe' + (first[t] === n ? ' new' : '') + '"><img alt="" draggable="false" ' + this._pic(PG.ENEMIES[t].sheet || t, 'move') + '>' + name(t) + (first[t] === n ? '<em>처음</em>' : '') + '</span>').join('') +
         (later.length ? '<span class="later">' + later.map(t => (first[t] + 1) + '웨이브 ' + name(t)).join(' · ') + '</span>' : '') + '</div>';
@@ -479,13 +482,13 @@
       const row = (k, v, f, after) => '<div class="rs"><dt>' + k + '</dt><i></i><dd><b class="num" data-to="' + v + '" data-f="' + (f || 'n') + '">0</b>' + (after ? '<span class="num sl">' + after + '</span>' : '') + '</dd></div>';
       const buy = this._canBuy() > 0, first = d.won && this.save && this.save.wins === 1;
       const head = '<h1>' + (d.won ? '방어 성공' : '코어 정지') + '</h1>' + (first ? '<b class="first">첫 방어 성공</b>' : '') +
-        '<p>' + (d.won ? PG.ENEMIES[PG.WAVES[w - 1].boss || 'ransom_boss'].name + ' 격파. ' + eul(PG.STAGES[Math.min(PG.STAGES.length, stage) - 1].name) + ' 지켰습니다.' : '웨이브 ' + w + ' 「' + PG.WAVES[w - 1].title + '」에서 코어가 멈췄습니다.' + (passed ? ' 스테이지 ' + (stage - 1) + '은 막아 냈으니 이긴 판입니다.' : '')) + '</p>' + (d.won ? '' : this._worst(d.hurtBy, d.lastHit, d.left));
+        '<p>' + (d.won ? PG.ENEMIES[PG.WAVES[w - 1].boss || 'ransom_boss'].name + ' 격파. ' + eul(PG.STAGES[Math.min(PG.STAGES.length, stage) - 1].name) + ' 지켰습니다.' : '웨이브 ' + w + ' 「' + PG.WAVES[w - 1].title + '」에서 코어가 멈췄습니다.' + (passed ? ' 스테이지 ' + Math.min(stage - 1, PG.MAIN_WAVES / PG.STAGE_LEN) + '까지 막아 냈으니 이긴 판입니다.' : '')) + '</p>' + (d.won ? '' : this._worst(d.hurtBy, d.lastHit, d.left));
       const shop = this._btn('upgrades', '하드웨어 증설', this._shopHint(), buy ? 'big gold' : '', buy), again = this._btn('restart', '다시 시작', '<kbd>R</kbd>', buy ? '' : 'big pri', !buy);
       const n = el('<div class="scr s-result ' + (d.won ? 'won' : 'lost') + '">' + (d.won ? '<div class="rays"></div><div class="r-h">' + head + '</div>' : '') + '<div class="res"><div class="r-l">' + (d.won ? '' : head) + '<dl>' +
-        row(d.won ? '막아 낸 웨이브' : '도달한 웨이브', w, 'n', '/ ' + total) + row('처치한 적', d.kills || 0) + row('최대 연속 처치', d.maxCombo || 0) + row('버틴 시간', d.time || 0, 't') + '</dl>' + this._used(d.cards) + '</div>' +
+        row(d.won ? '막아 낸 웨이브' : '도달한 웨이브', w, 'n', '/ ' + total) + row('처치한 적', d.kills || 0) + row('최대 연속 처치', d.maxCombo || 0) + row('버틴 시간', d.time || 0, 't') + row('점수', d.score || 0, 'n', d.newScore ? '최고 기록' : '최고 ' + num(d.bestScore || 0)) + '</dl>' + this._used(d.cards) + '</div>' +
         '<div class="r-r"><div class="ru r-gold"><span class="lab">이번 판에서 얻은 골드</span><div><span class="gi">' + I.gold + '</span><b class="num" data-to="' + Math.floor(d.gold || 0) + '" data-f="n" data-last>0</b></div>' +
         '<span class="lab">보유 골드 <b class="num">' + num(this.save ? this.save.gold : 0) + '</b></span></div>' +
-        (d.lostGold > 0 ? '<p class="r-lost">스테이지 ' + stage + '에서 지며 잃은 골드 <b class="num">' + num(d.lostGold) + '</b></p>' : '') + (buy ? shop + again : again + shop) + this._btn('home', '처음으로', '', '') + '</div></div></div>');
+        (d.lostGold > 0 ? '<p class="r-lost">' + (w > PG.MAIN_WAVES ? '무한' : '스테이지 ' + stage) + '에서 지며 잃은 골드 <b class="num">' + num(d.lostGold) + '</b></p>' : '') + (buy ? shop + again : again + shop) + this._btn('home', '처음으로', '', '') + '</div></div></div>');
       if (d.won) n.firstChild.append(rays(), rays());
       return n;
     }
@@ -736,7 +739,7 @@
       n.firstChild.textContent = h.text; n.classList.toggle('line', !over);
       (over ? o.w : this.hudEl).appendChild(n);
       if (o) { this._hintO = o; o.w.classList.add('hinted'); }
-      n.classList.add('show'); this._an(n.firstChild, 'pop', K.pop, 360);
+      n.classList.add('show'); this._an(n.firstChild, 'pop', over ? K.pop : K.grow, over ? 360 : 200);
       this._hT = setTimeout(() => this.hint(null), (h.sec > 0 ? h.sec : 5) * 1000);
     }
 
@@ -756,7 +759,7 @@
         case 'unlock': if (o) this._an(o.fx, 'flash', K.flash, 380); break;
         case 'coreHit':
           if (ev.blocked) this._an(e.hsh, 'flash', [{ opacity: 1 }, { opacity: .45 }], 200);
-          else { this._an(e.hfl, 'flash', [{ filter: 'brightness(2.4)' }, { filter: 'none' }], 180); this._an(e.hp, 'jolt', K.jolt, ev.dmg >= 10 ? 300 : 180, 'linear'); }
+          else { this._an(e.hfl, 'flash', [{ backgroundColor: '#FF7A5C' }, {}], 180); /* 흰색은 잇달아 맞을 때 화면에서 가장 크게 번쩍인다 */ this._an(e.hp, 'jolt', K.jolt, ev.dmg >= 10 ? 300 : 180, 'linear'); }
           break;
         case 'heal': if (ev.amount >= 5) { this._an(e.hpN, 'pop', K.pop, 340); this._an(e.hfx, 'flash', K.flash, 420); } break;
         case 'revive': { this._an(e.hpN, 'pop', K.bigpop, 520); this._an(e.hfx, 'flash', K.flash, 700); const p = e.pts.querySelector('[data-id=backup_bot]'); if (p) { p.classList.add('used'); this._an(p, 'pop', K.bigpop, 520); } } break;

@@ -66,14 +66,15 @@
   }
   function home() { bank(); PG.Save.store(save); sim = null; queued = false; if (artReady(0)) newDemo(); else demo = null; fx.reset(); mode = 'title'; view.quiet = true; fx.panTo = fx.panX = titlePan(); ui.screen('title', { save: save }); loadAt = -1e9; loading(performance.now()); audio.music('title'); }
   function start() {
-    bank(); save.offlineGold = 0; fx.reset(); view.shieldA = 0; sim = new PG.Sim({ seed: seed(), up: save.up }); demo = null; say.left = 0; told = {}; mark = 0; tapped = false; view.quiet = false; rookie = save.runs <= 1; acc = 0; wait = 0; comboBase = 0;
+    bank(); topScore = save.score; save.offlineGold = 0; fx.reset(); view.shieldA = 0; sim = new PG.Sim({ seed: seed(), up: save.up }); demo = null; say.left = 0; told = {}; mark = 0; tapped = false; view.quiet = false; rookie = save.runs <= 1; acc = 0; wait = 0; comboBase = 0;
     mode = 'fight'; fx.panTo = 0; ui.screen('fight', {}); audio.follow(sim); audio.music('fight');
   }
+  var topScore = 0; // 이번 판을 시작할 때의 최고 점수
   // 이번 판 골드를 저장에 더한다(여러 번 불러도 늘어난 만큼만)
   function bank() { if (sim) PG.Save.finish(save, sim); }
   function result() {
     bank(); mode = 'result';
-    ui.screen('result', { won: sim.state === 'won', clears: sim.clears, lostGold: Math.floor(sim.gold - sim.payout()), wave: sim.wave + 1, kills: sim.kills, maxCombo: sim.maxCombo, gold: Math.floor(sim.payout()), time: sim.time, cards: sim.arms.map(function (t) { return t.id; }).concat(sim.cards), hurtBy: sim.hurt, lastHit: sim.lastHit, save: save,
+    ui.screen('result', { won: sim.state === 'won', clears: sim.clears, lostGold: Math.floor(sim.gold - sim.payout()), wave: sim.wave + 1, kills: sim.kills, maxCombo: sim.maxCombo, gold: Math.floor(sim.payout()), time: sim.time, score: sim.score(), bestScore: save.score, newScore: sim.score() > topScore, cards: sim.arms.map(function (t) { return t.id; }).concat(sim.cards), hurtBy: sim.hurt, lastHit: sim.lastHit, save: save,
       left: sim.state === 'lost' ? PG.OVERCLOCKS.filter(function (o) { return usable(o.id); }).map(function (o) { return o.name; }) : null });
     audio.music(sim.state === 'won' ? 'safe' : 'over'); if (sim.state !== 'won' || !sim.choice) audio.play(sim.state === 'won' ? 'win' : 'lose'); // 갈림길에서 돌아왔으면 팡파르는 이미 났다
   }
@@ -119,6 +120,15 @@
       case 'chainBoom': A.play('blast', { x: x, gain: 0.3 + 0.05 * ev.n, pitch: 6 - ev.n * 2 }); break; // 연쇄가 깊어질수록 낮고 크게
       case 'chainEnd': if (ev.n >= 10) A.play('combo', { pitch: Math.min(12, ev.n / 4) }); break;
       case 'shield': A.play('ocFirewall', { x: x, gain: 0.35, pitch: 7 }); break;
+      case 'solarWarn': A.play('bossWarn', { gain: 0.45, pitch: 5 }); break;
+      case 'solarStart': A.play('pulse', { pitch: -10 }); A.duck(0.4, 1.2); break;
+      case 'bombRush': A.play('lock', { x: x, gain: 0.6, pitch: 4 }); break;
+      case 'bombBoom': A.play('blast', { x: x, pitch: -3 }); break;
+      case 'mirror': A.play('bounce', { x: x, gain: 0.4, pitch: 6 }); break;
+      case 'mirrorOpen': A.play('unlock', { x: x, gain: 0.6 }); break;
+      case 'hatch': case 'hiveBurst': A.play('split', { x: x, gain: 0.5, pitch: -5 }); break;
+      case 'rise': A.play('unlock', { x: x, gain: 0.5, pitch: -5 }); break;
+      case 'coreOpen': if (ev.full) A.play('unlock', { x: x }); break;
       case 'shieldOff': A.play('split', { x: x, pitch: 5 }); break;
       case 'fork': A.play('split', { x: x, pitch: -3 }); break;
       case 'pull': A.play('pulse', { x: x, pitch: ev.boss ? -9 : -5, gain: ev.boss ? 1 : 0.5 }); break;
@@ -154,18 +164,23 @@
     }
   }
   function banner(ev) {
-    var root = sim.boss && sim.boss.type === 'rootkit_boss';
-    if (ev.t === 'wave' && ev.n && ev.n % PG.STAGE_LEN === 0) ui.banner({ title: '스테이지 ' + (ev.n / PG.STAGE_LEN + 1) + ' · ' + PG.stage(ev.n).name, sub: PG.stage(ev.n).say, kind: 'wave' });
+    var root = sim.boss && sim.boss.type === 'rootkit_boss', zero = sim.boss && sim.boss.type === 'zero_day_boss';
+    if (ev.t === 'wave' && ev.n > PG.MAIN_WAVES && ev.n % PG.STAGE_LEN === 0) ui.banner({ title: '무한 ' + (ev.n - PG.MAIN_WAVES + 1), sub: '적이 더 단단하고 사나워졌습니다', kind: 'wave' });
+    else if (ev.t === 'wave' && ev.n && ev.n % PG.STAGE_LEN === 0) ui.banner({ title: PG.stage(ev.n).endless ? '무한 ' + PG.stage(ev.n).name : '스테이지 ' + (ev.n / PG.STAGE_LEN + 1) + ' · ' + PG.stage(ev.n).name, sub: PG.stage(ev.n).say, kind: 'wave' });
     else if (ev.t === 'wave') ui.banner({ title: '웨이브 ' + (ev.n + 1), sub: sim.power().say ? '화력 ' + PG.POWER.indexOf(sim.power()) + '단계 · ' + sim.power().say : PG.WAVES[ev.n].title, kind: 'wave' });
     else if (ev.t === 'bossSpawn' && root) ui.banner({ title: '경고 · 루트킷', sub: '바닥으로 숨으면 초록 신호를 누르세요', kind: 'boss' });
     else if (ev.t === 'bossHide' && (told.hide = (told.hide || 0) + 1) < 3) ui.banner({ title: '은신', sub: '바닥의 초록 신호를 누르면 끌려 나와 약해집니다', kind: 'boss' });
     else if (ev.t === 'trace') ui.banner({ title: '추적 성공', sub: '드러난 동안 피해를 더 받습니다', kind: 'clear' });
     else if (ev.t === 'bossPhase' && root) ui.banner(ev.phase === 1 ? { title: '뿌리 내리기', sub: '마디를 부수면 그 바깥이 끊어집니다', kind: 'boss' } : { title: '중력 우물', sub: '탄을 삼켰다가 되쏩니다. 되쏠 때 방화벽을 켜세요', kind: 'boss' });
+    else if (ev.t === 'bossSpawn' && zero) ui.banner({ title: '경고 · 제로데이', sub: '장갑의 틈이 초록일 때 쏘면 온전히 들어갑니다', kind: 'boss' });
+    else if (ev.t === 'bossPhase' && zero) ui.banner(ev.phase === 1 ? { title: '능력 탈취', sub: '앞서 나온 적의 능력을 훔쳐 씁니다', kind: 'boss' } : { title: '태양풍 호출', sub: '바람이 부는 동안 핵이 드러납니다. 그때 연사하세요', kind: 'boss' });
+    else if (ev.t === 'bossAttack' && ev.kind === 'steal') ui.banner({ shield: { title: '훔침 · 보호막', sub: 'EMP와 레이저, 태양풍이 보호막을 끕니다', kind: 'boss' }, mirror: { title: '훔침 · 거울', sub: '탄이 되돌아옵니다. 탄이 아닌 무기로 때리세요', kind: 'boss' }, bomb: { title: '훔침 · 시한 폭탄', sub: '코어에 오기 전에 부수세요', kind: 'boss' } }[ev.what]);
     else if (ev.t === 'bossSpawn') ui.banner({ title: '경고 · 랜섬웨어', sub: '암호 블록이 탄을 막습니다', kind: 'boss' });
     else if (ev.t === 'bossPhase') ui.banner(ev.phase === 1 ? { title: '버튼 암호화', sub: '잠긴 오버클럭은 잠시 쓸 수 없습니다', kind: 'boss' } : { title: '돌진', sub: '붉은 길이 보이면 방화벽을 켜세요', kind: 'boss' });
     else if (ev.t === 'waveClear' && !PG.WAVES[ev.n].boss) ui.banner({ title: '방어 성공', sub: '무기나 패치를 고르세요', kind: 'clear' });
     else if (ev.t === 'lastStand') ui.banner({ title: '비상 차단', sub: '떼를 밀어내고 오버클럭을 모두 채웠습니다', kind: 'clear' });
     else if (ev.t === 'revive') ui.banner({ title: '백업 복구', sub: '코어를 되살렸습니다. 이번 판에 한 번뿐입니다', kind: 'clear' });
+    else if (ev.t === 'solarWarn') ui.banner({ title: '태양풍 ' + '→↘↓↙←↖↑↗'.charAt(Math.round(Math.atan2(-ev.x * view.ux - ev.y * view.uy, ev.y * view.ux - ev.x * view.uy) / Math.PI * 4 + 8) % 8), sub: ev.left + '초 뒤 적의 보호막이 꺼집니다', kind: 'warn' }); // 확인용 한 줄. 이펙트는 따로 붙는다
     else if (ev.t === 'overheat') ui.banner({ title: '과열', sub: '발사가 느려집니다. 냉각을 누르세요', kind: 'warn' });
   }
   // 처음 두 판 동안의 짧은 안내. 한 번에 하나만 띄우고, 더 급한 것(p가 큰 것)만 앞의 글을 밀어낸다
@@ -181,7 +196,7 @@
   // 까닭마다의 안내 글. 무엇을 언제 권할지는 규칙 쪽의 sim.advise()가 정한다
   function advice(a) {
     var k = { rapid_fire: 1, firewall: 2, repair: 3, cooling: 4 }[a.id];
-    return { release: '되쏩니다! ' + ui.key(k) + '방화벽', exposed: '지금 약합니다! ' + ui.key(k) + '연사', hp: ui.key(k) + '수리로 체력을 되돌리세요', near: ui.key(k) + '방화벽으로 밀어내세요', rush: '몰려옵니다! ' + ui.key(k) + '연사', many: '적이 많습니다! ' + ui.key(k) + '연사', boss: '보스를 깎으세요! ' + ui.key(k) + '연사', heat: ui.key(k) + '냉각으로 발열을 비우세요' }[a.why];
+    return { lance: '창이 날아옵니다! ' + ui.key(k) + '방화벽', release: '되쏩니다! ' + ui.key(k) + '방화벽', exposed: '지금 약합니다! ' + ui.key(k) + '연사', hp: ui.key(k) + '수리로 체력을 되돌리세요', near: ui.key(k) + '방화벽으로 밀어내세요', rush: '몰려옵니다! ' + ui.key(k) + '연사', many: '적이 많습니다! ' + ui.key(k) + '연사', boss: '보스를 깎으세요! ' + ui.key(k) + '연사', heat: ui.key(k) + '냉각으로 발열을 비우세요' }[a.why];
   }
   // 사건이 아니라 때를 보고 띄우는 안내: 적 누르기(1웨이브), 지금 눌러야 할 오버클럭(처음 두 판의 모든 웨이브)
   function guide(s, rdt) {
@@ -281,7 +296,7 @@
     var n; try { n = JSON.parse(e.newValue); } catch (x) { return; }
     if (!n || !n.up || typeof n.gold !== 'number') return;
     // 여기서 다시 저장하면 두 탭이 서로를 끝없이 깨우므로 값만 옮긴다
-    ['gold', 'best', 'runs', 'wins', 'mute', 'vol', 'flash', 'lastSeen'].forEach(function (k) { if (n[k] !== undefined) save[k] = n[k]; });
+    ['gold', 'best', 'score', 'runs', 'wins', 'mute', 'vol', 'flash', 'lastSeen'].forEach(function (k) { if (n[k] !== undefined) save[k] = n[k]; });
     PG.UPGRADES.forEach(function (u) { save.up[u.id] = n.up[u.id] || 0; });
     if (audio) { audio.setMute(!!save.mute); audio.setVolume(save.vol); } if (save.flash) fx.setFlash(save.flash);
     if (ui && (mode === 'title' || mode === 'upgrades')) ui.screen(mode, { save: save });

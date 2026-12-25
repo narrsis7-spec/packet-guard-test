@@ -4,6 +4,9 @@
 
   var MAX = 4096, PAD = 8; // PAD: 칸 둘레 투명 여백(mip 3단계까지 이웃 칸이 새지 않는다)
 
+  // 3단의 그림은 조금 줄여 넣는다. 그대로 넣으면 한 장(4096)이 넘쳐 모든 그림이 함께 작아진다(0.92 → 0.78)
+  var FIT = { zero_day_boss: 0.9, zero_day_boss_debris: 0.76, logic_bomb: 0.76, logic_bomb_debris: 0.76, mitm_phantom: 0.76, mitm_phantom_debris: 0.76, worm_hive: 0.76, worm_hive_debris: 0.76 };
+
   function loadImage(src) {
     return new Promise(function (ok, no) {
       var im = new Image();
@@ -20,12 +23,21 @@
     return Math.min(n || meta.columns * meta.rows, meta.columns * meta.rows);
   }
 
+  // 실제로 그리는 칸만. 아이콘은 버튼이 원본에서 바로 읽으므로(icon) 넣지 않고, 어느 동작도 쓰지 않는 빈칸도 뺀다
+  function used(meta, n) {
+    var on = [], k, i;
+    if (meta.icons) return on;
+    if (meta.animations) { for (k in meta.animations) meta.animations[k].frames.forEach(function (f) { if (f < n) on[f] = true; }); return on; }
+    for (i = 0; i < n; i++) on[i] = true;
+    return on;
+  }
+
   // 선반 채우기. 들어가지 않으면 null
   function pack(cells, width, scale) {
     var x = 0, y = 0, rowH = 0, w = 0;
     for (var i = 0; i < cells.length; i++) {
       var c = cells[i];
-      c.w = Math.max(1, Math.round(c.fw * scale)); c.h = Math.max(1, Math.round(c.fh * scale));
+      c.w = Math.max(1, Math.round(c.fw * scale * c.fit)); c.h = Math.max(1, Math.round(c.fh * scale * c.fit));
       var tw = c.w + PAD * 2, th = c.h + PAD * 2;
       if (tw > width) return null;
       if (x + tw > width) { x = 0; y += rowH; rowH = 0; }
@@ -51,15 +63,16 @@
     this.sheets = {}; this._src = {}; this._icons = {}; this._cells = {}; this._dirty = [];
     var cells = [], id, i;
     for (id in metas) {
-      var m = metas[id], n = frameCount(m), l = this._cells[id] = [];
+      var m = metas[id], n = frameCount(m), on = used(m, n), l = this._cells[id] = [];
       for (i = 0; i < n; i++) {
-        l[i] = { id: id, i: i, fw: m.frameWidth, fh: m.frameHeight,
-          sx: (i % m.columns) * m.frameWidth, sy: Math.floor(i / m.columns) * m.frameHeight };
-        cells.push(l[i]);
+        if (!on[i]) continue;
+        l.push({ id: id, i: i, fit: FIT[id] || 1, fw: m.frameWidth, fh: m.frameHeight,
+          sx: (i % m.columns) * m.frameWidth, sy: Math.floor(i / m.columns) * m.frameHeight });
+        cells.push(l[l.length - 1]);
       }
       this.sheets[id] = { meta: m, frames: new Array(n), source: '' };
     }
-    cells.sort(function (a, b) { return b.fh - a.fh || (a.id < b.id ? -1 : a.id > b.id ? 1 : a.i - b.i); });
+    cells.sort(function (a, b) { return b.fh * b.fit - a.fh * a.fit || (a.id < b.id ? -1 : a.id > b.id ? 1 : a.i - b.i); });
     var size = null, scale = 1;
     while (cells.length && !size) {
       size = pack(cells, 2048, scale) || pack(cells, MAX, scale);
@@ -80,9 +93,9 @@
     var s = this.sheets[id], g = this._g, l = this._cells[id], from = artMeta && artFrames(s.meta, artMeta), i, c, k, m = artMeta || s.meta;
     if (!s) return;
     for (i = 0; i < l.length; i++) {
-      c = l[i]; g.clearRect(c.x - 1, c.y - 1, c.w + 2, c.h + 2); k = from ? from[i] : i; if (k < 0) continue;
+      c = l[i]; g.clearRect(c.x - 1, c.y - 1, c.w + 2, c.h + 2); k = from ? from[c.i] : c.i; if (!(k >= 0)) continue;
       g.drawImage(image, (k % m.columns) * m.frameWidth, Math.floor(k / m.columns) * m.frameHeight, m.frameWidth, m.frameHeight, c.x, c.y, c.w, c.h);
-      s.frames[i].trim = trim(g, c, this.canvas);
+      s.frames[c.i].trim = trim(g, c, this.canvas);
     }
     s.source = source; this._src[id] = { meta: m, image: image }; this._dirty = this._dirty.concat(l);
     for (k in this._icons) if (k.indexOf(id + '/') === 0) delete this._icons[k];
