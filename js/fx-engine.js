@@ -27,6 +27,9 @@
   var PUSH_BANK = 420, PUSH_RATE = 900; // 맞은 방향으로 미는 카메라의 몫: 모아 둘 수 있는 양과 1초마다 차는 양. 떼가 한꺼번에 터져도 화면이 떠내려가지 않는다
   var FALL = 2500, DRAG = 380; // 무거운 파편이 떨어지는 빠르기와 바닥에서 느려지는 정도
   var FLASH_GAP = 0.36; // 화면 전체 번쩍임은 이 간격보다 자주 나오지 않는다(초당 세 번 아래)
+  var DEEP0 = 0.06, DEEP1 = 0.2; // 덮은 빛(peak)이 이 사이에서 겹친 폭발을 짙게 하기 시작해 끝낸다. 폭발 하나는 0.054까지라 그대로다
+  var MANY0 = 6, MANY1 = 20; // 함께 떠 있는 폭발 고리 수. 폭발 하나에 고리 하나라 둘셋이 겹친 것은 들지 않고, 떼가 한꺼번에 터지면 스물을 넘는다
+  var NEW0 = 0.25, NEW1 = 0.55; // 막 터진 섬광의 합. 폭발 하나는 0.21까지
   var BIG = 420, BIG_FLARE = 180; // 이보다 큰 빛·섬광은 화면 번쩍임으로 본다
   var CELL = 40, GW = 56, GH = 36; // 지킬 자리 격자
 
@@ -49,8 +52,8 @@
     this.ribbons = this._bag(140, function () { return { p: new Float32Array(28), n: 0, i: 0, len: 10, x: 0, y: 0, S: null, live: false, t: 0, d: 0.16, id: 0 }; });
     this.scraps = this._bag(260, function () { return { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, a: 0, va: 0, fl: 0, vf: 0, s: 0, m: 1, k: 0, g: 0.3, he: 0, f: null, rad: 0.5, c: null, still: false, t: 0, d: 1 }; });
     this.late = this._bag(80, function () { return { t: 0, f: null }; });
-    this.guard = new Float32Array(GW * GH); this.cov = new Float32Array(96 * 4); this.cn = 0; this.lum = this.lumT = 0; this.ease = 1;
-    this.lite = 1; this.dim = 1; this.hold = false; this.ux = 0; this.uy = -1; // lite: 약한 기기에서 줄이는 비율, dim: 붐빌 때 흐리게, hold: 상한을 줄이지 않음(부하 시험), ux·uy: 화면 위쪽의 월드 방향
+    this.guard = new Float32Array(GW * GH); this.cov = new Float32Array(96 * 4); this.cn = 0; this.lum = this.lumT = 0; this.ease = 1; this.peak = this.deep = this.heavy = this.heavyT = 0;
+    this.lite = 1; this.dark = 1; this.many = this.crowd = 0; this.dim = 1; this.hold = false; this.ux = 0; this.uy = -1; // lite: 약한 기기에서 줄이는 비율, dim: 붐빌 때 흐리게, hold: 상한을 줄이지 않음(부하 시험), ux·uy: 화면 위쪽의 월드 방향
     this.calm = false; this.setFlash('full'); // calm: 움직임 줄이기
     this.feel = { shake: 1, stop: 1, hit: 1, aberr: 1, bloom: 1, glitch: 1 }; // 타격감 세기(0이면 끔). hit는 맞은 몸의 번쩍임
     this.camX = 0; this.camY = 0; this.zoom0 = 1;
@@ -328,26 +331,28 @@
     }
   };
   E.drawUnder = function (R) {
-    var i, o, k, f, p, h, q, big = this.finale ? 0.1 : 1, dim = this.dim, pd = 0.45 + 0.55 * dim; this.cn = 0; this.lum += (this.lumT / 2e5 - this.lum) * 0.35; this.lumT = 0; this.ease = 1 / (1 + 2.2 * Math.max(0, this.lum - 0.08)); // 2e5: 보통 폭발 하나쯤
+    var i, o, k, f, p, h, q, wg, wb, big = this.finale ? 0.1 : 1, sm, dim = this.dim, pd = 0.45 + 0.55 * dim; this.cn = 0; k = this.lumT / 2e5; this.lum += (k - this.lum) * 0.35; this.peak += (k - this.peak) * (k > this.peak ? 0.8 : 0.35); this.lumT = 0; this.ease = 1 / (1 + 2.2 * Math.max(0, this.lum - 0.08)); // 2e5: 보통 폭발 하나쯤
+    for (p = 0, f = 0; p < 3; p++) for (o = this.first[p]; o; o = o.next) if (o.k === FLARE && o.t >= 0) { k = o.t / o.m; q = o.s + (o.e - o.s) * k; if (q > 40) f += q * q * o.a * (1 - k) * Math.max(o.r, o.g, o.b) * 3e-6; } // 이번 프레임의 섬광: 막 터진 첫 순간은 앞 프레임의 덮은 빛(peak)으로 알 수 없다
+    k = clamp(Math.max((this.peak - DEEP0) / (DEEP1 - DEEP0), (f - NEW0) / (NEW1 - NEW0)), 0, 1); f = Math.max(0, this.time - this.heavyT); k = this.heavy = Math.max(k, this.heavy * Math.exp(-4 * f)); this.heavyT = this.time; /* 겹친 뒤 0.3초쯤에 걸쳐 풀린다 */ q = clamp((this.rings.length - MANY0) / (MANY1 - MANY0), 0, 1); this.crowd = Math.max(q, this.crowd * Math.exp(-6 * f)); /* 터지는 순간에는 시간이 잠깐 멈추므로(타격 멈춤) 바로 따라가고, 풀릴 때는 천천히 */ sm = this.deep = big * Math.max(this.dark * k, this.many * this.crowd); R.deep = Math.min(1, sm); // 짙게 하는 정도: 큰 폭발이 겹칠 때만. 하나일 때는 0. 휴대폰은 떼가 함께 터질 때(many) 더 짙다
     this._drawScraps(R);
     var ez = 0.25 + 0.75 * this.ease; // 불길이 겹칠수록 빛을 낮춰 색이 남게 한다
     for (i = 0; i < this.images.length; i++) { o = this.images[i]; if (o.t < 0) continue; f = 1 - o.t / o.d; R.sprite(1, o.f, o.x, o.y, o.q, o.w, o.h, 1, 1, 1, o.a * f, 1, o.r, o.g, o.b); }
     for (p = 0; p < 3; p++) for (o = this.first[p]; o; o = o.next) {
       if (o.t < 0) continue;
-      if (o.k === PUFF) { k = o.t / o.m; h = o.h > 0.3 ? Math.min(1, 1.8 * this.cover(o.x, o.y)) * big : 0; q = (1 - 0.42 * big) * ez / (1 + 1.8 * h); h = 1 - 0.3 * h; /* 겹친 불덩이는 흰빛으로 뭉치지 않고 짙은 주황으로 가라앉는다. 보스 격파의 큰 불덩이는 그대로 둔다 */ R.puff(1, o.x, o.y, o.s + (o.e - o.s) * outCubic(k), k, (o.q * 0.159) % 1, o.r * q, o.g * q * h, o.b * q * h * h, o.a * h * pd * (o.h < 0.5 ? Math.min(1, k * 6) * (1 - k) : 1 - k * k * k), o.h, 0.030, 0.034, 0.045); if (o.h > 0.3) this._cov(o.x, o.y, (o.s + (o.e - o.s) * k) * 1.5, o.a * pd * (1 - k) * 0.35); }
+      if (o.k === PUFF) { k = o.t / o.m; h = o.h > 0.3 ? Math.min(1, 1.8 * this.cover(o.x, o.y)) * big : 0; q = (1 - 0.42 * big) * ez / (1 + 1.8 * h); h = 1 - 0.3 * h; wg = wb = 1; if (o.h > 0.3) { q *= 1 - 0.35 * sm; wg = 1 - 0.48 * sm; wb = 1 - 0.7 * sm; } /* 겹친 불덩이는 흰빛으로 뭉치지 않고 짙은 주황으로 가라앉는다. 보스 격파의 큰 불덩이는 그대로 둔다 */ R.puff(1, o.x, o.y, o.s + (o.e - o.s) * outCubic(k), k, (o.q * 0.159) % 1, o.r * q, o.g * q * h * wg, o.b * q * h * h * wb, o.a * h * pd * (o.h < 0.5 ? Math.min(1, k * 6) * (1 - k) : 1 - k * k * k), o.h > 0.3 ? o.h * (1 - 0.16 * sm) : o.h, 0.030, 0.034, 0.045); if (o.h > 0.3) this._cov(o.x, o.y, (o.s + (o.e - o.s) * k) * 1.5, o.a * pd * (1 - k) * 0.35); }
       else if (o.k === SMOKE) { k = o.t / o.m; R.glow(1, o.x, o.y, o.s + (o.e - o.s) * outCubic(k), o.r, o.g, o.b, o.a * (1 - k) * dim); }
     }
   };
   E.draw = function (R) {
-    var i, j, o, k, s, a, f, p, q, m, n, dim = this.dim, K, ez = 0.5 + 0.5 * this.ease;
+    var i, j, o, k, s, a, f, p, q, m, n, dim = this.dim, K, small = this.deep, ez = (0.5 + 0.5 * this.ease) * (1 - 0.42 * small), wg, wb; // small(deep)만큼 큰 빛을 낮추고 더운 색은 짙은 주황으로. 휴대폰은 같은 폭발이 화면을 더 넓게 덮는다
     for (i = 0; i < this.flashes.length; i++) { o = this.flashes[i]; if (o.t < 0) continue; k = 1 - o.t / o.d; k *= k; if (o.up && o.t < o.up) k *= o.t / o.up; k *= ez / (1 + 1.6 * this.cover(o.x, o.y)); R.light(o.x, o.y, o.rad, o.r * k, o.g * k, o.b * k); this._cov(o.x, o.y, o.rad * 0.7, k * Math.max(o.r, o.g, o.b) * 0.22); }
     for (p = 0; p < 3; p++) for (o = this.first[p]; o; o = o.next) {
       K = o.k; if (o.t < 0 || K === PUFF || K === SMOKE) continue;
       k = o.t / o.m; f = (1 - k) * dim; s = o.s + (o.e - o.s) * k; a = this.shade(o.x, o.y); if (a) f *= 1 - a * HUSH[K];
-      if (K === SPARK) { a = 0.03 + 0.03 * f + o.l; R.line(2, o.x, o.y, o.x - o.vx * a, o.y - o.vy * a, s + 0.4, o.r, o.g, o.b, f * o.a, 0); }
+      if (K === SPARK) { if (small && this.lum > 0.015 && f > 0.1) f /= 1 + 7 * small * this.cover(o.x, o.y); /* 불덩이에 덮인 불꽃만 낮춘다. 밖으로 튀는 것은 그대로 */ a = 0.03 + 0.03 * f + o.l; R.line(2, o.x, o.y, o.x - o.vx * a, o.y - o.vy * a, s + 0.4, o.r, o.g, o.b, f * o.a, 0); }
       else if (K === PIXEL) R.quad(2, o.x, o.y, o.q, s, s, o.r, o.g, o.b, f * o.a);
       else if (K === EMBER) R.glow(2, o.x, o.y, s, o.r, o.g, o.b, o.a * f);
-      else if (K === FLARE) f *= s > 40 ? 0.8 * ez / (1 + 6 * this.cover(o.x, o.y)) : 1, R.flare(2, o.x, o.y, s, o.q, (o.q * 0.159) % 1, o.r, o.g, o.b, o.a * f, o.h), this._cov(o.x, o.y, s, o.a * f * Math.max(o.r, o.g, o.b) * 0.6);
+      else if (K === FLARE) f *= s > 40 ? 0.8 * ez / (1 + 6 * this.cover(o.x, o.y)) : 1, R.flare(2, o.x, o.y, s, o.q, (o.q * 0.159) % 1, o.r, o.r > o.b ? o.g * (1 - 0.35 * small) : o.g, o.r > o.b ? o.b * (1 - 0.6 * small) : o.b, o.a * f, o.h), this._cov(o.x, o.y, s, o.a * f * Math.max(o.r, o.g, o.b) * 0.6);
       else if (K === JET) R.jet(2, o.x, o.y, o.q, o.s * (0.75 + 0.25 * f), o.e, o.x * 0.013 + o.t * 3, k, o.r, o.g, o.b, o.a * f);
       else if (K === FLAKE) R.flake(2, o.x, o.y, s, o.q, o.r, o.g, o.b, o.a * Math.min(1, f * 1.8));
       else if (K === HOOP) R.ring(2, o.x, o.y, o.s + (o.e - o.s) * outCubic(k), Math.max(0.8, o.l * f), o.r, o.g, o.b, o.a * f);
@@ -358,11 +363,12 @@
       o = this.rings[i]; o.k = 0; if (o.t < 0) continue; k = outExpo(o.t / o.d); f = 1 - o.t / o.d; s = o.r0 + (o.r1 - o.r0) * k;
       for (j = 0, q = 0; j < i; j++) { m = this.rings[j]; if (m.t < 0) continue; a = Math.abs(m.x - o.x) + Math.abs(m.y - o.y); if (a < s) q += (1 - a / s) * (1 - m.t / m.d); } // 가까이서 먼저 난 고리들
       a = 0.88 * o.a * ez / (1 + 1.1 * q); // 폭발이 겹치면 고리도 옅게: 안쪽 여운이 쌓여 흰 원판이 되지 않게
-      R.ring(2, o.x, o.y, s, Math.max(1, o.th * (o.nz ? f * (0.4 + 0.6 * f) * 1.5 : f * f)), o.r, o.g, o.b, a * f, undefined, undefined, o.nz);
-      if (o.th > 9 && q < 0.6) R.ring(2, o.x, o.y, Math.max(1, s - Math.min(34, o.th * 1.6)), Math.min(64, o.th * 3.2) * f, o.r * 0.13, o.g * 0.13, o.b * 0.13, a * f * 0.7); // 안쪽 여운
+      wg = wb = 1; if (small && o.r > o.b) { wg = 1 - 0.48 * small; wb = 1 - 0.7 * small; }
+      R.ring(2, o.x, o.y, s, Math.max(1, o.th * (o.nz ? f * (0.4 + 0.6 * f) * 1.5 : f * f)), o.r, o.g * wg, o.b * wb, a * f, undefined, undefined, o.nz);
+      if (o.th > 9 && q < 0.6) R.ring(2, o.x, o.y, Math.max(1, s - Math.min(34, o.th * 1.6)), Math.min(64, o.th * 3.2) * f, o.r * 0.13, o.g * 0.13 * wg, o.b * 0.13 * wb, a * f * (0.7 - 0.4 * small)); // 안쪽 여운
       if (o.sh) { o.k = o.sh * f; n++; }
     }
-    for (j = 0; j < 8 && n > 0; j++, n--) { m = null; for (i = 0; i < this.rings.length; i++) if (this.rings[i].k > (m ? m.k : 0)) m = this.rings[i]; if (!m) break; R.shock(m.x, m.y, m.r0 + (m.r1 - m.r0) * outExpo(m.t / m.d), 60 + m.th * 2.5, m.k); m.k = 0; }
+    for (j = 0; j < 8 && n > 0; j++, n--) { m = null; for (i = 0; i < this.rings.length; i++) if (this.rings[i].k > (m ? m.k : 0)) m = this.rings[i]; if (!m) break; R.shock(m.x, m.y, m.r0 + (m.r1 - m.r0) * outExpo(m.t / m.d), 60 + m.th * 2.5, m.k * (1 - 0.5 * small)); m.k = 0; } // 굴절은 밝은 한가운데를 키워 보이게 한다
     for (i = 0; i < this.zaps.length; i++) { o = this.zaps[i]; f = 1 - o.t / o.d; if (o.t < 0 || rnd() > 0.45 + 0.5 * f) continue; for (j = 0; j < 2; j++) { q = rnd() * TAU; m = q + rr(0.7, 1.9); s = o.r * rr(0.5, 1); a = (Math.cos(q) + Math.cos(m)) * s * 0.65 + o.x; k = (Math.sin(q) + Math.sin(m)) * s * 0.65 + o.y; R.line(2, o.x + Math.cos(q) * s, o.y + Math.sin(q) * s, a, k, 2.6, o.c[0], o.c[1], o.c[2], f); R.line(2, a, k, o.x + Math.cos(m) * s, o.y + Math.sin(m) * s, 2.2, o.c[0], o.c[1], o.c[2], f, 0); } }
     for (i = 0; i < this.ribbons.length; i++) this._tail(R, this.ribbons[i]);
     for (i = 0; i < this.strokes.length; i++) { o = this.strokes[i]; if (o.t >= 0 && this.STROKE[o.k]) this.STROKE[o.k].call(this, R, o, 1 - o.t / o.d); }

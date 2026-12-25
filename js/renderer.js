@@ -57,7 +57,7 @@
     '}'].join('\n');
 
   var FS_INST = [
-    'uniform sampler2D u_atlas,u_font,u_light,u_noise;uniform vec2 u_ires;uniform float u_px,u_gain;uniform vec3 u_amb;',
+    'uniform sampler2D u_atlas,u_font,u_light,u_noise;uniform vec2 u_ires;uniform float u_px,u_gain,u_thin;uniform vec3 u_amb;',
     'in vec2 v_loc;in vec2 v_uv;in vec2 v_nrm;',
     'flat in vec4 v_col;flat in vec4 v_ext;flat in vec4 v_ex2;flat in vec2 v_prm;flat in vec2 v_half;flat in int v_kind;flat in int v_layer;',
     '#ifdef ONLY',  // 한 종류만 그리는 짧은 셰이더(빛을 더하는 층 2에서만)
@@ -69,6 +69,7 @@
     '#endif',
     'out vec4 o;',
     'float cov(float d){return clamp(.5-d/u_px,0.,1.);}',
+    'float halo(float w){return mix(1.,min(1.,w/u_px),u_thin);}', // u_thin은 fx.deep: 한 화소보다 가는 선은 번짐도 가는 만큼 옅게(겹쳐서 흰 덩이가 되지 않게)
     'float box(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}',
     'void main(){',
     ' vec3 c=v_col.rgb;float a=v_col.a;int k=KIND;float cv=LAY==2?0.:1.;',
@@ -111,14 +112,14 @@
     '   d=sc.y*p.x>sc.x*p.y?length(p-sc*ra):abs(length(p)-ra);}',
     '  if(v_ext.w>0.){float n=texture(u_noise,v_loc*.0052+v_ext.w).r,n2=texture(u_noise,v_loc*.0017-v_ext.w).g;d=abs(d+(n-.5)*th*1.5);a*=clamp(.15+1.75*n2*n+.35*n2,0.,1.5);}', // 거친 에너지 고리
     '  float w=max(th,u_px),e=d-w*.5;float f=cov(e)*min(1.,th/u_px);',
-    '  if(LAY==2){f+=exp(-max(e,0.)/(th*.6+u_px))*.32*(1.-smoothstep(th*1.2,th*2.+u_px,e))*(1.-f);',
-    '   c=mix(c,vec3(max3(c)),smoothstep(w*.55,0.,d)*.34);}',
+    '  if(LAY==2){f+=exp(-max(e,0.)/(th*.6+u_px))*.32*halo(th)*(1.-smoothstep(th*1.2,th*2.+u_px,e))*(1.-f);',
+    '   c=mix(c,vec3(max3(c)),smoothstep(w*.55,0.,d)*(.34-.24*u_thin));}',
     '  a*=f;',
     ' }else if(k==5){',
     '  float hl=v_ext.x,wd=v_ext.y;vec2 p=v_loc;float t=clamp(p.x,-hl,hl);p.x-=t;',
     '  float w=max(wd,u_px),d=length(p),e=d-w*.5;float f=cov(e)*min(1.,wd/u_px);',
-    '  if(LAY==2){f+=exp(-max(e,0.)/(wd*.7+u_px))*.34*(1.-smoothstep(wd*1.2,wd*2.+u_px,e))*(1.-f);',
-    '   c=mix(c,vec3(max3(c)),smoothstep(w*.55,0.,d)*.5);}',
+    '  if(LAY==2){f+=exp(-max(e,0.)/(wd*.7+u_px))*.34*halo(wd)*(1.-smoothstep(wd*1.2,wd*2.+u_px,e))*(1.-f);',
+    '   c=mix(c,vec3(max3(c)),smoothstep(w*.55,0.,d)*(.5-.35*u_thin));}',
     '  a=mix(a,v_ext.z,hl>0.?t/hl*.5+.5:0.)*f;',
     ' }else if(k==6){',
     '  a*=cov(box(v_loc,v_ext.xy,min(v_ext.z,min(v_ext.x,v_ext.y))));',
@@ -127,7 +128,7 @@
     '  float n=texture(u_noise,p*.17+sd*7.31+vec2(0.,k1*.10)).r,n2=texture(u_noise,p*.42-sd*3.7-k1*.12).g;',
     '  float b=(1.-ra)*1.25+(n-.5)*1.9+(n2-.5)*.95-k1*k1*1.15-.02;float den=smoothstep(.0,.38,b)*(1.-smoothstep(.80,1.,ra));',
     '  float ht=clamp((b*.95+.72)*v_ext.w-k1*1.25,0.,1.);',
-    '  c=mix(c,max3(c)*vec3(1.,.30,.045),smoothstep(.15,.7,(c.r-c.b)/(max3(c)+.001))*.72);c=mix(v_ex2.rgb,c*mix(vec3(.9,.66,.6),vec3(1.),smoothstep(.15,.7,ht))*(.10+.86*ht*ht),smoothstep(.10,.62,ht));c=mix(c,vec3(max3(c)),ht*ht*ht*ht*.12);a*=den;cv*=mix(.9,.62,ht);',
+    '  c=mix(c,max3(c)*vec3(1.,.30,.045),smoothstep(.15,.7,(c.r-c.b)/(max3(c)+.001))*.72);c=mix(v_ex2.rgb,c*mix(vec3(.9,.66,.6),vec3(1.),smoothstep(.15,.7,ht))*(.10+.86*ht*ht),smoothstep(.10,.62,ht));c=mix(c,vec3(max3(c)),ht*ht*ht*ht*(.12-.09*u_thin));a*=den;cv*=mix(.9,.62,ht);',
     ' }else if(k==11){',                                                 // 섬광: 별빛 줄기
     '  vec2 p=v_loc/v_ext.x;float r=length(p);if(r>=1.)discard;float fa=1.-r,an=atan(p.y,p.x);',
     '  float sp=smoothstep(.46,.86,textureLod(u_noise,vec2(an*.159155,v_ext.y),0.).g);float ax=exp(-abs(p.y)*30.)+exp(-abs(p.x)*30.)*.65;',
@@ -286,7 +287,7 @@
     this.post = { bloom: 1, exposure: 1, aberr: 0, glitch: 0, flash: [1, 1, 1, 0], grade: [0.42, 0.84, 0.3, 0.6], vignette: 0.35, vigColor: [0, 0, 0], desat: 0, scan: 0 };
     this.info = { gpu: '', w: 0, h: 0, scale: 1, draws: 0, instances: 0, gpuMs: 0, hdr: true };
     this._css = { w: 1920, h: 1080, dpr: 1 };
-    this._fit = null; this.rot = 0; this.body = 1; this.weak = false; // 전장을 놓을 자리(setView), 바탕 회전, 약한 그래픽으로 볼지
+    this._fit = null; this.rot = 0; this.body = 1; this.deep = 0; this.weak = false; // 전장을 놓을 자리(setView), 바탕 회전, 약한 그래픽으로 볼지
     this._cam = { x: 0, y: 30, zoom: 1, rot: 0 }; this._time = 0;
     this._bg = { danger: 0, pulse: 0, wave: 0, cold: 0, soon: null, look: null }; this._bgOn = false; this._waveS = 0;
     this._l = [new List(512), new List(1024), new List(4096), new List(1024)];
@@ -848,7 +849,7 @@
       gl.bindVertexArray(self._vaoE);
     }
     var m = this._mat(), b = this._bg, p = this.post || {};
-    function view(pr, px) { gl.uniform4f(pr.u.u_view, m.a, m.b, m.c, m.d); gl.uniform2f(pr.u.u_viewT, m.tx, m.ty); gl.uniform1f(pr.u.u_px, px); }
+    function view(pr, px) { gl.uniform4f(pr.u.u_view, m.a, m.b, m.c, m.d); gl.uniform2f(pr.u.u_viewT, m.tx, m.ty); gl.uniform1f(pr.u.u_px, px); if (pr.u.u_thin) gl.uniform1f(pr.u.u_thin, self.deep); }
     var lk = b.look || (this._stage0 || (this._stage0 = new (SB())())).look(), amb = lk.amb, ar = amb * lk.tint[0] * (1 + 0.35 * b.danger), ag = amb * lk.tint[1] * (1 - 0.25 * b.danger), ab = amb * lk.tint[2] * (1 - 0.2 * b.danger);
     this._waveS += (b.wave - this._waveS) * 0.02;
 

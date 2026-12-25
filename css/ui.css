@@ -122,10 +122,11 @@ html { font-size: min(5.208333vw, 9.259259vh); }
 
 .pg-hud.lift .oc .why, .lift .oc .why { bottom: calc(100% + .86rem + var(--up)); }
 .oc.hinted .why { bottom: calc(100% + 1.12rem + var(--up)); }
-.pg-hint { position: absolute; z-index: 3; left: 50%; bottom: calc(100% + .58rem + var(--up)); width: 0; height: 0; display: none; pointer-events: none; } .pg-hint.show { display: block; animation: pg-bob .9s ease-in-out infinite; } .tipping .pg-hint { opacity: 0; }
-.pg-hint span { position: absolute; bottom: 0; left: 0; translate: -50% 0; white-space: nowrap; padding: .09rem .2rem; font-size: .23rem; font-weight: 700; color: #17130B; background: #EAE3D2; border-bottom: .04rem solid var(--cy); }
+/* 도움말은 전장 밖에만 둔다. PC는 전장과 계기판 사이의 빈 띠(약 .4rem), 휴대폰은 위 막대(compact.css) */
+.pg-hint { position: absolute; z-index: 3; left: 50%; bottom: calc(100% + .32rem); width: 0; height: 0; display: none; pointer-events: none; } .pg-hint.show { display: block; animation: pg-bob .9s ease-in-out infinite; } .tipping .pg-hint { opacity: 0; }
+.pg-hint span { position: absolute; bottom: 0; left: 0; translate: -50% 0; white-space: nowrap; padding: .04rem .2rem; font-size: .23rem; line-height: 1.15; font-weight: 700; color: #17130B; background: #EAE3D2; border-bottom: .04rem solid var(--cy); }
 .pg-hint::after { content: ""; position: absolute; left: -.13rem; top: 0; width: .26rem; height: .15rem; background: var(--cy); clip-path: polygon(0 0, 100% 0, 50% 100%); }
-.pg-hint.line { bottom: calc(1.3rem + .56rem + var(--up)); animation: none; } .pg-hint.line::after { display: none; } .pg-hint.line span { color: var(--tx); background: rgba(17,18,19,.88); border: 0; border-left: .05rem solid var(--cy); }
+.pg-hint.line { bottom: 1.31rem; animation: none; } .pg-hint.line::after { display: none; } .pg-hint.line span { border: 0; border-left: .08rem solid var(--cy); }
 .pg-strip { position: absolute; left: calc(50% - 4.32rem); width: 8.64rem; bottom: 1.3rem; height: .34rem; display: flex; align-items: center; justify-content: center; gap: .16rem; opacity: 0; transition: opacity .15s; white-space: nowrap; background: #45170F; border-top: .03rem solid var(--rd); }
 .pg-strip.show { opacity: 1; } .pg-strip b { font-size: .21rem; font-weight: 800; color: #fff; } .pg-strip span { font-size: .18rem; color: #F6CFC6; }
 .pg-strip::before, .pg-strip::after { content: ""; flex: 1; align-self: stretch; background: repeating-linear-gradient(115deg, rgba(224,80,60,.55) 0 .1rem, transparent .1rem .22rem); }
@@ -241,7 +242,7 @@ html { font-size: min(5.208333vw, 9.259259vh); }
 @keyframes pg-buzz { 0% { transform: translate(-.015rem, .01rem); } 50% { transform: translate(.018rem, -.012rem); } 100% { transform: translate(-.01rem, -.01rem); } }
 @keyframes pg-throb { 0%, 100% { transform: none; } 35% { transform: scale(1.09); } }
 @keyframes pg-beat { from { transform: scale(1); opacity: 1; } to { transform: scale(1.22, 1.4); opacity: 0; } }
-@keyframes pg-bob { 50% { transform: translateY(-.08rem); } }
+@keyframes pg-bob { 50% { transform: translateY(-.04rem); } }
 @keyframes pg-spin { to { transform: rotate(360deg); } }
 @keyframes pg-burst { from { transform: scale(.15); opacity: 0; } }
 @keyframes pg-land { from { transform: scale(1.5); opacity: 0; } }

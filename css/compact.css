@@ -30,8 +30,9 @@
   .hbar { height: .17rem; margin-top: .02rem; }
   .b-pt .pts { margin: 0; gap: .05rem; } .pt, .pts.many .pt { width: var(--pt); height: var(--pt); border-bottom-width: .03rem; }
   .oc .why { font-size: max(.18rem, 12px); }
-  .pg-hint { animation: none; } .pg-hint::after { display: none; }
-  .pg-hint span { color: var(--tx); background: rgba(17,18,19,.92); border: 0; border-left: .05rem solid var(--cy); font-size: max(.22rem, 12px); }
+  .pg-hint.line { bottom: auto; top: var(--st); width: auto; height: calc(var(--ct) + .04rem); } .pg-hud:has(.t-wave.boss) .pg-hint.line { height: calc(var(--ct) * .56); }
+  .pg-hint.line span { inset: 0; translate: none; white-space: normal; word-break: keep-all; text-align: center; line-height: 1.1; display: flex; align-items: center; justify-content: center; padding: 0 .08rem; font-size: max(.32rem, 13px); } .pg-hud:has(.t-wave.boss) .pg-hint.line span { font-size: max(.21rem, 12px); }
+  &:not(.tipping) .pg-hud:has(.pg-hint.line.show) :is(.w-row, .wbar) { visibility: hidden; } /* 도움말 판이 덮는 웨이브 글과 막대는 숨긴다: 글자가 판 가장자리로 비치거나 겹치지 않게. 보스 체력 막대는 그대로 */
   .pg-strip { width: auto; height: .32rem; } .pg-strip b { font-size: max(.19rem, 12px); } .pg-strip span { font-size: max(.17rem, 12px); }
   .pg-combo { --cs: .34rem; } .cb-in span { font-size: max(.17rem, 12px); } .cb-t { width: 1.2rem; }
   .pg-combo[data-tier="1"] { --cs: .38rem; } .pg-combo[data-tier="2"] { --cs: .44rem; } .pg-combo[data-tier="3"] { --cs: .5rem; } .pg-combo[data-tier="4"] { --cs: .56rem; } .pg-combo[data-tier="5"] { --cs: .64rem; }
@@ -76,7 +77,7 @@
   .t-gold { left: .16rem; bottom: calc(var(--sb) + .08rem); height: var(--pt); }
   .b-pt { right: .14rem; bottom: calc(var(--sb) + .08rem); height: var(--pt); padding: 0; display: flex; align-items: center; } .pts { flex-wrap: nowrap; } .pt-e { position: static; font-size: max(.17rem, 12px); white-space: nowrap; }
   .oc .why, .oc.hinted .why { bottom: calc(100% + .06rem); }
-  .pg-hint.line { bottom: calc(var(--pan) + .16rem + var(--up)); } .pg-strip { left: 0; right: 0; bottom: var(--pan); }
+  .pg-hint.line { left: .06rem; right: calc(var(--ct) * 3 + .32rem); } .pg-hud:has(.t-wave.boss) .pg-hint.line { height: calc(var(--ct) * .8); } .pg-strip { left: 0; right: 0; bottom: var(--pan); }
   .arms { right: .14rem; top: calc(var(--st) + var(--ct) + 1.22rem); }
   .pg-combo { left: .14rem; top: calc(var(--st) + var(--ct) + .2rem); }
 
@@ -111,7 +112,7 @@
   .oc.now .oc-b > kbd { display: none; }
   .b-pt { right: calc(var(--sr) + .08rem); width: calc(var(--pt) * 2 + .05rem); top: calc(var(--st) + var(--ct) + .82rem); padding: 0; } .pt-e { display: none; }
   .oc .why, .oc.hinted .why { bottom: calc(100% + .06rem); } .oc:is([data-oc=rapid_fire], [data-oc=firewall]) .why { left: calc(50% + .8rem); } .oc:is([data-oc=repair], [data-oc=cooling]) .why { left: calc(50% - .8rem); }
-  .pg-hint.line { bottom: calc(var(--sb) + .2rem + var(--up)); } .pg-strip { left: calc(var(--sl) + var(--cw)); right: calc(var(--sr) + var(--cw)); bottom: var(--sb); }
+  .pg-hint.line { left: calc(var(--sl) + 2.2rem); right: calc(var(--sr) + var(--ct) * 3 + .42rem); } .pg-strip { left: calc(var(--sl) + var(--cw)); right: calc(var(--sr) + var(--cw)); bottom: var(--sb); }
   .arms { right: calc(var(--sr) + var(--cw) + .1rem); top: calc(var(--st) + var(--ct) + .12rem); }
   .pg-combo { left: calc(var(--sl) + var(--cw) + .1rem); top: calc(var(--st) + var(--ct) + .2rem); }
 

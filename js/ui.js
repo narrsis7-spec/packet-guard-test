@@ -109,10 +109,16 @@
     layout() {
       const W = Math.max(1, innerWidth), H = Math.max(1, innerHeight), lay = W / H < .9 ? 'port' : H < 560 || W < 900 ? 'land' : 'wide';
       D.documentElement.style.fontSize = lay === 'port' ? Math.min(W / 6, H / 12.9) + 'px' : lay === 'land' ? Math.min(H / 6.5, W / 13.4) + 'px' : '';
-      this.lay = this.root.dataset.lay = lay; this._tip(null);
+      this.lay = this.root.dataset.lay = lay; this._tip(null); this._bigText();
       if (lay === 'wide') return { lay, rect: null };
       const r = this.field.getBoundingClientRect();
       return { lay, rect: { x: r.left, y: r.top, w: Math.max(40, r.width), h: Math.max(40, r.height) } };
+    }
+    // 휴대폰의 큰 글자 설정은 칸은 두고 글자만 키운다. 100px로 적은 글이 실제로 몇 배로 그려지는지 재서, 칸이 정해진 글은 css가 그만큼 되돌린다(steel.css의 --tz)
+    _bigText() {
+      const n = this.probe, g = this._cv || (this._cv = D.createElement('canvas').getContext('2d')); g.font = '500 100px sans-serif';
+      const k = n.getBoundingClientRect().width / (g.measureText(n.textContent).width || 1), z = k > 1.03 ? k : 1;
+      this.root.classList.toggle('big-text', z > 1); this.root.style.setProperty('--tz', (1 / z).toFixed(4));
     }
     // 키보드가 있는지. 손가락으로 누르면 단축키 글자를 숨기고, 글쇠를 누르면 다시 보인다
     _setKeys(v) { if (v === this.keys && this.root.dataset.keys) return; this.keys = v; this.root.dataset.keys = v ? '1' : '0'; }
@@ -171,9 +177,9 @@
         '<div class="pg-banner" aria-live="polite"><i class="bn-bg"></i><div class="sl s1"><b></b><span></span></div><div class="sl s2" aria-hidden="true"><b></b><span></span></div><div class="sl s3" aria-hidden="true"><b></b><span></span></div></div>' +
         '<aside class="pg-debug plate" hidden><dl><dt>초당 프레임</dt><dd class="num d-f">-</dd><dt>물리 오브젝트</dt><dd class="num d-o">-</dd><dt>해상도</dt><dd class="num d-r">-</dd><dt>그래픽 장치</dt><dd class="d-g">-</dd></dl></aside>' +
         '<div class="pg-load" role="status" hidden><span class="ld-t"></span><b class="num ld-n"></b><div class="bar ldbar"><i class="fl"></i></div></div>' +
-        '<div class="pg-tip" role="tooltip"></div>';
+        '<div class="pg-tip" role="tooltip"></div><span class="tz-probe" aria-hidden="true">가나다라마</span>';
       const q = s => this.root.querySelector(s);
-      this.lay = 'wide'; this.loadEl = q('.pg-load'); this.layer = q('.pg-layer'); this.field = q('.pg-field'); this.hudEl = q('.pg-hud'); this.ctl = q('.pg-ctl'); this.tip = q('.pg-tip'); this.dbg = q('.pg-debug'); this.strip = q('.pg-strip'); this.hintEl = q('.pg-hint'); this.foot = q('.pg-bot');
+      this.lay = 'wide'; this.loadEl = q('.pg-load'); this.probe = q('.tz-probe'); this.layer = q('.pg-layer'); this.field = q('.pg-field'); this.hudEl = q('.pg-hud'); this.ctl = q('.pg-ctl'); this.tip = q('.pg-tip'); this.dbg = q('.pg-debug'); this.strip = q('.pg-strip'); this.hintEl = q('.pg-hint'); this.foot = q('.pg-bot');
       this.e = {
         gold: q('.g-n'), goldI: q('.gi'), float: q('.floats i'),
         wn: q('.w-n b'), wnl: q('.w-n .sl'), wt: q('.w-t'), wp: q('.w-p'), wr: q('.w-r b'), wl: q('.w-r i'), wbar: q('.wbar .fl'), wave: q('.t-wave'),
@@ -360,7 +366,7 @@
     _open(u) { return !this.save || !PG.Save || !PG.Save.isOpen || PG.Save.isOpen(this.save, u.id); }
     _canBuy() { let n = 0; const g = this.save ? this.save.gold : 0; for (const u of PG.UPGRADES) { const lv = this._lv(u.id); if (lv < u.max && this._open(u) && this._cost(u.id, lv) <= g) n++; } return n; }
     _shopHint() { // 살 수 있으면 몇 종인지, 없으면 가장 싼 것까지 모자란 골드
-      const n = this._canBuy(); if (n) return '지금 ' + n + '종 살 수 있음';
+      const n = this._canBuy(); if (n) return n + '종 살 수 있음';
       let best = null, need = Infinity;
       for (const u of PG.UPGRADES) { const lv = this._lv(u.id); if (lv >= u.max || !this._open(u)) continue; const c = this._cost(u.id, lv) - (this.save ? this.save.gold : 0); if (c < need) { need = c; best = u; } }
       return best ? best.name + '까지 ' + num(Math.ceil(need)) + '골드' : '모두 최대 단계';
@@ -399,7 +405,7 @@
     _pause(d) {
       return el('<div class="scr s-pause"><div class="rack slim"><h1>일시정지</h1>' +
         this._btn('resume', '이어하기', '<kbd>Space</kbd>', 'pri', true) + this._btn('restart', '다시 시작', '<kbd>R</kbd>') +
-        this._btn('quit', '그만두기', d && d.sim && d.sim.payout() < d.sim.gold - 1 ? '골드 ' + num(d.sim.gold) + ' 가운데 ' + num(d.sim.payout()) + '을 챙깁니다' : '얻은 골드는 챙깁니다') +
+        this._btn('quit', '그만두기', d && d.sim && d.sim.payout() < d.sim.gold - 1 ? num(d.sim.gold) + '골드 중 ' + num(d.sim.payout()) + ' 챙김' : '얻은 골드는 챙깁니다') +
         '<div class="ru vol"><span>볼륨</span><input type="range" aria-label="볼륨" min="0" max="100" step="1" data-act="volume" value="' + Math.round(this.vol * 100) + '" style="--v:' + this.vol + '"><b class="num vol-n">' + Math.round(this.vol * 100) + '</b>' +
         '<button type="button" class="plate btn sm" data-act="mute"><span class="p-mute">' + (this.muted ? '소리 켜기' : '소리 끄기') + '</span></button></div>' +
         '<div class="ru vol" role="group" aria-label="번쩍임"><span style="margin-right:auto">번쩍임</span>' + [['full', '보통'], ['low', '줄임'], ['off', '끔']].map(f => { const on = this._on('flash') === f[0]; return '<button type="button" class="plate btn sm' + (on ? ' pri' : '') + '" style="min-width:52px;justify-content:center" data-act="flash" data-id="' + f[0] + '" aria-pressed="' + on + '"><span>' + f[1] + '</span></button>'; }).join('') + '</div>' +
@@ -531,7 +537,7 @@
         const shut = !this._open(u), st = shut ? 'shut' : max ? 'max' : cost > g ? 'poor' : 'ok'; r.classList.toggle('shut', shut);
         b.dataset.st = st;
         b.querySelector('.pr').innerHTML = shut ? '웨이브 ' + u.open : max ? '최대 단계' : I.gold + '<b class="num">' + num(cost) + '</b>';
-        b.querySelector('small').textContent = shut ? '닿으면 열립니다' : max ? '더 올릴 수 없습니다' : st === 'poor' ? '골드 ' + num(cost - g) + ' 부족' : '증설하기';
+        b.querySelector('small').textContent = shut ? '닿으면 열립니다' : max ? '더 올릴 수 없습니다' : st === 'poor' ? num(cost - g) + ' 부족' : '증설하기';
       }
     }
     _buy(id, b) {

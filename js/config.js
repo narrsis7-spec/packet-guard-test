@@ -265,7 +265,7 @@
     { name: '사무실 서버실', say: '오버클럭은 발열을 올립니다', gold: 1, keep: 1, heal: 0, cool: 1, cd: 1, threat: { hp: 0.8, dmg: 0.7 }, emp: { boss: 0.2, soft: true },
       arm: { weapon_railgun: 0.52, weapon_laser: 1.05, weapon_plasma_shotgun: 1.48, weapon_chain_lightning: 1.12, weapon_homing_missile: 0.95, weapon_cryo_cannon: 0.93, weapon_emp_cannon: 0.42, evo_shatter_rail: 0.5, evo_arc_storm: 0.72, evo_plasma_swarm: 0.68, evo_arc_laser: 1.22 }, chain: null },
     { name: '수랭 데이터센터', say: '냉각이 빨라지고, 뭉친 적은 연쇄로 터집니다', gold: 1.6, keep: 0.5, heal: 0.5, cool: 2.4, cd: 0.7, threat: { hp: 0.55, dmg: 0.55 }, solo: 1.7,
-      arm: { weapon_railgun: 3.12, weapon_laser: 4.52, weapon_plasma_shotgun: 2.78, weapon_chain_lightning: 2.62, weapon_homing_missile: 4.3, weapon_cryo_cannon: 1.37, weapon_emp_cannon: 1.41, evo_shatter_rail: 1.55, evo_arc_storm: 0.58, evo_plasma_swarm: 0.95, evo_arc_laser: 1.65 },
+      arm: { weapon_railgun: 3.12, weapon_laser: 4.52, weapon_plasma_shotgun: 2.78, weapon_chain_lightning: 2.62, weapon_homing_missile: 4.3, weapon_cryo_cannon: 1.37, weapon_emp_cannon: 1.41, evo_shatter_rail: 1.55, evo_arc_storm: 0.58, evo_plasma_swarm: 0.76, evo_arc_laser: 1.65 },
       jam: 0.05, stun: 0.33, leak: 0.3, mire: 0.9, volt: 0.87, // 교란된 적이 더 아픈 몫, EMP 장판의 기절 시간, 레이저가 교란된 적에서 튀는 피해, 장판 위의 빠르기. EMP의 묶는 힘을 줄인다(떼가 촘촘해 늘 걸려 있으므로)
       chain: { crowd: 3, spread: 3, r: 130, delay: 0.1, blast: 100, mul: 1.6, decay: 0.8, max: 6, cap: 32, push: 150 } }
   ];

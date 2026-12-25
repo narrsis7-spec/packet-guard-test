@@ -52,7 +52,7 @@
 /* 제어 단추, 패치 칸, 무기 목록 */
 .pg-ui .ctl { --face: #303435; } .pg-ui .ctl.on { --face: #4A3A1E; --ln: var(--och); } .pg-ui .ctl:hover:not(:disabled) { --ln: #A5A79F; }
 .pt { background: #0C0D0E; box-shadow: var(--well); } .arm { background: rgba(17,18,19,.82); } .pg-tip { border-top-color: var(--och); }
-.pg-hint span { border-bottom-color: var(--och); } .pg-hint::after { background: var(--och); } .pg-hint.line span { border-left-color: var(--och); }
+.pg-hint span { border-bottom-color: var(--och); } .pg-hint::after { background: var(--och); } .pg-hint.line span { background: var(--och); border-left-color: #EAE3D2; } /* 흰빛 판은 휴대폰 화면의 2.7%를 L 0.70 위로 올려 폭발 밝기 기준을 넘긴다 */
 
 /* 덮는 화면의 판과 단추 */
 .scr h1 { letter-spacing: 0; } .c-h h1, .s-pause h1, .up-h h1 { color: #ECE8DE; }
@@ -108,3 +108,18 @@
 .hp-row > *, .h-v { white-space: nowrap; }
 .pg-ui .b-hp.shield .hp-s { color: var(--ink); background: #8FB9BC; border-color: #8FB9BC; box-shadow: 0 0 0 max(2px, .03rem) #8FB9BC; animation: none; }
 .pg-ui .b-hp.shield .hbar { border-color: #8FB9BC; }
+.r-pt .lab, .buy small { white-space: nowrap; } .res > * { min-width: 0; }
+.pg-ui:is([data-lay=port], [data-lay=land]) .r-pt .pt { flex: 0 1 var(--pt); min-width: 0; height: auto; aspect-ratio: 1; } /* 열 장이 넘어도 한 줄에 */
+.pg-ui:is([data-lay=port], [data-lay=land]) :is(.ctl .ci b, .worst b) { font-size: max(.25rem, 12px); }
+.pg-ui[data-lay=port] .h-v { width: auto; min-width: 2.9em; }
+/* 낮은 가로의 일시정지: 단추는 왼쪽, 소리와 번쩍임은 오른쪽, 오버클럭 설명은 아래 두 줄로 */
+.pg-ui[data-lay=land] .s-pause .rack { width: min(12rem, calc(100vw - var(--sl) - var(--sr) - .3rem)); display: grid; grid-template-columns: 1fr 1fr; column-gap: .24rem; }
+.pg-ui[data-lay=land] .s-pause { h1, .oc-help { grid-column: 1 / -1; } .btn[data-act=resume] { grid-area: 2 / 1; } .btn[data-act=restart] { grid-area: 3 / 1; } .btn[data-act=quit] { grid-area: 4 / 1; } .oc-help { grid-template-columns: 1fr 1fr; column-gap: .24rem; } }
+
+.pg-ui[data-lay=land] { .oc-b { padding-bottom: max(.15rem, 9px); } .sw { height: .46rem; } .oc .tx { line-height: 1.1; } .oc .tx small { line-height: 1.15; } } /* 상태 글이 아래 눈금에 가리지 않게 */
+
+/* 휴대폰의 큰 글자 설정: 칸이 정해진 글은 원래 크기로 되돌린다. 자리가 있는 글(갈림길, 안내, 첫 화면 설명)은 커진 대로 둔다 */
+.tz-probe { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; white-space: nowrap; font: 500 100px/1 sans-serif; letter-spacing: 0; }
+.pg-ui.big-text:is([data-lay=port], [data-lay=land]) {
+  :is(.t-gold > :not(.gi), .w-row > *, .hp-row > *, .heat .lab, .h-v, .oc .tx, .nowt, .pt-e, .cb-in, .arm, .pg-strip b, .pg-strip span, .pg-banner .sl > *, .ctl .ci b, .why, .bl, .bh, .btn.sm span, .vol > span, .vol-n, .ru-gold .lab, .ru-gold b, .ld-t, .ld-n, .ru-logo p, .ru-off span, .oc-help b, .oc-help span, .c-h > *, .c-top, .pcb > strong, .c-d, .c-s, .r-h > *, .r-l > h1, .r-l > p, .rs, .r-pt .lab, .r-r .lab, .r-gold div b, .r-lost, .up-h h1, .up-g b, .b-nm, .b-ef, .buy .pr, .buy small) { zoom: var(--tz); }
+}

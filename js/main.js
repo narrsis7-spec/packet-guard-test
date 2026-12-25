@@ -45,7 +45,7 @@
     var f = ui.layout(), r = f.rect, port = f.lay === 'port', B = 60; // B: 벽 밖으로 더 보이는 폭(몰려오는 적이 보이게)
     R.setView(r ? { x: r.x, y: r.y, w: r.w, h: r.h, rot: port ? Math.PI / 2 : 0, boxW: 2 * (port ? C.WALL_Y : C.WALL_X) + B, boxH: 2 * (port ? C.WALL_X : C.WALL_Y) + B } : null);
     R.body = r ? C.PHONE_BODY : 1; // 그림만 키우는 배수
-    fx.camY = r ? 0 : C.CAM_Y; fx.textK = port ? 2.3 : r ? 1.9 : Math.max(1, Math.min(1.35, 0.9 / PG.viewScale(innerWidth, innerHeight))); fx.zoom0 = 1; fx.ux = port ? -1 : 0; fx.uy = port ? 0 : -1; compact = !!r;
+    fx.camY = r ? 0 : C.CAM_Y; fx.textK = port ? 2.3 : r ? 1.9 : Math.max(1, Math.min(1.35, 0.9 / PG.viewScale(innerWidth, innerHeight))); fx.zoom0 = 1; fx.dark = r ? 0.7 : 1; fx.many = r ? 0.8 : 0; fx.ux = port ? -1 : 0; fx.uy = port ? 0 : -1; compact = !!r;
     if (mode === 'title') fx.panTo = fx.panX = titlePan();
     var d = Math.min(window.devicePixelRatio || 1, R.weak ? 2 : 9), weak = /Intel|UHD|Iris|Radeon\(TM\) Graphics|Vega \d|Mali|Adreno|SwiftShader|Basic Render/i.test(R.info.gpu) && !/Arc\(TM\) [AB]\d/i.test(R.info.gpu), cap = PG.CANVAS_CAP || (weak ? 2560 : 3840);
     R.resize(innerWidth, innerHeight, Math.min(d, cap / Math.max(1, innerWidth)));
@@ -178,8 +178,6 @@
     if (ev.t === 'oc' && ev.id === say.id) hush();
     if (rookie && ev.t === 'bossSpawn') tell({ id: 'firewall', text: '붉은 탄(핑)이 쏟아지면 ' + ui.key(2) + '방화벽을 켜세요', sec: 4 }, 3);
   }
-  // 전장 아래 가운데에 뜨는 안내 글에 가려질 자리인지
-  function under(b) { var down = -(b.x * view.ux + b.y * view.uy), side = Math.abs(b.x * view.uy - b.y * view.ux); return side < C.WALL_X * 0.47 && down > (Math.abs(view.uy) > 0.5 ? C.WALL_Y : C.WALL_X) - C.WALL_Y * 0.59; }
   // 까닭마다의 안내 글. 무엇을 언제 권할지는 규칙 쪽의 sim.advise()가 정한다
   function advice(a) {
     var k = { rapid_fire: 1, firewall: 2, repair: 3, cooling: 4 }[a.id];
@@ -194,7 +192,7 @@
       else if (s.waveTime > 12.5) { told.focus = true; mark = 0; if (say.mark) hush(); }
       else if (s.waveTime > 1.8) {
         var l = s.enemies, m = null, d, bd = 0, i;
-        for (i = 0; i < l.length; i++) { if (l[i].dead || Math.abs(l[i].b.x) > C.WALL_X || Math.abs(l[i].b.y) > C.WALL_Y) continue; if (l[i].id === mark) { m = l[i]; break; } d = Math.hypot(l[i].b.x, l[i].b.y); if (under(l[i].b)) d *= 0.01; if (d > bd) { bd = d; m = l[i]; } }
+        for (i = 0; i < l.length; i++) { if (l[i].dead || Math.abs(l[i].b.x) > C.WALL_X || Math.abs(l[i].b.y) > C.WALL_Y) continue; if (l[i].id === mark) { m = l[i]; break; } d = Math.hypot(l[i].b.x, l[i].b.y); if (d > bd) { bd = d; m = l[i]; } }
         mark = m ? m.id : 0; // 표시한 적이 죽으면 가장 먼 적으로 옮긴다
         if (m && !told.mark) told.mark = tell({ mark: true, text: '표시된 적을 ' + (ui.keys ? '클릭하세요' : '누르세요'), sec: 8 }, 1);
         // 가리킬 적이 없는 동안에는 글도 감춘다
