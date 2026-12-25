@@ -25,6 +25,9 @@
 
   // 몸 색은 남기되 불똥과 쇠의 색으로 누른다(원색 조각이 튀면 장난감처럼 보인다)
   Object.keys(GORE).forEach(function (k) { var c = GORE[k].c; c[0] = c[0] * 0.55 + 0.45; c[1] = c[1] * 0.55 + 0.20; c[2] = c[2] * 0.5 + 0.05; });
+  GORE.spam_bot.c = [0.9, 0.30, 0.22];
+  GORE.bug_worm.c = GORE.bug_mini.c = [0.58, 0.68, 0.30];
+  GORE.crawler.c = [0.66, 0.44, 0.69];
   var STEEL = [1, 0.5, 0.16], COOL = [0.5, 0.74, 0.76]; // COOL: EMP 고리의 눌러 둔 청록
 
   function Fx() {

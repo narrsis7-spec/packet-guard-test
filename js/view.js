@@ -159,12 +159,12 @@
     R.sprite(1, this.at.frame(id, anim, at), x, y, rot, w * sx, w * sy, r, g, bl, 1, fl * 0.85, v.fc ? 2.2 : 1.3, v.fc ? 1.7 : 1.9, v.fc ? 0.7 : 2.1, 4 + br * 0.42);
     v.of = this.at.frame(id, anim, at); v.ox = x; v.oy = y; v.oq = rot; v.ow = w * sx; v.oh = w * sy; // 빛에 묻히면 over가 다시 그린다
     var bx = x - Math.cos(rot) * br, by = y - Math.sin(rot) * br, fl2 = 0.7 + Math.random() * 0.5;
-    if (e.type === 'spam_bot' && sp > 25) { var tl = Math.min(34, 8 + sp * 0.13) * fl2; R.line(2, bx, by, bx - Math.cos(rot) * tl, by - Math.sin(rot) * tl, 6, 2.0, 0.35, 1.0, 0.85 * cr * cr, 0); R.line(2, bx, by, bx - Math.cos(rot) * tl * 0.5, by - Math.sin(rot) * tl * 0.5, 2.6, 2.8, 1.6, 2.2, 0.9 * cr * cr, 0); }
+    if (e.type === 'spam_bot' && sp > 25) { var tl = Math.min(34, 8 + sp * 0.13) * fl2; R.line(2, bx, by, bx - Math.cos(rot) * tl, by - Math.sin(rot) * tl, 6, 2.4, 0.32, 0.12, 0.85 * cr * cr, 0); R.line(2, bx, by, bx - Math.cos(rot) * tl * 0.5, by - Math.sin(rot) * tl * 0.5, 2.6, 3.0, 1.7, 0.6, 0.9 * cr * cr, 0); } // 새 그림의 크림슨 불빛에 맞춘다. 밝기(휘도)는 앞의 분홍·초록·보라와 같다
     else if (e.type === 'ddos_tank') { for (var h = -1; h < 2; h += 2) R.glow(2, bx - Math.sin(rot) * h * br * 0.4, by + Math.cos(rot) * h * br * 0.4, 13 * fl2, 1.8, 0.6, 0.1, 0.5); }
-    else if (e.type === 'bug_worm' || e.type === 'bug_mini') R.glow(2, x, y, br * 1.15, 0.16, 0.5, 0.05, 0.22 + 0.12 * Math.sin(t * 9 + v.seed * 5));
+    else if (e.type === 'bug_worm' || e.type === 'bug_mini') R.glow(2, x, y, br * 1.15, 0.38, 0.50, 0.14, 0.22 + 0.12 * Math.sin(t * 9 + v.seed * 5));
     if (st > 0.05 && e.type !== 'cipher') R.line(2, x, y, x - b.vx * 0.07, y - b.vy * 0.07, br * 0.8, 0.45, 0.6, 0.35, 0.3 * st * 3, 0); // 튕겨 날아가는 자취
     if (e.type === 'ddos_tank') { R.light(x, y, 130, 0.35, 0.09, 0.03); if (this.zero) this.weak(x, y, br * 0.6, t); }
-    if (e.type === 'crawler' && anim === 'attack') R.glow(2, x + Math.cos(rot) * br * 1.5, y + Math.sin(rot) * br * 1.5, 12 + e.atkT * 34, 1.7, 0.6, 2.4, 0.7);
+    if (e.type === 'crawler' && anim === 'attack') R.glow(2, x + Math.cos(rot) * br * 1.5, y + Math.sin(rot) * br * 1.5, 12 + e.atkT * 34, 0.75, 0.48, 0.82, 0.7);
     if (e.stun > 0) for (var i = 0; i < 2; i++) { var a = Math.random() * TAU, q = br * 1.1; R.line(2, x + Math.cos(a) * q, y + Math.sin(a) * q, x + Math.cos(a + 0.7) * q, y + Math.sin(a + 0.7) * q, 2.4, 0.9, 1.6, 3, 0.8); }
     if (slow > 0.4 && this.coolA > 0.1) { var fz = this.coolA; R.flake(2, x, y, br * 1.25, v.seed, 0.7, 1.5, 2.2, 0.55 * fz); R.glow(2, x, y, br * 1.5, 0.15, 0.45, 0.8, 0.35 * fz); } // 얼어붙은 적
     if (e.elite) this.elite(e, x, y, t);
@@ -240,8 +240,8 @@
     var anim = c.hitT < 0.12 ? 'hit' : hp < 0.35 ? 'critical' : 'idle', at = anim === 'hit' ? c.hitT : t, br = 0.5 + 0.5 * Math.sin(t * 2.2);
     var rapid = sim.oc && sim.ocRapid_fire && sim.ocRapid_fire.on > 0, hot = clamp(sim.heat / 100, 0, 1), over = sim.overheat > 0;
     this.heatA += ((over ? 1.2 : hot) - this.heatA) * Math.min(1, rdt * 5); hot = this.heatA;
-    var cr = lerp(0.46, 1.1, hot), cg = lerp(0.56, 0.36, hot), cb = lerp(0.62, 0.08, hot);
-    if (hp < 0.35) { cr = 1.1; cg = 0.18; cb = 0.14; br = 0.5 + 0.5 * Math.sin(t * 9); }
+    var cr = 0.22, cg = 0.66, cb = 0.95;
+    if (hp < 0.35) { br = 0.5 + 0.5 * Math.sin(t * 9); }
     R.glow(0, 0, 8, cR * 1.7, 0, 0, 0, 0.55);
     R.glow(2, 0, 0, cR * (2.0 + br * 0.22), cr * 0.5, cg * 0.5, cb * 0.5, 0.28);
     R.light(0, 0, 640, cr * (0.85 + 0.2 * br), cg * (0.85 + 0.2 * br), cb * (0.85 + 0.2 * br));

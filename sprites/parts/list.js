@@ -1,16 +1,16 @@
 /* 자동으로 만든 파일: node tools/split-art.js. f 파일, g 처음 쓰는 웨이브(0이면 시작 전에), n 크기, c 그림 글자 수, h 내용 표시 */
-(globalThis.PG = globalThis.PG || {}).ART_LIST = {"src":"9f011068b6ce","parts":[
-{"f":"p01","g":0,"n":138474,"c":138426,"h":"939c2ee7","ids":["turret","spam_bot"]},
-{"f":"p02","g":0,"n":525826,"c":525795,"h":"324153e8","ids":["core"]},
-{"f":"p03","g":0,"n":10781,"c":10739,"h":"02813d77","ids":["spam_bot_debris"]},
+(globalThis.PG = globalThis.PG || {}).ART_LIST = {"src":"100e12ff27a1","parts":[
+{"f":"p01","g":0,"n":142278,"c":142230,"h":"995d084e","ids":["turret","spam_bot"]},
+{"f":"p02","g":0,"n":481830,"c":481799,"h":"0d281941","ids":["core"]},
+{"f":"p03","g":0,"n":9957,"c":9915,"h":"27bc3e62","ids":["spam_bot_debris"]},
 {"f":"p04","g":1,"n":637475,"c":637443,"h":"91e5e12d","ids":["bg:s1"]},
-{"f":"p05","g":1,"n":245607,"c":245512,"h":"dc617f01","ids":["bug_worm","bug_worm_debris","icons_weapons","icons_cards"]},
+{"f":"p05","g":1,"n":237555,"c":237460,"h":"332a1143","ids":["bug_worm","bug_worm_debris","icons_weapons","icons_cards"]},
 {"f":"p06","g":1,"n":239408,"c":239274,"h":"bb7a4928","ids":["icons_cards2","homing_missile_shot","backup_bot_debris","elite_ring","weapon_homing_missile"]},
 {"f":"p07","g":1,"n":190016,"c":189904,"h":"fc91339b","ids":["weapon_railgun","weapon_cryo_cannon","weapon_plasma_shotgun","proxy_drone"]},
 {"f":"p08","g":1,"n":195962,"c":195877,"h":"2f3fa2ef","ids":["weapon_laser","weapon_chain_lightning","backup_bot"]},
 {"f":"p09","g":1,"n":163728,"c":163641,"h":"1ad00900","ids":["weapon_emp_cannon","icons_overclock","icons_hardware"]},
-{"f":"p10","g":2,"n":157333,"c":157278,"h":"3f5893a5","ids":["crawler","crawler_debris"]},
-{"f":"p11","g":3,"n":171177,"c":171118,"h":"a9e351a9","ids":["ddos_tank","ddos_tank_debris"]},
+{"f":"p10","g":2,"n":190445,"c":190390,"h":"5582ead3","ids":["crawler","crawler_debris"]},
+{"f":"p11","g":3,"n":226013,"c":225954,"h":"36b09d13","ids":["ddos_tank","ddos_tank_debris"]},
 {"f":"p12","g":4,"n":697720,"c":697683,"h":"cad35616","ids":["bg:s1_boss"]},
 {"f":"p13","g":4,"n":76740,"c":76707,"h":"f9506c6e","ids":["cipher"]},
 {"f":"p14","g":4,"n":1183525,"c":1183487,"h":"ef63685e","ids":["ransom_boss"]},
