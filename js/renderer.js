@@ -238,7 +238,7 @@
     ' vec3 s=grade(toSrgb(c));',
     '#ifdef FX',
     ' s=mix(s,u_flash.rgb,clamp(u_flash.a,0.,1.));',
-    ' if(u_edge.z>0.){vec2 e=abs(cd)*2.,q=cd*vec2(u_aspect,1.);s=mix(s,vec3(.80,.09,.06),smoothstep(.64,1.04,max(e.x,e.y))*(.4+.6*max(0.,dot(q/max(length(q),1e-3),u_edge.xy)))*u_edge.z);}', // 맞은 쪽 가장자리
+    ' if(u_edge.z>0.){vec2 e=abs(cd)*2.,q=cd*vec2(u_aspect,1.);s=mix(s,vec3(.80,.09,.06),smoothstep(.64,1.04,max(e.x,e.y))*(.1+.9*max(0.,dot(q/max(length(q),1e-3),u_edge.xy)))*u_edge.z);}', // 맞은 쪽 가장자리
     ' if(u_scan>0.)s*=1.-u_scan*.22*(.5+.5*cos(v_uv.y*3393.));',
     '#endif',
     ' s+=(ign(gl_FragCoord.xy+u_jit)-.5)*(u_last>.5?.0135-.009*s.g:.001);',

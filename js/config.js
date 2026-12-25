@@ -115,15 +115,15 @@
   // role: 화면에 보이는 역할 한 줄, up: 2·3단계에서 달라지는 것, sheet: 그림
   PG.ARM_SLOTS = 3;
   PG.WEAPONS = [
-    { id: 'weapon_railgun',         kind: 'wpn', name: '레일건',        role: '한 줄 관통',      desc: '적이 가장 많이 겹친 줄을 겨눠 끝까지 꿰뚫습니다. 언 적은 깨뜨립니다', stat: '2.4초마다 · 줄 전체 관통', weak: '흩어진 떼',      up: ['벽에서 한 번 꺾임', '줄 폭 두 배'] },
-    { id: 'weapon_laser',           kind: 'wpn', name: '레이저',        role: '단일 지속',       desc: '한 적을 계속 비춥니다. 오래 비출수록 뜨겁고 장갑과 보호막을 녹입니다. 레일건에 뚫린 적은 더 잘 녹습니다', stat: '2초 비추면 피해 4배', weak: '작은 떼',        up: ['적이 죽어도 열기 유지, 교란된 적에서 옆으로 튐', '둘을 동시에 비춤'] },
+    { id: 'weapon_railgun',         kind: 'wpn', name: '레일건',        role: '한 줄 관통',      desc: '적이 가장 많이 겹친 줄을 겨눠 끝까지 꿰뚫습니다. 언 적은 깨뜨립니다', stat: '2.8초마다 · 줄 전체 관통', weak: '흩어진 떼',      up: ['벽에서 한 번 꺾임', '줄 폭 두 배'] },
+    { id: 'weapon_laser',           kind: 'wpn', name: '레이저',        role: '단일 지속',       desc: '한 적을 계속 비춥니다. 오래 비출수록 뜨겁고 장갑과 보호막을 녹입니다. 레일건에 뚫린 적은 더 잘 녹습니다', stat: '2초 비추면 피해 4배', weak: '작은 떼',        up: ['적이 죽어도 열기가 남음, 교란된 적에서 옆으로 튐', '둘을 동시에 비춤'] },
     { id: 'weapon_plasma_shotgun',  kind: 'wpn', name: '플라즈마 산탄', role: '근접 광역·밀침',  desc: '코앞까지 온 떼에 산탄을 퍼부어 뒤로 밀어냅니다', stat: '산탄 9발 · 사거리 짧음', weak: '멀리서 쏘는 적', up: ['산탄 13발', '바닥에 불길을 남김'] },
     { id: 'weapon_chain_lightning', kind: 'wpn', name: '체인 라이트닝', role: '떼 연쇄',         desc: '가까운 적에서 옆의 적으로 전기가 옮겨 갑니다. 차가운 적은 더 잘 통합니다', stat: '7번 옮겨 감', weak: '홀로 선 큰 적', up: ['11번 옮겨 감', '마지막 적에서 방전'] },
     { id: 'weapon_homing_missile',  kind: 'wpn', name: '유도 미사일',   role: '원거리·고속 추적', desc: '멀리 있는 적과 빠른 적을 끝까지 따라갑니다. 차가운 적에게는 더 세게 터집니다', stat: '미사일 4발 · 추적', weak: '코앞의 떼',      up: ['미사일 6발', '맞으면 작은 미사일로 갈라짐'] },
-    { id: 'weapon_cryo_cannon',     kind: 'wpn', name: '냉각포',        role: '둔화·빙결',       desc: '냉기로 적과 적 탄을 느리게 하고, 오래 쐬면 얼려 세웁니다', stat: '1.5초 빙결', weak: '피해는 약함',     up: ['사거리 증가', '언 적이 죽으면 냉기가 번짐'] },
-    { id: 'weapon_emp_cannon',      kind: 'wpn', name: 'EMP 포',        role: '장판 기절·보호막 끔', desc: '떼 한가운데 고리 장판을 깔아 기절시키고 보호막과 적의 핑을 끕니다', stat: '5초마다 · 1.2초 기절', weak: '장판 사이의 빈틈', up: ['장판이 넓어짐', '장판 둘, 더 자주'] },
-    { id: 'evo_shatter_rail',  kind: 'evo', from: ['weapon_railgun', 'weapon_cryo_cannon'],         sheet: 'weapon_railgun',         name: '빙쇄 레일',     role: '얼리고 깨뜨림',   desc: '꿰뚫은 줄 둘레를 모두 얼리고, 언 적은 산산이 깨집니다', stat: '1.9초마다 · 빙결과 파쇄', up: ['벽에서 한 번 꺾임', '얼어붙는 폭이 두 배'] },
-    { id: 'evo_arc_storm',     kind: 'evo', from: ['weapon_chain_lightning', 'weapon_emp_cannon'],  sheet: 'weapon_chain_lightning', name: '아크 폭풍',     role: '번개 장판',       desc: '떼 위에 번개 구름을 띄워 안에 든 적을 계속 지지고 묶어 둡니다', stat: '구름 4초 · 보호막 끔', up: ['번개 구름이 커짐', '구름을 둘씩 띄움'] },
+    { id: 'weapon_cryo_cannon',     kind: 'wpn', name: '냉각포',        role: '둔화·빙결',       desc: '냉기로 적과 적 탄을 느리게 하고, 오래 쐬면 얼려 세웁니다', stat: '1.5초 빙결', weak: '멀리 있는 적',     up: ['사거리 증가', '언 적이 죽으면 냉기가 번짐'] },
+    { id: 'weapon_emp_cannon',      kind: 'wpn', name: 'EMP 포',        role: '장판 기절·보호막 끔', desc: '떼 한가운데 고리 장판을 깔아 기절시키고 보호막과 적의 핑을 끕니다', stat: '장판 2.4초 · 짧게 기절', weak: '장판 사이의 빈틈', up: ['장판이 넓어짐', '장판을 둘씩 깖'] },
+    { id: 'evo_shatter_rail',  kind: 'evo', from: ['weapon_railgun', 'weapon_cryo_cannon'],         sheet: 'weapon_railgun',         name: '빙쇄 레일',     role: '얼리고 깨뜨림',   desc: '꿰뚫은 줄 둘레를 모두 얼리고, 언 적은 산산이 깨집니다', stat: '2.3초마다 · 빙결과 파쇄', up: ['벽에서 한 번 꺾임', '얼어붙는 폭이 넓어짐'] },
+    { id: 'evo_arc_storm',     kind: 'evo', from: ['weapon_chain_lightning', 'weapon_emp_cannon'],  sheet: 'weapon_chain_lightning', name: '아크 폭풍',     role: '번개 장판',       desc: '떼 위에 번개 구름을 띄워 안에 든 적을 계속 지지고 잠깐씩 멈춰 세웁니다', stat: '구름 4초 · 보호막 끔', up: ['번개 구름이 커짐', '구름을 둘씩 띄움'] },
     { id: 'evo_plasma_swarm',  kind: 'evo', from: ['weapon_plasma_shotgun', 'weapon_homing_missile'], sheet: 'weapon_homing_missile', name: '플라즈마 군집', role: '추적 폭격',       desc: '플라즈마 미사일 떼가 저마다 적을 쫓아가 불길을 남깁니다', stat: '미사일 7발 · 불길', up: ['미사일 11발', '불길이 넓고 오래 탐'] },
     { id: 'evo_arc_laser',     kind: 'evo', from: ['weapon_laser', 'weapon_chain_lightning'],       sheet: 'weapon_laser',           name: '방전 레이저',   role: '지속·떼 감전',    desc: '비추는 적에게서 둘레의 적으로 전기가 계속 튑니다', stat: '비추는 동안 넷에게 방전', up: ['일곱에게 방전', '둘을 동시에 비춤'] }
   ];
