@@ -33,7 +33,7 @@
     this._armSpots();
     return true;
   };
-  P._armDmg = function (t, k) { return this.damage() * k * (1 + this._eff('gpu_parallel')) * (t.def.kind === 'evo' ? A.evo * A.evoUp[t.up] : 1) * PG.armMul(t.id, t.lv) * (this.rule.arm && this.rule.arm[t.id] || 1); };
+  P._armDmg = function (t, k) { return this.damage() * k * (1 + this._eff('gpu_parallel')) * (t.def.kind === 'evo' ? A.evo[t.lv - 1] * A.evoUp[t.up] : PG.armMul(t.id, t.lv)) * (this.rule.arm && this.rule.arm[t.id] || 1); };
 
   // 카드 세 장: 첫 무기는 셋 다 무기에서, 그 뒤로는 진화(있으면)나 무기 한 장, 패치 한 장, 나머지는 반반
   P._offerArms = function () {
@@ -138,6 +138,11 @@
   // ── 레이저·방전 레이저: 한 적을 계속 비춘다. 오래 비출수록 뜨겁다 ──
   STEP.weapon_laser = STEP.evo_arc_laser = function (t, dt, sim) {
     var L = A.laser, evo = t.def.kind === 'evo', e = sim._byId(t.tid), i, q, s, bs = -1e9, best = null, a, d, beams;
+    if (evo) { // 방전 레이저는 오래 쏘면 달아올라 잠깐 꺼진다. 쉬는 동안에도 식는다
+      if (t.vent > 0) { t.vent -= dt; t.load = Math.max(0, t.vent / A.prism.vent); t.a = turn(t.a, t.m, 2 * DT); return; }
+      if (!t.on) t.load = Math.max(0, (t.load || 0) - dt / A.prism.fade);
+      else if ((t.load = (t.load || 0) + dt / A.prism.run) >= 1) { t.load = 1; t.vent = A.prism.vent; t.on = false; t.tid = 0; t.heat *= 0.5; sim._ev({ t: 'laserOff', id: t.id, x: t.x, y: t.y }); sim._ev({ t: 'prismVent', id: t.id, x: t.x, y: t.y, sec: t.vent }); return; }
+    }
     if (!e || !shown(e) || hyp(e.b.x - t.x, e.b.y - t.y) > L.range + 60 || (sim.focusId && e.id !== sim.focusId && sim._byId(sim.focusId) && t.on)) {
       if (t.on) sim._ev({ t: 'laserOff', id: t.id, x: t.x, y: t.y });
       t.heat *= e && !e.dead ? 0 : !evo && t.lv < 2 ? 0 : L.keep; t.on = false; t.tid = 0;
@@ -195,6 +200,13 @@
     last = sim._zap(t.x, t.y, t.lv > 1 ? K.n2 : K.n, K.jump, sim._armDmg(t, K.dmg), K.decay, t.id, null, best);
     if (t.lv > 2 && last) sim._blasts.push({ x: last.b.x, y: last.b.y, r: K.burst, dmg: sim._armDmg(t, K.dmg), push: 60, kind: 'zap' });
   };
+  // 전기 내성: 정예·보스·무거운 적은 짧은 사이에 거듭 감전되면 덜 아프다. A.volt.sec 동안 감전되지 않으면 풀린다
+  P._ground = function (e) {
+    if (!(big(e) || e.elite || e.def.mass >= 8)) return 1;
+    e.volt = this.time < e.voltT ? Math.min(A.volt.max, e.volt + 1) : 0; e.voltT = this.time + A.volt.sec;
+    if (e.volt === A.volt.max && !e.earthed) { e.earthed = true; this._ev({ t: 'grounded', x: e.b.x, y: e.b.y, r: e.b.r, id: e.id }); } else if (!e.volt) e.earthed = false;
+    return Math.pow(this.rule.volt || A.volt.keep, e.volt);
+  };
   // from에서 시작해 가까운 적으로 n번까지. 차가운 적은 횟수를 쓰지 않고 더 아프다(한 적은 한 번만)
   P._zap = function (x, y, n, jump, dmg, decay, id, from, first) {
     var pts = [x, y], ids = [], seen = from ? [from] : [], i, e, d, bd, best, k = 1, cold, r, guard = 24;
@@ -202,11 +214,11 @@
       best = first || null; first = null; bd = jump;
       if (!best) for (i = 0; i < this.enemies.length; i++) { e = this.enemies[i]; if (!shown(e) || seen.indexOf(e) >= 0) continue; d = hyp(e.b.x - x, e.b.y - y) - e.b.r; if (d < bd) { bd = d; best = e; } }
       if (!best) { // 옮겨 갈 적이 없으면 큰 적에게 되돌아간다
-        e = seen[seen.length - 1]; if (e && !e.dead && e.def.mass >= 8 && n > 0) { this._hurt(e, dmg * k * A.zap.back * n, { kind: 'zap' }); pts.push(x + 26, y - 26, x, y); }
+        e = seen[seen.length - 1]; if (e && !e.dead && e.def.mass >= 8 && n > 0) { this._hurt(e, dmg * k * A.zap.back * n * this._ground(e), { kind: 'zap' }); pts.push(x + 26, y - 26, x, y); }
         break;
       }
       cold = best.chill > 25 || best.frozen > 0; seen.push(best); ids.push(best.id); x = best.b.x; y = best.b.y; pts.push(x, y);
-      r = this._roll(dmg * k * (cold ? A.zap.cold : 1)); this._hurt(best, r.dmg, { crit: r.crit, kind: 'zap' });
+      r = this._roll(dmg * k * (cold ? A.zap.cold : 1) * this._ground(best)); this._hurt(best, r.dmg, { crit: r.crit, kind: 'zap' });
       k *= decay; if (!cold) n--;
     }
     if (!ids.length) return null;
@@ -263,6 +275,7 @@
   // ── 냉각포: 냉기를 부채꼴로 뿜는다 ──
   STEP.weapon_cryo_cannon = function (t, dt, sim) {
     var K = A.cryo, R = t.lv > 1 ? K.range2 : K.range, d = sim._dense(t.x, t.y, R, 100), i, e, a, q;
+    for (i = 0, q = sim.world.shots; i < q.length; i++) if (q[i].ud.side === 'foe' && !q[i].ud.cold && hyp(q[i].x - t.x, q[i].y - t.y) < R) { q[i].ud.cold = true; q[i].ud.dmg *= K.shot.dmg; q[i].vx *= K.shot.slow; q[i].vy *= K.shot.slow; }
     t.on = !!d; if (!d) { t.a = turn(t.a, t.m, 2 * DT); return; }
     t.a = turn(t.a, Math.atan2(d.y - t.y, d.x - t.x), K.turn * DT); t.fireT = 0;
     if ((t.tick -= dt) > 0) return;
@@ -278,12 +291,13 @@
 
   // ── EMP 포·아크 폭풍: 떼 한가운데 장판을 깐다 ──
   STEP.weapon_emp_cannon = STEP.evo_arc_storm = function (t, dt, sim) {
-    var evo = t.def.kind === 'evo', K = evo ? A.storm : A.emp, d, i, n = evo ? (t.up > 1 ? 2 : 1) : t.lv > 2 ? K.n3 : 1;
+    var evo = t.def.kind === 'evo', K = evo ? A.storm : A.emp, d, i, n = evo ? (t.up > 1 ? 2 : 1) : t.lv > 2 ? K.n3 : 1, boss = !evo && sim.boss && !sim.boss.dead && shown(sim.boss) ? sim.boss : null;
     if ((t.cd -= dt) > 0) return;
     for (i = 0; i < n; i++) {
-      d = sim._dense(t.x, t.y, 900, 130, i ? t.last : null); if (!d) { if (i) break; t.cd = 0.1; return; }
+      // 보스가 있으면 장판 둘 가운데 하나(하나뿐이면 두 번에 한 번)는 보스에게 깐다
+      d = boss && (n > 1 ? i === 1 : (t.turn = !t.turn)) ? { e: boss, x: boss.b.x, y: boss.b.y } : sim._dense(t.x, t.y, 900, 130, i ? t.last : null); if (!d) { if (i) break; t.cd = 0.1; return; }
       t.last = d; t.cd = !evo && t.lv > 2 ? K.every3 : K.every; t.fireT = 0; t.a = Math.atan2(d.y - t.y, d.x - t.x);
-      sim.shells.push({ x0: t.x, y0: t.y, x: t.x, y: t.y, x2: clamp(d.x + d.e.b.vx * A.emp.fly * 0.8, -C.WALL_X, C.WALL_X), y2: clamp(d.y + d.e.b.vy * A.emp.fly * 0.8, -C.WALL_Y, C.WALL_Y), t: 0, kind: evo ? 'storm' : 'emp', dmg: sim._armDmg(t, K.dmg), wide: evo ? t.up > 0 : t.lv > 1 });
+      sim.shells.push({ x0: t.x, y0: t.y, x: t.x, y: t.y, x2: clamp(d.x + d.e.b.vx * A.emp.fly * 0.8, -C.WALL_X, C.WALL_X), y2: clamp(d.y + d.e.b.vy * A.emp.fly * 0.8, -C.WALL_Y, C.WALL_Y), t: 0, kind: evo ? 'storm' : 'emp', dmg: sim._armDmg(t, K.dmg), wide: evo ? t.up > 0 : t.lv > 1, soft: !!boss && d.e === boss && !!(sim.rule.emp && sim.rule.emp.soft) });
       sim._ev({ t: 'empShell', x: t.x, y: t.y, x2: d.x, y2: d.y, dur: A.emp.fly, evo: evo });
     }
   };
@@ -291,15 +305,15 @@
     var l = this.shells, i, s, k;
     for (i = 0; i < l.length; i++) {
       s = l[i]; s.t += DT; k = Math.min(1, s.t / A.emp.fly); s.x = s.x0 + (s.x2 - s.x0) * k; s.y = s.y0 + (s.y2 - s.y0) * k;
-      if (k >= 1) this._field(s.kind, s.x, s.y, s.kind === 'storm' ? A.storm : A.emp, s.dmg, s.wide);
+      if (k >= 1) this._field(s.kind, s.x, s.y, s.kind === 'storm' ? A.storm : A.emp, s.dmg, s.wide, s.soft);
     }
     if (l.length) this.shells = l.filter(function (s) { return s.t < A.emp.fly; });
   };
 
   // ── 장판: burn(불길) emp(고리) storm(번개 구름) ──
-  P._field = function (kind, x, y, K, dmg, wide) {
+  P._field = function (kind, x, y, K, dmg, wide, soft) { // soft: 보스 발밑에 깐 장판. 보스가 쏘는 탄을 나오자마자 지우지 않는다
     var R = wide ? K.r2 : K.r;
-    this.fields.push({ kind: kind, x: x, y: y, r: kind === 'emp' ? K.r0 : R, R: R, t: 0, dur: K.dur, tick: 0, dmg: dmg, hit: {}, n: ++this._fid });
+    this.fields.push({ kind: kind, x: x, y: y, r: kind === 'emp' ? K.r0 : R, R: R, t: 0, dur: K.dur, tick: 0, dmg: dmg, hit: {}, n: ++this._fid, soft: !!soft });
     this._ev({ t: 'field', kind: kind, x: x, y: y, r: R, dur: K.dur, n: this._fid });
   };
   P._stepFields = function () {
@@ -308,13 +322,14 @@
       f = l[i]; f.t += DT; f.tick -= DT;
       if (f.kind === 'emp') {
         f.r = A.emp.r0 + (f.R - A.emp.r0) * Math.min(1, f.t / A.emp.grow);
-        for (s = this.world.shots, j = 0; j < s.length; j++) if (s[j].ud.side === 'foe' && s[j].life > 0 && hyp(s[j].x - f.x, s[j].y - f.y) < f.r) { s[j].life = 0; this._ev({ t: 'fizzle', x: s[j].x, y: s[j].y }); }
+        if (!f.soft) for (s = this.world.shots, j = 0; j < s.length; j++) if (s[j].ud.side === 'foe' && s[j].life > 0 && hyp(s[j].x - f.x, s[j].y - f.y) < f.r) { s[j].life = 0; this._ev({ t: 'fizzle', x: s[j].x, y: s[j].y }); }
       }
       for (j = 0; j < this.enemies.length; j++) {
         e = this.enemies[j]; if (!shown(e)) continue; d = hyp(e.b.x - f.x, e.b.y - f.y); if (d > f.r + e.b.r * 0.6) continue;
         if (f.kind === 'emp') {
           e.muck = 0.1; // 장판 위에서는 느리다
-          if (f.hit[e.id]) continue; f.hit[e.id] = 1;
+          if (f.hit[e.id]) { if (e.def.boss && f.t >= f.hit[e.id]) { f.hit[e.id] = f.t + A.emp.pulse; this._hurt(e, f.dmg * A.emp.boss * (this.rule.emp ? this.rule.emp.boss : 1), { kind: 'empfield' }); } continue; }
+          f.hit[e.id] = f.t + A.emp.pulse;
           if (e.shield > 0) { e.shield = 0; this._ev({ t: 'shieldBreak', x: e.b.x, y: e.b.y, id: e.id, r: e.b.r }); }
           if (!big(e)) { e.stun = Math.max(e.stun, A.emp.stun * (this.rule.stun || 1)); e.aimT = 0; }
           e.jam = A.jam.sec; this._hurt(e, f.dmg, { kind: 'empfield' });

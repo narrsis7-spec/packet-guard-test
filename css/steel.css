@@ -1,0 +1,106 @@
+/* 패킷 가드 — 재질. 무광 강철판, 볼트, 눌리는 금속 스위치, 분절 체력계, 열화상 발열계.
+   크기와 배치는 ui.css·compact.css·shop.css가 정하고, 여기는 겉모습만 맡는다. 색은 거의 없는 강철에 황토·녹·경고 빨강만 쓴다. */
+.pg-ui {
+  --och: #C1852F; --och2: #E0AC5C; --ink: #17130B;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='n' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.02 .85' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .49 .34 0 0 0 -.11'/%3E%3C/filter%3E%3Crect width='320' height='320' filter='url(%23n)'/%3E%3C/svg%3E");
+  --bolt: radial-gradient(circle at 44% 38%, #A3A6A3 0 9%, #5B5F60 11% 40%, #2C2F30 44% 52%, #060707 56% 68%, transparent 72%);
+  --shade: linear-gradient(rgba(255,255,255,.075), rgba(255,255,255,0) 46%, rgba(0,0,0,.2));
+  --bev: inset 0 max(1px, .014rem) 0 rgba(255,255,255,.17), inset 0 calc(max(2px, .034rem) * -1) 0 rgba(0,0,0,.42);
+  --well: inset 0 max(1px, .03rem) max(2px, .05rem) rgba(0,0,0,.85), 0 max(1px, .012rem) 0 rgba(255,255,255,.12);
+  --warn: repeating-linear-gradient(115deg, var(--och) 0 .1rem, #16140F .1rem .2rem);
+}
+.pg-ui .plate::before { background: var(--shade), var(--grain), var(--face); box-shadow: var(--bev); }
+.pg-ui kbd { background: #0E0F10; color: var(--dim); border-color: #4A4E4F; }
+
+/* 계기판 바탕 */
+.pg-top, .pg-bot, .pg-ui:is([data-lay=port], [data-lay=land]) .pg-hud::before { background: var(--shade), var(--grain), #1B1D1E; }
+.pg-ui[data-lay=port] .pg-hud::after { background: var(--shade), var(--grain), #1B1D1E; }
+.pg-top { border-bottom-color: #060707; box-shadow: 0 max(1px, .014rem) 0 #4B4F50; } .pg-bot { border-top-color: #060707; box-shadow: inset 0 max(1px, .014rem) 0 #54585A; }
+.pg-top::after, .pg-bot::before { display: none; }
+.t-wave { background: #0F1011; } .wbar { border-color: #2C2F30; } .wbar .fl { background: linear-gradient(#D8D2C3, #8E8A80); }
+.pg-ui .bar { background: #070808; border-color: #050606; box-shadow: var(--well); }
+.w-n b { color: var(--och2); }
+
+/* 체력: 칸이 나뉜 계기. 아래 눈금은 4분의 1마다 길다 */
+.b-hp { --hc: #A9C2BD; } .b-hp.mid { --hc: #D9942B; } .b-hp.low { --hc: #D9452F; }
+.pg-ui .hbar { clip-path: none; border: max(1px, .02rem) solid #3E4243; outline: max(1px, .014rem) solid #060707; }
+.hbar .fl { background: linear-gradient(rgba(255,255,255,.3), rgba(255,255,255,0) 30% 62%, rgba(0,0,0,.42)), var(--hc); } .hbar .gh { background: #F1E6CF; }
+.pg-ui .hbar::after { background: repeating-linear-gradient(90deg, transparent 0 calc(5% - max(2px, .03rem)), #08090A calc(5% - max(2px, .03rem)) 5%), linear-gradient(90deg, transparent calc(25% - .02rem), #ECE8DE 0 25%, transparent 0 calc(50% - .02rem), #ECE8DE 0 50%, transparent 0 calc(75% - .02rem), #ECE8DE 0 75%, transparent 0) 0 100% / 100% 28% no-repeat; }
+.hp-s { padding: 0 .08rem; border: max(1px, .014rem) solid currentColor; line-height: 1.3; }
+
+/* 발열: 열화상 띠는 고정, 안 찬 쪽을 덮개로 가린다 */
+.pg-ui .tbar { background: linear-gradient(90deg, #1E1636, #5B1F63 24%, #B3303F 46%, #E06A22 64%, #F2B33A 82%, #FFF3C9); }
+.pg-ui .tbar .fl, .pg-ui .heat:is(.warm, .hot) .tbar .fl { background: #0A0B0B; opacity: .93; transform-origin: 100% 50%; transform: scaleX(1); border-left: max(2px, .03rem) solid #F6E9C8; }
+.tbar { height: .16rem; } .pg-ui .tbar::after { background: repeating-linear-gradient(90deg, transparent 0 calc(10% - var(--hair)), rgba(0,0,0,.6) calc(10% - var(--hair)) 10%); }
+
+/* 오버클럭: 홈에 박힌 금속 스위치. 준비되면 솟고, 켜지면 눌려 들어가고, 아래 눈금이 재충전을 보인다 */
+.oc[data-oc=rapid_fire] { --ac: #D9942B; --at: #F0C27A; --al: #7D5F2E; --af: #362B1A; } .oc[data-oc=firewall] { --ac: #8FB9BC; --at: #C4DBDA; --al: #566B6C; --af: #263030; }
+.oc[data-oc=repair] { --ac: #93B56F; --at: #C2D8A8; --al: #586B47; --af: #283022; } .oc[data-oc=cooling] { --ac: #9DB4CC; --at: #CBD8E5; --al: #59697A; --af: #272E36; }
+.pg-ui .oc-b { --face: #26292A; --c: .1rem; padding: 0 .1rem .09rem .09rem; gap: .13rem; }
+.sw { position: relative; flex: none; width: .64rem; height: .6rem; padding: .035rem; background: #060707; box-shadow: var(--well); }
+.sw .ic { position: absolute; inset: .04rem .04rem .1rem; padding: .07rem .1rem; color: var(--ac); background: var(--shade), var(--grain), #4A4E4F; box-shadow: inset 0 max(1px, .016rem) 0 rgba(255,255,255,.34), 0 .06rem 0 #232627; transition: transform .08s, box-shadow .08s; filter: none; }
+.oc[data-st=ready] .sw .ic { color: #14120D; background: linear-gradient(rgba(255,255,255,.22), rgba(0,0,0,.16)), var(--ac); }
+.oc:is([data-st=on], [data-st=cd], [data-st=hot], [data-st=lock]) .sw .ic { transform: translateY(.05rem); box-shadow: inset 0 max(1px, .03rem) .04rem rgba(0,0,0,.6), 0 .01rem 0 #232627; }
+.oc[data-st=on] .sw .ic { color: #FFF6E2; background: linear-gradient(rgba(0,0,0,.35), rgba(0,0,0,.1)), var(--ac); } .oc[data-st=lock] .sw .ic, .oc[data-st=hot] .sw .ic { color: #8A4A3C; }
+.oc[data-st=cd] .ic, .oc[data-st=hot] .ic { opacity: 1; } .oc[data-st=cd] .sw .ic { color: #8B8E8B; } .oc[data-st=lock] .ic { opacity: .55; }
+.pg-ui .gz { position: absolute; left: .09rem; right: .09rem; bottom: .05rem; height: max(.07rem, 4px); background: #060707; overflow: hidden; } .gz i { position: absolute; inset: 0; background: var(--oc); transform-origin: 0 50%; }
+.gz::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - max(1px, .018rem)), #060707 calc(10% - max(1px, .018rem)) 10%); }
+.pg-ui .oc[data-st=ready] .oc-b { --ln: var(--al); } .pg-ui .oc[data-st=on] .oc-b { --face: var(--af); } .pg-ui .oc[data-st=cd] .oc-b { --face: #1C1E1F; --ln: #34383A; }
+.pg-ui .oc.now .oc-b { --face: var(--af); --ln: var(--ac); } .b-oc::before, .b-oc::after { background: #060707; box-shadow: max(1px, .012rem) 0 0 #44484A; }
+.oc .nowt { font-weight: 800; }
+
+/* 제어 단추, 패치 칸, 무기 목록 */
+.pg-ui .ctl { --face: #303435; } .pg-ui .ctl.on { --face: #4A3A1E; --ln: var(--och); } .pg-ui .ctl:hover:not(:disabled) { --ln: #A5A79F; }
+.pt { background: #0C0D0E; box-shadow: var(--well); } .arm { background: rgba(17,18,19,.82); } .pg-tip { border-top-color: var(--och); }
+.pg-hint span { border-bottom-color: var(--och); } .pg-hint::after { background: var(--och); } .pg-hint.line span { border-left-color: var(--och); }
+
+/* 덮는 화면의 판과 단추 */
+.scr h1 { letter-spacing: 0; } .c-h h1, .s-pause h1, .up-h h1 { color: #ECE8DE; }
+.rack { background: var(--bolt) .08rem .08rem / .2rem .2rem no-repeat, var(--bolt) calc(100% - .08rem) .08rem / .2rem .2rem no-repeat, var(--bolt) .08rem calc(100% - .08rem) / .2rem .2rem no-repeat, var(--bolt) calc(100% - .08rem) calc(100% - .08rem) / .2rem .2rem no-repeat, var(--shade), var(--grain), #222526; border-color: #060707; box-shadow: inset 0 max(1px, .016rem) 0 #5E6263, 0 .1rem .4rem rgba(0,0,0,.6); }
+.rack::before, .rack::after { display: none; }
+.ru { background: #101112; border-color: #060707; box-shadow: var(--well); } .ru-off { border-color: #6B4F22; background: #221C10; }
+.pg-ui .btn { --face: #34383A; --ln: #0A0B0B; } .pg-ui .btn:hover { --face: #414647; --ln: #A5A79F; }
+.pg-ui .btn.big { --c: .12rem; }
+.pg-ui .btn:is(.pri, .gold) { --face: var(--och); --ln: #0A0B0B; color: var(--ink); } .pg-ui .btn:is(.pri, .gold):hover { --face: #D29A45; } .btn:is(.pri, .gold) .bh { color: #33240C; font-weight: 700; }
+.pg-ui .btn.big:is(.pri, .gold) { padding-left: .5rem; } .pg-ui .btn.big:is(.pri, .gold)::after { content: ""; position: absolute; left: max(1px, .016rem); top: max(1px, .016rem); bottom: max(1px, .016rem); width: .3rem; background: repeating-linear-gradient(135deg, #17150F 0 .1rem, transparent .1rem .2rem); clip-path: polygon(.12rem 0, 100% 0, 100% 100%, 0 100%, 0 .12rem); }
+.btn.pri kbd { background: rgba(23,19,11,.85); color: #EBD9B4; border-color: #17130B; }
+.pg-ui .btn.wait { --face: #4A443A; color: #D8CDB6; } .btn.wait .bh { color: #D8CDB6; }
+.lg-a { stroke: var(--och2); } .s-title .ru-logo { background: #141617; }
+.ldbar .fl { background: linear-gradient(#E3B469, #A87025); }
+.vol input::-webkit-slider-runnable-track { background: linear-gradient(90deg, var(--och) calc(var(--v) * 100%), #08090A 0); }
+
+/* 카드: 볼트로 조인 강철판. 종류는 위쪽 띠의 색으로 알린다 */
+.k-atk { --k: #D9942B; } .k-def { --k: #8FB9BC; } .k-eco { --k: #93B56F; }
+.pcb { background: #08090A; }
+.pg-ui .pcb::before { background: linear-gradient(var(--k), var(--k)) 0 0 / 100% .07rem no-repeat, var(--bolt) .07rem calc(100% - .06rem) / .22rem .22rem no-repeat, var(--bolt) calc(100% - .07rem) calc(100% - .06rem) / .22rem .22rem no-repeat, var(--bolt) .07rem .13rem / .22rem .22rem no-repeat, var(--shade), var(--grain), #2B2F30; box-shadow: inset 0 max(-2px, -.03rem) 0 rgba(0,0,0,.45); }
+.c-top { padding-left: .12rem; } .c-ic { background: #0B0C0D; border-color: #060707; box-shadow: var(--well); }
+.c-s { background: #101112; box-shadow: var(--well); color: #ECE8DE; }
+.pins { background: repeating-linear-gradient(90deg, #A98242 0 .1rem, #1B1D1E .1rem .15rem); }
+.face.back .pcb::before { background: var(--warn) 0 50% / 100% .5rem no-repeat, var(--shade), var(--grain), #26292A; }
+.pg-ui .card:hover .pcb, .pg-ui .card:focus-visible .front .pcb { background: var(--och2); }
+
+/* 갈림길, 결과 */
+.pg-ui .ch-b { --face: #2B2F30; --ln: #0A0B0B; } .pg-ui .ch-b.go { --face: #3A3122; --ln: var(--och); } .s-choice h1, .won h1, .ch-b.go strong { color: #E9D5A8; } .ch-b ul { border-top-color: #50544F; }
+.won .r-l, .won .r-r { background: var(--shade), var(--grain), rgba(30,32,33,.94); border-color: #060707; border-top-color: var(--och); }
+.pg-ui .r-gold { --face: #181A1B; }
+
+/* 증설 */
+.s-up, .s-result { background: rgba(9,9,9,.9); }
+.pg-ui .blade { --face: #2A2D2E; --ln: #0A0B0B; --c: .14rem; } .pg-ui .blade.shut { --face: #1A1C1D; }
+.b-ic { color: #C9C4B6; border-right-color: #0A0B0B; background: rgba(0,0,0,.26); } .b-ic img { filter: saturate(.7); }
+.lad { padding: .025rem; background: #060707; } .lad i { background: #1D1F20; border: 0; } .lad i.on { background: linear-gradient(#D9D2C1, #97917F); } .lad i.nx { box-shadow: inset 0 0 0 max(1px, .02rem) var(--och); } .max .lad i.on { background: linear-gradient(#DDA653, #97682A); }
+.pg-ui .buy { --face: #44391F; --ln: var(--och); color: #F3DDB0; } .pg-ui .buy:hover { --face: #5A4A26; } .pg-ui .buy:is([data-st=poor], [data-st=shut]) { --face: #1E2021; --ln: #3A3E40; } .pg-ui .buy[data-st=max] { --face: #1E2021; --ln: #6B5228; }
+.up-g .lab { white-space: nowrap; }
+
+/* 좁은 화면의 체력 줄은 낮아서 상태 글의 테두리를 뺀다 */
+.pg-ui:is([data-lay=port], [data-lay=land]) { .hp-row { line-height: 1; } .hp-s { padding: 0; border: 0; line-height: 1; } }
+.pg-ui[data-lay=port] .hp-row { height: max(.28rem, 16px); align-items: center; }
+/* 네 자리 체력: 좁은 화면에서는 이름표를 접어 숫자 자리를 낸다 */
+.pg-ui:is([data-lay=port], [data-lay=land]) .b-hp.big .hp-row .lab { display: none; }
+.pg-ui:is([data-lay=port], [data-lay=land]) { .rack { background: var(--shade), var(--grain), #222526; } .tbar { height: .17rem; }
+  .oc-b { padding: 0 .08rem max(.09rem, 6px) .08rem; } .sw { width: max(.56rem, 30px); height: max(.52rem, 28px); } .pcb::before { background: linear-gradient(var(--k), var(--k)) 0 0 / 100% .05rem no-repeat, var(--shade), var(--grain), #2B2F30; } }
+.pg-ui[data-lay=land] { .pg-hud::after { background: linear-gradient(90deg, rgba(23,25,26,.88) calc(var(--sl) + var(--cw)), transparent 0 calc(100% - var(--sr) - var(--cw)), rgba(23,25,26,.88) 0); } .sw { width: .8rem; height: .56rem; } .oc-b { padding: 0 0 .1rem; } }
+/* 휴대폰 증설 목록: 아래 단추 위에서 흐려지며 끝나, 더 있다는 것이 보인다 */
+.pg-ui:is([data-lay=port], [data-lay=land]) { .blades { padding-bottom: .4rem; mask: linear-gradient(#000 calc(100% - .36rem), transparent); } .up-f { position: relative; border-top: .02rem solid #3A3E40; padding-top: .12rem; margin-top: 0; } }
+/* 낮은 가로: 패치는 최근 네 개만(다섯째부터는 아래 단추를 덮는다), 「지금!」은 아이콘 대신 「준비됨」 자리에 */
+.pg-ui[data-lay=land] { .pts .pt:nth-last-child(n+5) { display: none; } .oc .nowt { top: auto; right: auto; left: 50%; bottom: .17rem; translate: -50% 0; } .oc.now .tx small { visibility: hidden; } }

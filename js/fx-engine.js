@@ -216,7 +216,7 @@
   };
   E._drawScraps = function (R) {
     for (var l = this.scraps, i = 0, o, f, x, y, s, h, he, g, c, q, dim = this.dim; i < l.length; i++) {
-      o = l[i]; if (o.t < 0) continue; f = Math.min(1, (o.d - o.t) / 0.9) * dim; s = o.s * (1 + o.z * 0.003); c = Math.cos(o.fl); h = 0.4 + 0.6 * Math.abs(c); he = Math.max(0, 1 - o.t / (0.7 + 0.25 * o.m)) * o.he; he *= he;
+      o = l[i]; if (o.t < 0) continue; f = Math.min(1, (o.d - o.t) / 0.9) * dim; s = o.s * (1 + o.z * 0.003) * (R.body || 1); c = Math.cos(o.fl); h = 0.4 + 0.6 * Math.abs(c); he = Math.max(0, 1 - o.t / (0.7 + 0.25 * o.m)) * o.he; he *= he;
       g = (o.f ? s * o.rad : s) * 1.15; R.glow(0, o.x + 3 + o.z * 0.16, o.y + 5 + o.z * 0.14, g * (1 + o.z * 0.004), 0, 0, 0, 0.62 * f / (1 + o.z * 0.012)); // 뜰수록 멀고 옅은 그림자
       x = o.x + this.ux * o.z * 0.6; y = o.y + this.uy * o.z * 0.6;
       if (o.f) { // 몸의 부품: 식으면서 원색이 빠져 어두운 쇳빛이 된다(살아 있는 적과 헷갈리지 않게)

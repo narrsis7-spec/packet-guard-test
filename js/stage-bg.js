@@ -2,19 +2,20 @@
    sprites/bg.bundle.js(PG.BG_BUNDLE = { s1: 'data:image/jpeg;...' })에 그림이 있으면 그 그림을, 없으면 코드로 그린 방을 쓴다. 규칙(sim)은 읽기만 한다. */
 (function (PG) {
   'use strict';
+  var K = PG.C.WALL_X / 900; // 방 그림과 아래 숫자는 벽 ±900×±440인 그림 좌표다. 월드에 놓을 때 K배로 늘린다
 
   /* ───────── 방마다의 값. half 그림을 놓는 반폭, off 그림 속 바닥 가운데의 어긋남, lamps 비상등 자리, flr 그림 속 바닥의 반폭(랙 앞), tile 바닥 타일(그림 타일을 나눈 크기, 어긋남).
      색(선형): c0 큰 빛, c1 덧빛, gate 입구, mist 냉기(rgb+짙기), amb 바탕빛, tint 바탕 색조 ───────── */
   var ROOMS = {
     // 1단: 작은 사무실 서버실. 냉기는 에어컨 바람만큼만
-    s1:      { room: 0, alert: 0, half: [1150, 647], off: [-14, -4], flr: [880, 435], tile: [73.5, 65.9, 0, 0], c0: [0.012, 0.50, 0.90], c1: [0.05, 0.75, 0.62], gate: [0.02, 0.62, 0.80], mist: [0.10, 0.30, 0.44, 0.45], amb: 0.215, tint: [0.94, 1.0, 1.10] },
-    s1_boss: { room: 0, alert: 1, half: [1150, 647], off: [-14, -4], flr: [880, 435], tile: [73.5, 65.9, 0, 0], c0: [1.0, 0.045, 0.06], c1: [1.0, 0.30, 0.02], gate: [1.0, 0.24, 0.02], mist: [0.42, 0.05, 0.05, 0.40], amb: 0.200, tint: [1.10, 0.92, 0.98], lamps: [[961, -198], [1104, -346], [-671, 464], [671, 464]] },
+    s1:      { room: 0, alert: 0, half: [1150, 647], off: [-14, -4], flr: [880, 435], tile: [73.5, 65.9, 0, 0], c0: [0.17, 0.25, 0.30], c1: [1.0, 0.40, 0.05], gate: [0.95, 0.40, 0.06], mist: [0.20, 0.23, 0.26, 0.40], amb: 0.270, tint: [1.03, 1.0, 0.95], sat: 0.40 },
+    s1_boss: { room: 0, alert: 1, half: [1150, 647], off: [-14, -4], flr: [880, 435], tile: [73.5, 65.9, 0, 0], c0: [0.72, 0.045, 0.04], c1: [1.0, 0.32, 0.03], gate: [1.0, 0.26, 0.02], mist: [0.26, 0.07, 0.06, 0.35], amb: 0.460, tint: [1.07, 0.97, 0.94], sat: 0.36, lamps: [[961, -198], [1104, -346], [-671, 464], [671, 464]] },
     // 2단: 대형 수랭 데이터센터
-    s2:      { room: 1, alert: 0, half: [1304, 733], off: [0, -10], flr: [880, 443], tile: [87.0, 84.0, 0, 0], c0: [0.015, 0.78, 0.58], c1: [0.10, 0.55, 1.0], gate: [0.05, 0.75, 0.70], mist: [0.07, 0.42, 0.40, 1.2], amb: 0.200, tint: [0.84, 1.06, 1.08] },
-    s2_boss: { room: 1, alert: 1, half: [1304, 733], off: [0, -10], flr: [880, 443], tile: [87.0, 84.0, 0, 0], c0: [1.0, 0.05, 0.20], c1: [0.55, 0.10, 1.0], gate: [1.0, 0.20, 0.05], mist: [0.36, 0.05, 0.14, 0.75], amb: 0.185, tint: [1.12, 0.86, 1.0], lamps: [[-630, 453], [625, 453], [-630, -453], [625, -453]] },
+    s2:      { room: 1, alert: 0, half: [1304, 733], off: [0, -10], flr: [880, 443], tile: [87.0, 84.0, 0, 0], c0: [0.05, 0.36, 0.31], c1: [0.92, 0.42, 0.07], gate: [0.55, 0.42, 0.14], mist: [0.10, 0.24, 0.23, 0.85], amb: 0.330, tint: [0.88, 1.03, 1.03], sat: 0.56 },
+    s2_boss: { room: 1, alert: 1, half: [1304, 733], off: [0, -10], flr: [880, 443], tile: [87.0, 84.0, 0, 0], c0: [0.74, 0.05, 0.055], c1: [1.0, 0.30, 0.04], gate: [1.0, 0.22, 0.03], mist: [0.22, 0.08, 0.07, 0.65], amb: 0.430, tint: [1.05, 0.96, 0.96], sat: 0.50, lamps: [[-630, 453], [625, 453], [-630, -453], [625, -453]] },
     // 3단: 궤도 우주 서버실. 어둡고 절제되게. 공기가 없으니 냉기 안개를 쓰지 않는다
-    s3:      { room: 2, alert: 0, half: [1088, 612], off: [0, -2], flr: [880, 422], tile: [110, 105.5, 0, 0], c0: [0.26, 0.36, 0.54], c1: [0.60, 0.44, 0.20], gate: [0.40, 0.48, 0.60], mist: [0, 0, 0, 0], amb: 0.190, tint: [0.96, 1.0, 1.07] },
-    s3_boss: { room: 2, alert: 1, half: [1088, 612], off: [0, -2], flr: [880, 422], tile: [110, 105.5, 0, 0], c0: [0.95, 0.06, 0.06], c1: [0.90, 0.20, 0.08], gate: [1.0, 0.14, 0.05], mist: [0, 0, 0, 0], amb: 0.185, tint: [1.08, 0.94, 1.0], lamps: [[-1060, -147], [1060, -147], [1060, 136], [-1060, 136]] }
+    s3:      { room: 2, alert: 0, half: [1088, 612], off: [0, -2], flr: [880, 422], tile: [110, 105.5, 0, 0], c0: [0.26, 0.36, 0.54], c1: [0.60, 0.44, 0.20], gate: [0.40, 0.48, 0.60], mist: [0, 0, 0, 0], amb: 0.290, tint: [0.98, 1.0, 1.04], sat: 0.42 },
+    s3_boss: { room: 2, alert: 1, half: [1088, 612], off: [0, -2], flr: [880, 422], tile: [110, 105.5, 0, 0], c0: [0.74, 0.05, 0.045], c1: [0.95, 0.28, 0.05], gate: [1.0, 0.14, 0.05], mist: [0, 0, 0, 0], amb: 0.400, tint: [1.06, 0.97, 0.96], sat: 0.38, lamps: [[-1060, -147], [1060, -147], [1060, 136], [-1060, 136]] }
   };
 
   /* ───────── 굽기: 색+매끈함, 높이+빛 자리+빛 종류 ─────────
@@ -53,7 +54,10 @@
     ' vec2 pt=p+u_tile.zw*B,bi=floor(pt/B),l=pt-bi*B-B*.5,ed=B*.5-abs(l);float d=min(ed.x,ed.y),t=h21(bi+7.7),tn=h21(bi+1.9);',
     ' alb=mix(vec3(.170,.205,.262),vec3(.205,.243,.305),tn)*(.80+.30*g1+.12*g2);if(u_room>1.5)alb=mix(alb,vec3(.165,.180,.205),.75)*(.75+.3*g1);else if(u_room>.5)alb=mix(alb,vec3(.130,.195,.215),.7);',
     ' h=.55;gloss=.42+.24*tn-.30*g2;em=0.;id=0.;',
-    ' alb*=1.+.10*(vn(p*1.1)-.5);',                                                        // 자잘한 알갱이
+    ' float cg=u_room>1.5?.45:u_room>.5?.55:.80;alb=mix(alb,(u_room>.5?vec3(.172,.182,.184):vec3(.226,.221,.212))*(.62+.62*g1+.22*g2),cg);',   // 물 빠진 콘크리트 색
+    ' float st=fbm(p*.0115+41.);alb*=1.-.34*ss(.50,.74,st);gloss+=.10*ss(.50,.74,st);',                 // 오래된 얼룩
+    ' if(u_room<1.5){float cr=abs(vn(p*.017+vec2(g2*1.6,g1*2.2))-.5),ck=ss(.020,.004,cr)*ss(.50,.62,g1+.22*(tn-.5));alb*=1.-.50*ck;h-=.16*ck;}',   // 실금
+    ' alb*=1.+.20*(vn(p*1.1)-.5)+.10*(vn(p*.42)-.5);',                                                        // 자잘한 알갱이
     ' float edge=ss(.60,.73,s);',
     ' if(u_room<1.5&&(edge>.35&&t>.30||t>.94)&&r>240.){',                                    // 냉기가 올라오는 구멍 타일
     '  vec2 c=fract(l/6.6)-.5;float m=ss(4.,6.5,d);float ho=ss(.36,.26,length(c))*m;alb*=1.-.80*ho;h-=.30*ho;gloss*=1.-.6*ho;alb*=1.+.06*m;}',
@@ -75,7 +79,7 @@
     '  if(r>122.&&r<160.){hh-=.10;float sl=abs(fract(r/7.6)-.5)*2.,pn=ss(8.,10.,6.2831853/32.*r-sg);hh-=.20*ss(.5,.85,sl)*pn;a2*=1.-.45*ss(.5,.85,sl)*pn;}',
     '  else if(r<=122.){hh-=.04;a2*=.88;float k=abs(fract(r/30.5)-.5)*30.5;hh-=.10*(1.-ss(.6,1.8,k));}',
     '  hh-=.3*gv;a2*=1.-.6*gv;h=mix(h,hh,m);alb=mix(alb,a2,m);gloss=mix(gloss,.55-.2*g2,m);',
-    '  em=(1.-ss(.9,2.2,abs(r-165.5)))*ss(.04,.07,abs(fract(a/6.2831853*4.+.125)-.5))*m;id=.985;}',
+    '  em=(1.-ss(.9,2.2,abs(r-165.5)))*ss(.10,.08,abs(fract(a/6.2831853*12.)-.5))*m;id=.985;}',
     ' float ao=ss(.735,.60,s);alb*=.34+.66*ao;alb*=.66+.34*clamp(ss(170.,214.,r)+ss(171.,169.,r),0.,1.);',
     '}',
 
@@ -141,15 +145,20 @@
     '#ifdef PIC',
     ' {',                                                                                   // 그림: 밝은 채색 자리만 빛 자리로 뽑아 깜박이게 한다
     '  vec2 q=(p+u_picH.zw)/u_picH.xy,e=abs(q),uv=clamp(q*.5+.5,.001,.999);vec3 c=texture(u_img,uv).rgb;float eo=max(e.x,e.y),out_=ss(.982,1.004,eo);',
-    '  if(out_>0.){vec3 w=textureLod(u_img,clamp(uv,.02,.98),6.).rgb;c=mix(c,mix(vec3(lum(w)),w,.25)*.30*(1.-.75*ss(1.,1.16,eo)),out_);}',   // 그림 끝 너머(넓은 화면)는 뒤집어 잇지 않고 흐린 그늘로 가라앉힌다
+    '  if(out_>0.){vec2 oe=(e-1.)*u_picH.xy;float v=max(oe.x,oe.y),u=oe.x>oe.y?p.y:p.x,g=fbm(p*.006+9.),g2=vn(p*.9);',   // 그림 끝 너머(넓은 화면)는 건물 구조로 잇는다: 벽 꼭대기 철판, 콘크리트 판, 배관, 받침 보
+    '   vec2 cl=abs(fract(vec2(u/150.,(v-74.)/118.))-.5)*vec2(150.,118.);float sm=min(75.-cl.x,59.-cl.y),tn2=h21(floor(vec2(u/150.,(v-74.)/118.))+3.);',
+    '   vec3 w=vec3(.176,.173,.167)*(.55+.62*g+.10*g2)*(.86+.24*tn2);w*=.45+.55*ss(.6,2.6,sm);w*=1.-.30*ss(.5,.75,fbm(p*.013+31.));vec2 bo=vec2(75.-cl.x,59.-cl.y)-13.;w+=.05*ss(3.6,2.6,length(bo));',
+    '   if(v<74.){float n=floor((v-20.)/17.),f=(fract((v-20.)/17.)-.5)*2.,cy=sqrt(max(0.,1.-f*f*1.1));w=v<20.?vec3(.205,.207,.21)*(.7+.4*g):mix(vec3(.13,.132,.136),vec3(.19,.15,.10),step(.7,h21(vec2(n,2.))))*(.22+1.0*cy);float br=abs(fract(u/210.)-.5)*210.;w=mix(w,vec3(.165,.167,.17)*(.8+.3*g),ss(9.,7.5,br)*step(20.,v));w*=.5+.5*ss(0.,2.2,abs(v-20.));w*=.55+.45*ss(0.,2.2,abs(v-71.));}',
+    '   c=mix(c,w*1.25*(1.-.55*ss(40.,420.,v)),out_);}',
     '  float mx=max3(c),mn=min(c.r,min(c.g,c.b)),sat=(mx-mn)/(mx+.02);vec3 b=textureLod(u_img,uv,3.5).rgb;',
     '  alb=c;gloss=.30+.35*lum(b);h=.30+.55*lum(c);em=ss(.34,.72,mx)*ss(.35,.7,sat)*ss(.03,.16,mx-max3(b))*(1.-out_);id=.49*h21(floor(p/7.)+3.);',
     '  if(u_room<.5)em*=step(c.r*1.3,c.b)*step(abs(p.x+4.),362.)*step(u_F.y,ap.y);else if(u_room>1.5)em*=step(c.r*1.1,c.b);',   // 사무실은 랙의 LED만 깜박인다(전선·상자·소화기는 그대로)
-    '  float fs=max(ap.x/u_F.x,ap.y/u_F.y),fm=ss(1.,.965,fs);vec3 k0=vec3(alb);float k1=gloss,k2=h,k3=em,k4=id;',            // 바닥에는 타일·구멍·케이블 도랑·코어 받침을 얹는다
+    '  float fs=max(ap.x/u_F.x,ap.y/u_F.y),fm=ss(1.,.965,fs)*(1.-out_);vec3 k0=vec3(alb);float k1=gloss,k2=h,k3=em,k4=id;',            // 바닥에는 타일·구멍·케이블 도랑·코어 받침을 얹는다
     '  if(fm>0.){floor_(p,fs*.7407);float dt=lum(alb)/.21;vec3 ti=alb/max(lum(alb),.01);float r=length(p);float own=max(ss(172.,170.,r),step(u_room,1.5)*max(ss(33.,30.,ap.y)*step(150.,ap.x)*step(.5,u_room),ss(29.,26.,ap.x)*step(150.,ap.y)));',
-    '   vec3 fl=k0*(.30+1.05*dt)+vec3(.018,.022,.028)*dt;fl=mix(fl,(k0+.045)*mix(vec3(1.),ti,.5)*dt*1.35,own);alb=mix(k0,fl,fm);gloss=mix(k1,gloss,fm);h=mix(k2,h,fm);if(fm<.5){em=k3;id=k4;}',
+    '   vec3 fl=k0*(.30+1.05*dt)+vec3(.018,.022,.028)*dt;fl=mix(fl,(k0+.045)*mix(vec3(1.),ti,.5)*dt*1.35,own);if(u_alert>.5)fl=fl*(u_room<.5?2.3:1.5)+.006;alb=mix(k0,fl,fm);gloss=mix(k1,gloss,fm);h=mix(k2,h,fm);if(fm<.5){em=k3;id=k4;}',
     '   if(u_room<.5&&u_alert<.5){vec2 c=(ap-vec2(420.,205.))/vec2(330.,185.);float pl=exp(-dot(c,c))*fm;alb=alb*(1.+.60*pl)+vec3(.002,.007,.010)*pl;}}',   // 천장 등 네 개의 빛 웅덩이
-    '  vec2 a=ap-u_F;float v=max(a.x,a.y)+3.;if(abs(v-6.)<9.){float l=1.-ss(1.,2.4,abs(v-6.));alb=mix(alb,vec3(.05,.06,.08),.55*ss(9.,6.,abs(v-6.)));float u=side?p.y:p.x;l*=ss(.8,2.,32.-abs(fract(u/65.)-.5)*65.);id=.85;em=l;}',
+    '  vec2 a=ap-u_F;float v=max(a.x,a.y)+3.;if(abs(v-6.)<9.){float l=1.-ss(1.,2.4,abs(v-6.));alb=mix(alb,vec3(.05,.06,.08),.55*ss(9.,6.,abs(v-6.)));float u=side?p.y:p.x;float sg=abs(fract(u/130.)-.5)*130.;l*=ss(13.,11.,sg);alb=mix(alb,vec3(.20,.198,.19)*(.8+.5*fbm(vec2(u*.05,3.))),(1.-ss(2.4,3.6,abs(v-6.)))*(1.-l));id=.85;em=l;}',
+    '  float wm=ss(.02,.22,alb.r-alb.b);alb=mix(vec3(lum(alb))*vec3(1.01,1.,.985),alb,mix(u_room>.5&&u_room<1.5?.50:.34,.72,wm));',
     ' }',
     '#else',
     ' if(s<1./T)floor_(p,s);else if(s<1.)face(p,s,side);else{vec2 a=ap-W;top_(p,a.x>a.y);}',
@@ -175,23 +184,24 @@
      u_tr = (종류 1 경보·2 내려가기·3 겹침, 0~1, 앞 방 확대, 다음 방 확대) */
   var BG = [
     'uniform sampler2D u_t0,u_t1,u_light,u_prev,u_noise;uniform vec4 u_inv;uniform vec2 u_cam,u_half,u_ires,u_isPic;uniform vec3 u_amb;',
-    'uniform float u_time,u_danger,u_pulse,u_wave,u_cold,u_power;uniform vec3 u_c0,u_c1,u_gc,u_pc;uniform vec4 u_mist;uniform vec2 u_F;in vec2 v_uv;out vec4 o;',
-    '#ifdef MIX\nuniform sampler2D u_t2,u_t3;uniform vec4 u_tr;\n#endif',
+    'uniform float u_time,u_danger,u_pulse,u_wave,u_cold,u_power;uniform vec3 u_c0,u_c1,u_gc,u_pc;uniform vec4 u_mist;uniform vec2 u_F;uniform sampler2D u_gnd;uniform vec4 u_gr;in vec2 v_uv;out vec4 o;',
+    '#ifdef MIX\nuniform sampler2D u_t2,u_t3;uniform vec4 u_tr;\n#define GM gm\n#else\n#define GM 1.\n#endif\n#define KW ' + K.toFixed(5),
     'float ss_(float ph){return smoothstep(0.,.012,ph);}',
     'void main(){',
-    ' vec2 px=gl_FragCoord.xy;vec2 p=vec2(dot(u_inv.xy,px),dot(u_inv.zw,px))+u_cam,p0=p;const vec2 W=vec2(900.,440.);',
+    ' vec2 px=gl_FragCoord.xy;vec2 p=(vec2(dot(u_inv.xy,px),dot(u_inv.zw,px))+u_cam)/' + K.toFixed(5) + ',p0=p;const vec2 W=vec2(900.,440.);',
     ' float s0=max(abs(p.x)/W.x,abs(p.y)/W.y),pic=u_isPic.x,shaft=0.,front=0.,open=1.;vec4 A,B;',
     '#ifdef MIX',
     ' vec2 pa=p,pb=p;if(u_tr.x>1.5&&u_tr.x<2.5){pa=p/u_tr.z;pb=p/u_tr.w;}',
-    ' vec4 A2=texture(u_t2,pb/u_half*.5+.5,-.5),B2=texture(u_t3,pb/u_half*.5+.5,-.5);A=texture(u_t0,pa/u_half*.5+.5,-.5);B=texture(u_t1,pa/u_half*.5+.5,-.5);',
+    ' float gm=1.;vec4 A2=texture(u_t2,pb/u_half*.5+.5,-.5),B2=texture(u_t3,pb/u_half*.5+.5,-.5);A=texture(u_t0,pa/u_half*.5+.5,-.5);B=texture(u_t1,pa/u_half*.5+.5,-.5);',
     ' if(u_tr.x<1.5){float fq=u_tr.y*1.45-(1.25-s0),w=smoothstep(0.,.10,fq);front=exp(-abs(fq-.05)*75.)*.9+exp(-abs(fq-.05)*14.)*.10;A=mix(A,A2,w);B=w>.5?B2:B;pic=mix(pic,u_isPic.y,w);}',     // 경보: 벽에서 안쪽으로 번진다
-    ' else if(u_tr.x>2.5){float w=smoothstep(0.,1.,u_tr.y);A=mix(A,A2,w);B=w>.5?B2:B;pic=mix(pic,u_isPic.y,w);}',
-    ' else{float hole=.742*smoothstep(0.,.26,u_tr.y);if(s0<u_tr.w){A=A2;B=B2;p=pb;pic=u_isPic.y;open=smoothstep(0.,.10,u_tr.w-s0)*.5+.5;open*=smoothstep(.12,.75,u_tr.y);}',   // 내려가기: 바닥이 열리고 아래 방이 다가온다
+    ' else if(u_tr.x>2.5){float w=smoothstep(0.,1.,u_tr.y);A=mix(A,A2,w);B=w>.5?B2:B;pic=mix(pic,u_isPic.y,w);gm=1.-w;}',
+    ' else{float hole=.742*smoothstep(0.,.26,u_tr.y);if(s0<u_tr.w){A=A2;B=B2;p=pb;gm=0.;pic=u_isPic.y;open=smoothstep(0.,.10,u_tr.w-s0)*.5+.5;open*=smoothstep(.12,.75,u_tr.y);}',   // 내려가기: 바닥이 열리고 아래 방이 다가온다
     '  else if(s0/u_tr.z<hole){shaft=1.;open=0.;}else{p=pa;front=exp(-abs(s0/u_tr.z-hole)*26.)*step(.01,hole)*(1.-u_tr.y);open=1.-smoothstep(.45,.9,u_tr.y)*.6;}}',
     '#else',
     ' vec2 uv=p/u_half*.5+.5;A=texture(u_t0,uv,-.5);B=texture(u_t1,uv,-.5);',
     '#endif',
     ' vec2 q=px*u_ires;vec2 n=B.xy*2.-1.;n.y=-n.y;',
+    ' if(u_gr.z>.5){vec4 G=texture(u_gnd,p*KW*u_gr.xy*.5+.5);vec2 gi=step(abs(p*KW*u_gr.xy),vec2(.995));G*=gi.x*gi.y*GM;A.rgb=A.rgb*(1.-G.a)+G.rgb;A.a*=1.-.75*G.a;B.z*=1.-.8*G.a;}',   // 바닥 흔적
     ' vec3 alb=toLin(A.rgb);float gloss=A.a,s=max(abs(p.x)/W.x,abs(p.y)/W.y);',
     ' vec3 L=texture(u_light,q).rgb/ENC;vec2 e=vec2(.012,.0213);',
     ' vec2 g=vec2(lum(texture(u_light,q+vec2(e.x,0.)).rgb),lum(texture(u_light,q+vec2(0.,e.y)).rgb))/ENC-lum(L);',
@@ -215,7 +225,7 @@
     '  }else if(id<.80){',                                                                                 // 케이블을 따라 코어로 흐르는 빛
     '   float r=(id-.5)/.3,m=abs(p.x)+abs(p.y),per=300.+240.*rnd,sp=130.+170.*rn2+u_wave*10.;float ph=fract((m+u_time*sp)/per+rnd*7.);',
     '   float pk=exp(-ph*per/44.)*ss_(ph);e3=mix(c0,c1,step(.5,rn2))*(.05+pk*1.15)*pw+u_pc*u_pulse*.5*exp(-pow((s-(1.-u_pulse)*1.5)/.2,2.));',
-    '  }else if(id<.90){float al=aw.x>aw.y?p.y:p.x;float fl=.5+.5*sin(al*.012-u_time*1.3);e3=c0*(.50+.34*fl*fl)*pw+u_pc*u_pulse*1.1;}',
+    '  }else if(id<.90){float al=aw.x>aw.y?p.y:p.x;float fl=.5+.5*sin(al*.012-u_time*1.3);e3=mix(c0,c1,.86)*(.62+.40*fl*fl)*(pw+u_pulse*.7);}',
     '  else if(id<.955){float w=max(aw.x,aw.y);float run=pow(.5+.5*cos(w*.11+u_time*4.2),3.);e3=u_gc*(.24+.62*run)*(.6+.4*pw);}',
     '  else{float br=.62+.38*sin(u_time*1.1+p.x*.011+p.y*.017+rnd*6.);e3=mix(c0,c1,smoothstep(.35,.65,fract(id*50.)))*(br*.62+u_pulse*.8)*pw;}',
     '  col+=e3*em;}',
@@ -235,7 +245,7 @@
 
   /* ───────── 어느 방을 보여 줄지와 전환 ───────── */
   function Stage() { this.calm = false; this.reset(true); this.a = 's1'; }
-  Stage.ROOMS = ROOMS; Stage.BAKE = BAKE; Stage.BAKE_B = BAKE_B; Stage.BG = BG;
+  Stage.K = K; Stage.ROOMS = ROOMS; Stage.BAKE = BAKE; Stage.BAKE_B = BAKE_B; Stage.BG = BG;
   Stage.of = function (wave) { return Math.min(2, Math.floor(Math.max(0, wave || 0) / 5)); };
   Stage.key = function (i, boss) { return 's' + (Math.max(0, Math.min(2, i)) + 1) + (boss ? '_boss' : ''); };
 
@@ -293,7 +303,7 @@
     var A = ROOMS[this.a], B = this.b ? ROOMS[this.b] : A, k = this.b ? Math.min(1, this.t) : 0, i, m = ['c0', 'c1', 'gate', 'mist', 'tint', 'flr'];
     if (this.mode === 1) k = Math.min(1, k * 1.6); else if (this.mode === 2) k = k < 0.3 ? 0 : Math.min(1, (k - 0.3) / 0.4);
     o = o || {}; for (i = 0; i < m.length; i++) o[m[i]] = A[m[i]].map(function (v, j) { return v + (B[m[i]][j] - v) * k; });
-    o.amb = A.amb + (B.amb - A.amb) * k; o.power = this.power; o.a = this.a; o.b = this.b; o.mode = this.mode; o.t = Math.min(1, this.t); o.zA = this.zA; o.zB = this.zB;
+    o.sat = A.sat + (B.sat - A.sat) * k; o.amb = A.amb + (B.amb - A.amb) * k; o.power = this.power; o.a = this.a; o.b = this.b; o.mode = this.mode; o.t = Math.min(1, this.t); o.zA = this.zA; o.zB = this.zB;
     o.alert = A.alert + (B.alert - A.alert) * k; return o;
   };
   // 비상등: 벽 위 네 자리에서 도는 붉은 빛줄기. 전장과 적을 함께 비춘다
@@ -302,10 +312,16 @@
     var L = ROOMS[this.b || this.a].lamps || ROOMS[this.a].lamps || LAMPS;
     if (k < 0.02) return; var sp = calm ? 0.6 : 1.5;
     for (var i = 0; i < 4; i++) {
-      var l = L[i], a = t * sp * (i % 2 ? -1 : 1) + i * 1.3, c = i % 2 ? [1.5, 0.34, 0.05] : [1.6, 0.10, 0.09], f = 0.5 + 0.5 * Math.cos(a - Math.atan2(-l[1], -l[0]));
-      R.cone(l[0], l[1], 1050, a, 0.42, c[0] * k, c[1] * k, c[2] * k); R.cone(l[0], l[1], 1050, a + Math.PI, 0.42, c[0] * k, c[1] * k, c[2] * k);
-      R.glow(2, l[0], l[1], 46 + 60 * f * f, c[0], c[1], c[2], (0.35 + 0.5 * f * f) * k); R.disc(2, l[0], l[1], 7, c[0] * 1.2, c[1] * 1.5, c[2] * 1.5, k);
+      var l = [L[i][0] * K, L[i][1] * K], a = t * sp * (i % 2 ? -1 : 1) + i * 1.3, c = i % 2 ? [1.5, 0.34, 0.05] : [1.6, 0.10, 0.09], f = 0.5 + 0.5 * Math.cos(a - Math.atan2(-l[1], -l[0]));
+      R.cone(l[0], l[1], 1050 * K, a, 0.42, c[0] * k, c[1] * k, c[2] * k); R.cone(l[0], l[1], 1050 * K, a + Math.PI, 0.42, c[0] * k, c[1] * k, c[2] * k);
+      R.glow(2, l[0], l[1], (46 + 60 * f * f) * K, c[0], c[1], c[2], (0.35 + 0.5 * f * f) * k); R.disc(2, l[0], l[1], 7, c[0] * 1.2, c[1] * 1.5, c[2] * 1.5, k);
     }
+  };
+
+  // 평소의 앰버 경광등: 마주 보는 두 자리에서 느리게 돈다. 움직임 줄이기에서는 멈춰 있다
+  Stage.prototype.lamps = function (R, t, k, calm) {
+    if (k < 0.02) return; var i, l, a, c = ROOMS[this.b || this.a].room === 1 ? 0.75 : 1;
+    for (i = 0; i < 2; i++) { l = [LAMPS[i * 2][0] * K, LAMPS[i * 2][1] * K]; a = Math.atan2(-l[1], -l[0]) + (calm ? 0 : 0.75 * Math.sin(t * 0.45 + i * 2.1)); R.cone(l[0], l[1], 1150 * K, a, 0.5, 1.05 * k * c, 0.56 * k * c, 0.16 * k * c); R.glow(2, l[0], l[1], 30, 1.4, 0.6, 0.1, 0.45 * k); R.disc(2, l[0], l[1], 5, 1.9, 0.95, 0.25, k); }
   };
 
   PG.StageBg = Stage;

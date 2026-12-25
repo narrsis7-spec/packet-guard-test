@@ -82,7 +82,7 @@
     },
 
     // 강화 단계의 실제 효과값. sim도 이 숫자를 쓴다
-    effect: function (id, lv) { var u = def(id); return u ? round(u.per * (lv || 0)) : 0; },
+    effect: function (id, lv) { var u = def(id); lv = lv || 0; return u ? round(u.per * (id === 'miner' ? lv : Math.min(lv, PG.UP_SOFT.soft) + Math.max(0, lv - PG.UP_SOFT.soft) * PG.UP_SOFT.tail)) : 0; },
 
     cost: function (id, lv) {
       var u = def(id);

@@ -25,7 +25,7 @@
 
   // 몸 색은 남기되 불똥과 쇠의 색으로 누른다(원색 조각이 튀면 장난감처럼 보인다)
   Object.keys(GORE).forEach(function (k) { var c = GORE[k].c; c[0] = c[0] * 0.55 + 0.45; c[1] = c[1] * 0.55 + 0.20; c[2] = c[2] * 0.5 + 0.05; });
-  var STEEL = [1, 0.5, 0.16];
+  var STEEL = [1, 0.5, 0.16], COOL = [0.5, 0.74, 0.76]; // COOL: EMP 고리의 눌러 둔 청록
 
   function Fx() {
     this.nicks = this._bag(24, function () { return { a: 0, t: 0, d: 0.45, p: 0 }; });       // 코어가 맞은 방향
@@ -91,16 +91,16 @@
   };
   // 총구: 무기마다 다른 불꽃. 이름은 sim의 shot 사건과 같다
   var MUZ = {
-    packet: { c: [2.7, 1.7, 0.75], L: 62, W: 17, f: 36, gas: true }, rail: { c: [2.2, 1.9, 1.8], L: 104, W: 17, f: 56, hoop: true, gas: true }, drone: { c: [2.0, 1.6, 0.9], L: 30, W: 9, f: 19 }, rapid: { c: [3.0, 1.4, 0.3], L: 70, W: 17, f: 40, gas: true }
+    packet: { c: [1.6, 1.6, 1.5], L: 62, W: 17, f: 36, gas: true }, rail: { c: [1.4, 1.65, 2.1], L: 104, W: 17, f: 56, gas: true }, drone: { c: [1.2, 1.5, 1.45], L: 30, W: 9, f: 19 }, rapid: { c: [3.0, 1.4, 0.3], L: 70, W: 17, f: 40, gas: true }
   };
   // 날아가는 탄이 떨구는 자취. d만큼 갈 때마다 view가 부른다
   Fx.prototype.trail = function (kind, x, y, a) {
     var s, q;
-    if (kind === 'rail') { q = a + (rnd() < 0.5 ? 1 : -1) * rr(1.2, 1.9); this.add(SPARK, x, y, Math.cos(q) * 90, Math.sin(q) * 90, 0.22, 2, 0, 0.9, 1.4, 3.4, 0.8, 3); }
+    if (kind === 'rail') { q = a + (rnd() < 0.5 ? 1 : -1) * rr(1.2, 1.9); this.add(SPARK, x, y, Math.cos(q) * 90, Math.sin(q) * 90, 0.22, 2, 0, 1.3, 1.6, 2.1, 0.8, 3); }
     else if (kind === 'crit') { q = a + Math.PI + rr(-0.5, 0.5); s = rr(20, 90); this.add(EMBER, x, y, Math.cos(q) * s, Math.sin(q) * s, rr(0.22, 0.42), rr(5, 9), 1, 2.8, 1.2, 0.2, 0.9, 2); }
-    else if (kind === 'plasma') { this.add(PUFF, x, y, rr(-14, 14), rr(-14, 14), rr(0.2, 0.34), 8, 3, 2.6, 0.6, 2.7, 0.7, 1).h = 0.7; }
+    else if (kind === 'plasma') { this.add(PUFF, x, y, rr(-14, 14), rr(-14, 14), rr(0.2, 0.34), 8, 3, 2.6, 0.85, 0.8, 0.7, 1).h = 0.7; }
     else if (kind === 'foe') this.add(EMBER, x, y, rr(-12, 12), rr(-12, 12), 0.26, 6, 1, 2.2, 0.3, 0.25, 0.6, 2);
-    else { q = a + Math.PI + rr(-0.35, 0.35); s = rr(20, 70); this.add(PIXEL, x + rr(-3, 3), y + rr(-3, 3), Math.cos(q) * s, Math.sin(q) * s, rr(0.18, 0.34), rr(2.4, 4.4), 0, 0.4, 1.9, 2.6, 1, 2); }
+    else { q = a + Math.PI + rr(-0.35, 0.35); s = rr(20, 70); this.add(PIXEL, x + rr(-3, 3), y + rr(-3, 3), Math.cos(q) * s, Math.sin(q) * s, rr(0.18, 0.34), rr(2.4, 4.4), 0, 1.2, 1.35, 1.4, 0.9, 2); }
   };
 
   // 연사 중에 튀는 탄피
@@ -179,7 +179,7 @@
         this.lightning(ev.pts);
         break;
       case 'pulse':
-        c = ev.kind === 'cool' ? C.ice : ev.kind === 'boss' ? C.red : ev.kind === 'backup' ? C.green : ev.kind === 'firewall' ? C.amber : C.cyan;
+        c = ev.kind === 'cool' ? C.ice : ev.kind === 'boss' ? C.red : ev.kind === 'backup' ? C.green : ev.kind === 'firewall' ? C.amber : COOL;
         o = this.ring(ev.x, ev.y, 40, ev.r, 0.55, 30, c[0] * 2.2 + 0.2, c[1] * 2.2 + 0.2, c[2] * 2.2 + 0.2, 1); o.sh = 1.5; o.nz = 4;
         this.ring(ev.x, ev.y, 20, ev.r * 0.86, 0.66, 7, 1.7, 1.9, 2.1, 0.7);
         this.flare(ev.x, ev.y, Math.min(300, ev.r * 0.7), 0.16, c[0] * 2 + 0.5, c[1] * 2 + 0.5, c[2] * 2 + 0.5, 0.9, 0.9);
@@ -203,7 +203,7 @@
         break;
       case 'blast':
         if (ev.kind === 'boom') { this.boom(ev); break; } if (ev.kind === 'shard' || ev.kind === 'missile' || ev.kind === 'chain') break; // 깨짐·미사일은 제 사건에서 그린다
-        if (ev.kind === 'zap') { o = this.ring(ev.x, ev.y, 10, ev.r * 1.15, 0.3, 14, 1.8, 1.2, 3.4, 0.95); o.nz = 2; this.zap(ev.x, ev.y, ev.r * 0.8, 0.5, [1.9, 1.3, 3.4]); this.flare(ev.x, ev.y, ev.r, 0.13, 1.9, 1.3, 3.4, 0.8, 0.9); this.sparks(ev.x, ev.y, 0, Math.PI, 16, 220, 680, 1.9, 1.3, 3.4, 0.32); break; }
+        if (ev.kind === 'zap') { o = this.ring(ev.x, ev.y, 10, ev.r * 1.15, 0.3, 14, 1.6, 1.6, 2.4, 0.85); o.nz = 2; this.zap(ev.x, ev.y, ev.r * 0.8, 0.5, [1.7, 1.7, 2.5]); this.flare(ev.x, ev.y, ev.r, 0.13, 1.7, 1.7, 2.4, 0.6, 0.9); this.sparks(ev.x, ev.y, 0, Math.PI, 16, 220, 680, 1.7, 1.7, 2.5, 0.32); break; }
         this.plasmaBurst(ev.x, ev.y, ev.r); // 과부하 버스트
         break;
       case 'ping':
@@ -261,17 +261,17 @@
         if (rnd() < 0.5) this.sparks(ev.x, ev.y, 0, Math.PI, 3, 60, 200, 2.0, 1.1, 0.6, 0.16);
         break;
       case 'wave': // 랙에 불이 바깥부터 차례로 들어오고 바닥으로 빛 고리가 지나간다
-        this.glitch = Math.max(this.glitch, ev.boss ? 0.8 : 0.3); this.pulse = 1; this.pulseCol = ev.boss ? [1.2, 0.08, 0.10] : [0.08, 0.95, 1.3];
-        c = ev.boss ? [2.6, 0.4, 0.4] : [0.5, 1.9, 2.4];
-        for (i = 0; i < 3; i++) { this.wait = 0.10 * i; o = this.ring(0, 0, 90, 1150, 0.9, 10 - i * 2, c[0], c[1], c[2], 0.75 - i * 0.18); o.nz = 2 + i; if (!i) o.sh = 0.7; } this.wait = 0;
+        this.glitch = Math.max(this.glitch, ev.boss ? 0.8 : 0.3); this.pulse = 1; this.pulseCol = ev.boss ? [1.2, 0.08, 0.10] : [0.7, 0.45, 0.15];
+        c = ev.boss ? [2.4, 0.45, 0.35] : [1.2, 1.35, 1.4];
+        o = this.ring(0, 0, 90, 1350, 0.9, 12, c[0], c[1], c[2], 0.6); o.nz = 2; o.sh = 0.7;
         for (i = 0; i < 30; i++) { a = rnd() * TAU; o = rr(150, 360); this.add(SPARK, Math.cos(a) * 90, Math.sin(a) * 90, Math.cos(a) * o * 3, Math.sin(a) * o * 3, rr(0.4, 0.8), 3, 0, c[0], c[1], c[2], 0.9, 2.4).l = 0.05; }
         this.light(0, 0, 1000, 0.8, c[0] * 0.5, c[1] * 0.5, c[2] * 0.5); this.zoomPunch(0.4); this.shake(0.16);
         break;
-      case 'waveClear': // 방어 성공: 초록빛 정화 물결, 흩어진 조각이 코어로 빨려 든다
-        this.pulse = 1; this.pulseCol = [0.10, 1.25, 0.55];
-        o = this.ring(0, 0, 60, 1150, 1.1, 34, 0.5, 2.3, 1.3, 0.95); o.sh = 1.2; o.nz = 3; if (!this.finale) this.ring(0, 0, 40, 900, 1.25, 8, 1.4, 2.4, 2.0, 0.8);
-        this.flare(0, 0, 330, 0.3, 0.9, 2.6, 1.7, 1, 1.0); this.light(0, 0, 1500, 1.1, 0.4, 1.8, 1.1);
-        for (i = 0; i < 80 * this.lite; i++) { a = rnd() * TAU; o = rr(260, 760); s = rr(0.55, 1.0); this.add(i % 3 ? PIXEL : SPARK, Math.cos(a) * o, Math.sin(a) * o * 0.6, -Math.cos(a) * o / s * 0.95, -Math.sin(a) * o * 0.6 / s * 0.95, s, rr(4, 8), 2, 0.5, 2.3, 1.4, 1, 0).l = 0.06; }
+      case 'waveClear': // 방어 성공: 따뜻한 불빛이 돌아오는 물결, 흩어진 조각이 코어로 빨려 든다
+        this.pulse = 1; this.pulseCol = [0.8, 0.55, 0.2];
+        o = this.ring(0, 0, 60, 1150, 1.1, 34, 1.7, 1.35, 0.75, 0.8); o.sh = 1.2; o.nz = 3;
+        this.flare(0, 0, 330, 0.3, 1.9, 1.5, 0.9, 0.8, 1.0); this.light(0, 0, 1500, 1.1, 1.2, 0.95, 0.5);
+        for (i = 0; i < 80 * this.lite; i++) { a = rnd() * TAU; o = rr(260, 760); s = rr(0.55, 1.0); this.add(i % 3 ? PIXEL : SPARK, Math.cos(a) * o, Math.sin(a) * o * 0.6, -Math.cos(a) * o / s * 0.95, -Math.sin(a) * o * 0.6 / s * 0.95, s, rr(4, 8), 2, 1.7, 1.35, 0.75, 1, 0).l = 0.06; }
         this.zoomPunch(0.5); this.shake(0.2);
         break;
       case 'bossSpawn': // 보스 등장: 불이 꺼지고 붉은 경보. 들어오는 쪽 벽이 터져 나온다
@@ -314,21 +314,32 @@
     var l = sim.enemies; for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null;
   };
 
+  // 뭉친 떼가 함께 맞으면 숫자가 겹겹이 쌓여 적을 가린다. 갓 뜬 숫자 가까이에는 더 센 것 하나만 남긴다(own: 같은 적의 숫자)
+  Fx.prototype.crowded = function (ev, own) {
+    var l = this.pops, i, n, o, dx, dy, r, k = this.textK; if (ev.type && PG.isBoss(ev.type)) return false; // 보스는 숫자가 곧 타격감이다
+    for (n = 0; n < 2; n++) for (i = l.length - 1; i >= 0; i--) { // 먼저 더 센 것이 있는지 보고, 없으면 약한 것을 물린다
+      o = l[i]; if (o === own || o.t > 0.38 || o.d <= 0 || !(o.val > 0)) continue; r = (o.crit ? 105 : ev.crit ? 70 : 46) * k; dx = o.x0 - ev.x; dy = o.y0 - ev.y; if (dx * dx + dy * dy > r * r) continue;
+      if (n) o.d = o.t < 0.12 ? 0 : Math.min(o.d, o.t + 0.08); else if (o.crit && !ev.crit || !!o.crit === !!ev.crit && o.val >= ev.dmg) return true;
+    }
+    return false;
+  };
+
   // 한 적에게 짧은 사이 들어간 피해는 숫자 하나로 모은다(화면이 숫자로 덮이지 않게)
   Fx.prototype.number = function (ev, e, tint) { // tint: 무기 색
     if (e && e.atk === 'dash') return; // 돌진 예고가 숫자에 묻히지 않게
    
     var v = e && this.vis(e), old = v && v.pop;
     if (old && old.t < (tint && /laser|frost|burn/.test(ev.kind) ? 0.3 : old.crit ? 0.2 : 0.16) && (old.crit || !ev.crit)) {
-      old.val += ev.dmg; old.str = Math.round(old.val) + (old.crit ? '!' : ''); old.t = Math.min(old.t, 0.03); old.size = Math.min(old.crit ? 66 : 32, old.size + (ev.crit ? 4 : 1.2)); return;
+      old.val += ev.dmg; old.str = Math.round(old.val) + (old.crit ? '!' : ''); old.t = Math.min(old.t, 0.03); old.size = Math.min(old.crit ? 54 / Math.sqrt(this.textK) : 28, old.size + (ev.crit ? 3 : 1)); return;
     }
-    if (!ev.crit && this.pops.length > 26) return; // 떼가 한꺼번에 맞을 때 작은 숫자가 적을 덮지 않게
+    if (!ev.crit && this.pops.length > 14) return; // 떼가 한꺼번에 맞을 때 작은 숫자가 적을 덮지 않게
+    if (this.crowded(ev, old)) return;
     if (old && old.t < 0.16) old.d = 0; // 치명타가 이어 나오면 작은 숫자는 물러난다
     var small = !ev.crit && ev.type && (ev.type === 'spam_bot' || ev.type === 'bug_mini'); this.side = -this.side;
     var c = ev.crit, big = clamp(ev.dmg / 40, 0, 1);
     var p = this.pop({
       x: ev.x + rr(-8, 8), y: this.ux ? ev.y : (e ? Math.min(ev.y, e.b.y) - Math.min(e.b.r, 60) * 0.7 : ev.y) - (c ? 26 : 10), up: this.ux ? (e ? Math.min(e.b.r, 60) * 0.9 : 0) + (c ? 26 : 10) : 0, vx: (ev.nx || 0) * 30 + this.side * rr(c ? 50 : 20, c ? 120 : 70), vy: c ? -300 : -220, g: c ? 720 : 600,
-      str: Math.round(ev.dmg) + (c ? '!' : ''), val: ev.dmg, size: c ? 40 + big * 16 : (small ? 17 : 21) + big * 8, rot: c ? rr(-0.26, 0.26) : rr(-0.06, 0.06), vr: c ? rr(-0.5, 0.5) : 0,
+      str: Math.round(ev.dmg) + (c ? '!' : ''), val: ev.dmg, size: c ? (34 + big * 12) / Math.sqrt(this.textK) : (small ? 16 : 20) + big * 6, rot: c ? rr(-0.26, 0.26) : rr(-0.06, 0.06), vr: c ? rr(-0.5, 0.5) : 0,
       r: c ? 1.5 : 0.95, gg: c ? 1.05 : 1.05, b: c ? 0.16 : 1.15, d: c ? 0.85 : small ? 0.42 : 0.6, crit: c
     });
     if (tint && !c) { p.r = 0.45 + tint[0] * 0.28; p.gg = 0.45 + tint[1] * 0.28; p.b = 0.45 + tint[2] * 0.28; }

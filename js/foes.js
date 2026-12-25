@@ -39,7 +39,10 @@
   };
   P._forkBomb = function (e, ux, uy, sp, acc, dt) {
     var i, n = 0, used = [], q;
-    this._go(e, ux, uy, 0.2 * e.side, sp, acc);
+    if (e.lunge > 0) { // 두르고 있던 조각을 풀어 흩고 본체가 밀고 들어온다. 조각이 길을 막지 않는다
+      if (!e.freed) { e.freed = true; for (i = 0; i < this.enemies.length; i++) if ((q = this.enemies[i]).own === e.id) { q.own = 0; q.b.vx += (q.b.x - e.b.x) * 4; q.b.vy += (q.b.y - e.b.y) * 4; } }
+      e.forkT = e.def.fork; e.lunge -= dt; this._go(e, ux, uy, 0, e.def.speed * e.slow * PG.APPROACH.dash * 1.3, acc * 2.4);
+    } else { e.freed = false; this._go(e, ux, uy, 0.2 * e.side, sp, acc); }
     e.orb = wrap((e.orb || 0) + e.def.spin * e.side * dt);
     if (!e.b.inside) return;
     e.forkT = (e.forkT === undefined ? e.def.fork : e.forkT) - dt;
@@ -116,7 +119,7 @@
 
   // ── 루트킷 ─────────────────────────────────────────────
   P._spawnRootkit = function () {
-    var s = this.rand() < 0.5 ? -1 : 1, B = PG.ROOTKIT, e = this.boss = this._spawn('rootkit_boss', s * 1130, (this.rand() - 0.5) * 300);
+    var s = this.rand() < 0.5 ? -1 : 1, B = PG.ROOTKIT, e = this.boss = this._spawn('rootkit_boss', s * (C.WALL_X + 230), (this.rand() - 0.5) * 300);
     e.atk = null; e.wind = 0; e.next = B.first; e.step = 0; e.orbit = s; e.bossT = 0; e.showT = B.phases[0].show + 2;
     e.hidden = false; e.hideT = 0; e.sigT = 0; e.sigX = e.b.x; e.sigY = e.b.y; e.exposed = 0; e.pull = 0; e.held = 0; e.grow = []; e.emergeT = 99;
     this._ev({ t: 'bossSpawn', x: e.b.x, y: e.b.y, type: e.type });

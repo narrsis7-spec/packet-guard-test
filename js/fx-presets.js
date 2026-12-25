@@ -16,9 +16,9 @@
   // ───────── 화염·플라즈마 폭발 ─────────
   // pow 0.6(조각)~6.5(보스), c 몸의 색, big이면 굴절 고리까지
   E.explode = function (x, y, pow, c, big) {
-    var i, L = this.lite * (1 - 0.35 * this.busy), n = Math.round(10 + pow * 13 + this.heat * 8), r = 2.1 + c[0] * 0.5, g = 0.80 + c[1] * 0.75, b = 0.10 + c[2] * 0.42, o, a, s, z = this.dazzle(0.25 + pow * 0.25), hot = this._hot || (this._hot = [0, 0, 0]);
+    var i, L = this.lite * (1 - 0.35 * this.busy), n = Math.round(10 + pow * 13 + this.heat * 8), r = 1.9 + c[0] * 0.4, g = 0.66 + c[1] * 0.55, b = 0.08 + c[2] * 0.25, o, a, s, z = this.dazzle(0.25 + pow * 0.25), hot = this._hot || (this._hot = [0, 0, 0]);
     hot[0] = r; hot[1] = g; hot[2] = b;
-    this.flare(x, y, 58 + pow * 46, 0.09 + pow * 0.02, 0.9 + c[0] * 0.8, 0.8 + c[1] * 0.8, 0.7 + c[2] * 0.8, 0.25 + 0.65 * z, 0.7);
+    this.flare(x, y, 58 + pow * 46, 0.09 + pow * 0.02, 1.1 + c[0] * 0.7, 0.7 + c[1] * 0.6, 0.4 + c[2] * 0.4, 0.2 + 0.42 * z, 0.7);
     this.fire(x, y, 2 + pow * 2.6, 24 + pow * 15, 70 + pow * 46, 0.34 + pow * 0.07, hot, 1);
     this.fire(x, y, 1 + pow * 1.5, 26 + pow * 15, 46 + pow * 26, 0.7 + pow * 0.12, hot, 0.5, 0.42);
     this.sparks(x, y, 0, Math.PI, n, 140, 460 + pow * 140, c[0] * 2.8 + 0.3, c[1] * 2.8 + 0.3, c[2] * 2.8 + 0.3, 0.42 + pow * 0.07);
@@ -35,18 +35,18 @@
   E.pocket = function (x, y, r, c, lv, cold) {
     var k = r / 90, z, o = this.ring(x, y, r * 0.25, r, 0.26, lv > 1 ? 5 * k : 11 * k, c[0], c[1], c[2], 0.8); if (lv > 1) return;
     z = this.dazzle(0.22); o.nz = 1 + rnd() * 6;
-    this.fire(x, y, lv ? 1 : 2, r * 0.36, 90, 0.34, c, cold ? 0.2 : 1);
-    this.flare(x, y, r * 0.8, 0.10, c[0], c[1], c[2], 0.3 + 0.5 * z, 0.5);
+    this.fire(x, y, lv ? 1 : 2, r * 0.36, 90, 0.30, c, cold ? 0.2 : 1, 0.45 + 0.4 * z);
+    this.flare(x, y, r * 0.7, 0.10, c[0], c[1], c[2], 0.18 + 0.32 * z, 0.5);
     this.sparks(x, y, 0, Math.PI, 6, 200, 520, c[0] + 0.2, c[1] + 0.3, c[2] + 0.1, 0.26);
     this.light(x, y, r * 1.8, 0.2, c[0] * 0.38 * z, c[1] * 0.38 * z, c[2] * 0.38 * z); this.shake(0.03 + 0.03 * k);
   };
-  // 플라즈마: 부풀었다 터지는 두 색 덩어리
-  var PL = [2.6, 0.8, 2.6], PH = [3.0, 1.5, 0.4];
+  // 플라즈마: 부풀었다 터지는 붉은 덩어리와 주황 덩어리
+  var PL = [2.6, 0.95, 0.5], PH = [3.0, 1.5, 0.4];
   E.plasmaBurst = function (x, y, r) {
-    var z = this.dazzle(0.2), o = this.ring(x, y, 10, r * 1.15, 0.3, 16, 2.4, 0.9, 2.2, 0.95); o.nz = 1 + rnd() * 6; o.sh = 0.4;
-    this.fire(x, y, 5, r * 0.42, 190, 0.40, PL, 1); this.fire(x, y, 3, r * 0.34, 120, 0.34, PH, 1);
-    this.flare(x, y, r * 1.3, 0.13, 2.8, 1.5, 2.6, 0.35 + 0.55 * z, 0.7); this.sparks(x, y, 0, Math.PI, 16, 200, 620, 2.8, 1.3, 2.2, 0.32);
-    this.shove(x, y, r * 1.6, 320); this.light(x, y, r * 2.8, 0.26, 1.7 * z, 0.8 * z, 1.6 * z); this.shake(0.14);
+    var z = this.dazzle(0.2), o = this.ring(x, y, 10, r * 1.15, 0.3, 16, 2.2, 1.0, 0.5, 0.85); o.nz = 1 + rnd() * 6; o.sh = 0.4;
+    this.fire(x, y, 4, r * 0.42, 230, 0.36, PL, 1, 0.34 + 0.36 * z); this.fire(x, y, 2, r * 0.30, 120, 0.26, PH, 1, 0.3 + 0.35 * z); // 겹칠수록 옅게: 안에 든 적이 비쳐 보이게
+    this.flare(x, y, r * 1.3, 0.13, 2.4, 1.4, 0.8, 0.2 + 0.35 * z, 0.7); this.sparks(x, y, 0, Math.PI, 16, 200, 620, 2.8, 1.4, 0.6, 0.32);
+    this.shove(x, y, r * 1.6, 320); this.light(x, y, r * 2.8, 0.26, 1.1 * z, 0.55 * z, 0.25 * z); this.shake(0.14);
   };
 
   // ───────── 충격파 ─────────
@@ -93,7 +93,7 @@
     var i, o, z = this.dazzle(0.12), a = 0.35 + 0.6 * z; o = this.stroke('bolt', 0, 0, 0.34, null); o.pts = pts;
     for (i = 0; i + 1 < pts.length; i += 2) {
       if (i) {
-        this.sparks(pts[i], pts[i + 1], 0, Math.PI, 11, 140, 480, 1.2, 2.0, 3.4, 0.28); this.flare(pts[i], pts[i + 1], 92, 0.14, 1.2, 2.0, 3.6, a, 0.8);
+        this.sparks(pts[i], pts[i + 1], 0, Math.PI, 11, 140, 480, 1.5, 1.8, 2.5, 0.28); this.flare(pts[i], pts[i + 1], 92, 0.14, 1.2, 2.0, 3.6, a, 0.8);
         o = this.ring(pts[i], pts[i + 1], 6, 58, 0.26, 9, 0.9, 1.6, 3.2, 0.9); o.nz = 1 + rnd() * 5; this.zap(pts[i], pts[i + 1], 44, 0.5);
       } else this.flare(pts[0], pts[1], 80, 0.12, 1.0, 1.9, 3.4, a, 0.6);
       this.light(pts[i], pts[i + 1], 260, 0.3, 0.9 * z, 1.4 * z, 2.9 * z);

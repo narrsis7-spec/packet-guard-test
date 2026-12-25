@@ -4,7 +4,7 @@
   'use strict';
 
   var FL = 20, STRIDE = FL * 4;                 // 인스턴스 하나 = float 20개
-  var HALF_X = 1300, HALF_Y = 760;              // 방을 굽는 범위(월드 단위, ±)
+  var HALF_X = 1600, HALF_Y = 960;              // 방을 굽는 범위(그림 좌표 ±, 월드로는 StageBg.K배). 4:3에서 21:9까지 화면 끝이 이 안에 든다
   var STEPS = [0.4, 0.45, 0.5, 0.56, 0.63, 0.7, 0.78, 0.88, 1], LOW = 0.63; // LOW: 가끔 놓치는 장 때문에 내릴 때의 바닥
   var SOLO = [5, 4, 11]; // 짧은 셰이더로 따로 그리는 종류: 선, 고리, 섬광(아래 K의 번호)
   var K = { sprite: 0, glyph: 1, glow: 2, disc: 3, ring: 4, line: 5, quad: 6, poly: 7, shadow: 8, outline: 9, puff: 10, flare: 11, jet: 12, scorch: 13, flake: 14, beam: 15 };
@@ -91,7 +91,7 @@
     '   vec3 lit=s*(u_amb+L*1.5*wrap);',
     '   lit+=L*rim*pow(max(dot(en,gd),0.),1.5)*dirk*1.15;',              // 빛 쪽 가장자리
     '   lit+=vec3(.05,.105,.16)*rim*(.35+.65*max(dot(en,vec2(-.5,.86)),0.));', // 늘 있는 약한 윗빛: 어두운 몸이 바닥에 묻히지 않게
-    '   s=mix(lit,s*1.9+L*s*.4,em);',
+    '   s=mix(lit,s*1.42+L*s*.5,em);',
     '  }else s*=1.+em;',
     '  c=mix(s*c,v_ex2.rgb,v_ex2.a);a*=t.a;',
     ' }else if(k==8){',
@@ -127,7 +127,7 @@
     '  float n=texture(u_noise,p*.17+sd*7.31+vec2(0.,k1*.10)).r,n2=texture(u_noise,p*.42-sd*3.7-k1*.12).g;',
     '  float b=(1.-ra)*1.25+(n-.5)*1.9+(n2-.5)*.95-k1*k1*1.15-.02;float den=smoothstep(.0,.38,b)*(1.-smoothstep(.80,1.,ra));',
     '  float ht=clamp((b*.95+.72)*v_ext.w-k1*1.25,0.,1.);',
-    '  c=mix(v_ex2.rgb,c*mix(vec3(1.,.42,.25),vec3(1.),smoothstep(.15,.7,ht))*(.12+.84*ht*ht),smoothstep(.06,.55,ht));c=mix(c,vec3(max3(c)),ht*ht*ht*ht*.42);a*=den;cv*=mix(.9,.35,ht);',
+    '  c=mix(c,max3(c)*vec3(1.,.30,.045),smoothstep(.15,.7,(c.r-c.b)/(max3(c)+.001))*.72);c=mix(v_ex2.rgb,c*mix(vec3(.9,.66,.6),vec3(1.),smoothstep(.15,.7,ht))*(.10+.86*ht*ht),smoothstep(.10,.62,ht));c=mix(c,vec3(max3(c)),ht*ht*ht*ht*.42);a*=den;cv*=mix(.9,.35,ht);',
     ' }else if(k==11){',                                                 // 섬광: 별빛 줄기
     '  vec2 p=v_loc/v_ext.x;float r=length(p);if(r>=1.)discard;float fa=1.-r,an=atan(p.y,p.x);',
     '  float sp=smoothstep(.46,.86,textureLod(u_noise,vec2(an*.159155,v_ext.y),0.).g);float ax=exp(-abs(p.y)*30.)+exp(-abs(p.x)*30.)*.65;',
@@ -165,7 +165,7 @@
   var FS_DOWN = [
     'uniform sampler2D u_t;uniform vec2 u_tx;uniform float u_first;in vec2 v_uv;out vec4 o;',
     'vec3 S(vec2 d){return texture(u_t,v_uv+d*u_tx).rgb;}',
-    'vec3 pre(vec3 c){c=min(max(c,vec3(0.)),vec3(40.))/ENC;float m=max3(c);float k=clamp(m-.42,0.,.7);k=k*k/1.4;float w=max(k,m-.77)/max(m,1e-4);c*=w;return c;}',
+    'vec3 pre(vec3 c){c=min(max(c,vec3(0.)),vec3(40.))/ENC;float m=max3(c);float k=clamp(m-.62,0.,.8);k=k*k/1.6;float w=max(k,m-1.02)/max(m,1e-4);c*=w;return c;}',
     'void main(){',
     ' vec3 a=S(vec2(-1.,-1.)),b=S(vec2(1.,-1.)),c=S(vec2(-1.,1.)),d=S(vec2(1.,1.)),m=S(vec2(0.));',
     ' vec3 e=S(vec2(-2.,0.)),f=S(vec2(2.,0.)),g=S(vec2(0.,-2.)),h=S(vec2(0.,2.));',
@@ -192,7 +192,15 @@
     '  float k=1.-x*x;k*=k*u_shockA[i];off-=d/max(r,1e-4)*k*vec2(1./u_aspect,1.);sab+=abs(k);}}',
     ' o=vec4(off,sab,1.);}'].join('\n');
 
-  var FS_POST = DITHER + [
+  /* 색 보정: 무광 스틸과 콘크리트. 차가운 색은 채도를 많이, 따뜻한 색(앰버·크림슨)은 조금만 뺀다. 밝기 차는 남기므로 적과 탄의 구분은 그대로다.
+     u_gr = (차가운 색 채도, 따뜻한 색 채도, 대비, 자홍을 크림슨으로 옮기는 정도) */
+  var GRADE = [
+    'uniform vec4 u_gr;',
+    'vec3 grade(vec3 s){s=clamp(s,0.,1.);float mg=max(0.,min(s.r,s.b)-s.g)*smoothstep(-.30,.10,s.r-s.b);s.b-=mg*u_gr.w;s.g+=mg*u_gr.w*.10;s.b=mix(s.b,min(s.b,s.g*.70),smoothstep(.10,.42,s.r-s.b)*u_gr.w);',
+    ' float v=lum(s);s=max(mix(vec3(v),s,mix(u_gr.x,u_gr.y,smoothstep(.02,.30,s.r-s.b))),vec3(0.));',
+    ' s=mix(s,s*s*(3.-2.*s),u_gr.z);return s*mix(vec3(.975,1.,1.02),vec3(1.025,1.,.955),smoothstep(.12,.7,v));}'].join('\n') + '\n';
+
+  var FS_POST = DITHER + GRADE + [
     'uniform sampler2D u_scene,u_bloom,u_warp;uniform vec4 u_shock[8];uniform float u_shockA[8];uniform int u_ns;',
     'uniform vec2 u_res;uniform float u_exp,u_ab,u_gli,u_vig,u_desat,u_scan,u_time,u_last,u_aspect,u_jit;uniform vec4 u_flash;uniform vec3 u_vigC;',
     'in vec2 v_uv;out vec4 o;',
@@ -226,7 +234,7 @@
     '#ifdef ALL',
     ' c=mix(c,vec3(lum(c)),u_desat);',
     '#endif',
-    ' vec3 s=toSrgb(c);',
+    ' vec3 s=grade(toSrgb(c));',
     '#ifdef FX',
     ' s=mix(s,u_flash.rgb,clamp(u_flash.a,0.,1.));',
     ' if(u_scan>0.)s*=1.-u_scan*.22*(.5+.5*cos(v_uv.y*3393.));',
@@ -275,14 +283,14 @@
     opt = opt || {};
     this.canvas = canvas; this._opt = opt;
     this.quality = 'auto'; this.lost = false; this.profile = false; this.prof = {};
-    this.post = { bloom: 1, exposure: 1, aberr: 0, glitch: 0, flash: [1, 1, 1, 0], vignette: 0.35, vigColor: [0, 0, 0], desat: 0, scan: 0 };
+    this.post = { bloom: 1, exposure: 1, aberr: 0, glitch: 0, flash: [1, 1, 1, 0], grade: [0.42, 0.84, 0.3, 0.6], vignette: 0.35, vigColor: [0, 0, 0], desat: 0, scan: 0 };
     this.info = { gpu: '', w: 0, h: 0, scale: 1, draws: 0, instances: 0, gpuMs: 0, hdr: true };
     this._css = { w: 1920, h: 1080, dpr: 1 };
-    this._fit = null; this.rot = 0; this.weak = false; // 전장을 놓을 자리(setView), 바탕 회전, 약한 그래픽으로 볼지
+    this._fit = null; this.rot = 0; this.body = 1; this.weak = false; // 전장을 놓을 자리(setView), 바탕 회전, 약한 그래픽으로 볼지
     this._cam = { x: 0, y: 30, zoom: 1, rot: 0 }; this._time = 0;
     this._bg = { danger: 0, pulse: 0, wave: 0, cold: 0, soon: null, look: null }; this._bgOn = false; this._waveS = 0;
     this._l = [new List(512), new List(1024), new List(4096), new List(1024)];
-    this._big = new List(256); this._li = new List(256);
+    this._big = new List(256); this._li = new List(256); this._keys = []; this.ground = null; // 그림자를 미는 큰 빛, 바닥 흔적
     // 층 2는 빛을 더하기만 해서 그리는 순서가 상관없다. 많이 쓰는 종류는 따로 모아 짧은 셰이더로 그린다(내장 그래픽에서 층 그리기가 훨씬 가볍다)
     this._solo = SOLO.map(function () { return new List(1024); });
     this._shock = new Float32Array(32); this._shockA = new Float32Array(8); this._ns = 0;
@@ -471,10 +479,10 @@
     this._auto.step = -1;
     this._apply();
   };
-  // 전장을 놓을 자리(css px)와 그 안에 꼭 들어가야 하는 월드 크기, 바탕 회전. null이면 화면 전체에 1920x1080
+  // 전장을 놓을 자리(css px)와 그 안에 꼭 들어가야 하는 월드 크기, 바탕 회전. null이면 화면 전체(배율은 PG.viewScale)
   P.setView = function (f) { this._fit = f; this.rot = f ? f.rot || 0 : 0; };
   // 월드 1이 몇 css px인지(확대 1일 때)
-  P.viewScale = function () { var f = this._fit; return f ? Math.min(f.w / f.boxW, f.h / f.boxH) : Math.min(this._css.w / 1920, this._css.h / 1080); };
+  P.viewScale = function () { var f = this._fit; return f ? Math.min(f.w / f.boxW, f.h / f.boxH) : PG.viewScale(this._css.w, this._css.h); };
   P._scale = function () {
     var q = this.quality, a = this._auto;
     if (q !== 'auto' && q > 0) return Math.max(0.25, Math.min(1, +q));
@@ -563,8 +571,8 @@
   var NOISE = null;
 
   P._density = function () {
-    var need = this.viewScale() * this.canvas.width / this._css.w, weak = this.weak || /intel|uhd|iris|mali|adreno|swiftshader/i.test(this.info.gpu);
-    return Math.min(need > 1.4 && !weak ? 1.7 : need > 1.05 ? 1.3 : 1, this._maxTex / (HALF_X * 2));
+    var need = this.viewScale() * SB().K * this.canvas.width / this._css.w, weak = this.weak || /intel|uhd|iris|mali|adreno|swiftshader/i.test(this.info.gpu);
+    return Math.min(need > 1.4 && !weak ? 1.7 : need > (weak ? 1.15 : 1.05) ? 1.3 : 1, this._maxTex / (HALF_X * 2));
   };
   P._dropRoom = function (k) { var gl = this.gl, r = this._rooms[k]; if (!r) return; gl.deleteTexture(r.t0); gl.deleteTexture(r.t1); delete this._rooms[k]; };
   // 방 하나를 굽기 시작한다. 한 번에 다 하면 화면이 멈칫하므로 프레임마다 몇 줄씩 한다
@@ -614,7 +622,7 @@
     if (this._done(src ? this._pPic : this._pA) && this._done(this._pB)) this._startRoom(key, src); // 셰이더가 덜 됐으면 다음 프레임에 다시 본다
   };
   // 그림이 아직 오는 중인지(묶음 파일이 덜 왔거나, 그림을 푸는 중)
-  P._coming = function (key) { var B = PG.BG_BUNDLE, im = this._pics[key]; return B ? !!B[key] && !(im && (im.ok || im.bad)) : document.readyState !== 'complete'; };
+  P._coming = function (key) { if (PG.Loader && PG.Loader.pending('bg:' + key) && PG.Loader.quiet() < 12) return true; var B = PG.BG_BUNDLE, im = this._pics[key]; return B ? !!B[key] && !(im && (im.ok || im.bad)) : document.readyState !== 'complete'; };
   // 그림과 굽는 셰이더가 준비될 때까지 잠깐 쓰는 불 꺼진 바닥. 여기서 기다리면 시작 화면이 몇 초 멈춘다(느린 PC에서는 수십 초)
   P._blankRoom = function (key) {
     var gl = this.gl, F = [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE];
@@ -661,11 +669,23 @@
     var t = f.trim, u0 = f.u0, v0 = f.v0, u1 = f.u1, v1 = f.v1, hw = w * 0.5, hh = h * 0.5, ox = 0, oy = 0;
     if (t) { u0 = t[0]; v0 = t[1]; u1 = t[2]; v1 = t[3]; ox = t[4] * w; oy = t[5] * h; hw *= t[6]; hh *= t[7]; }
     if (sh > 0) { // 그림자는 바닥 층에. 떨어진 만큼 흐려진다
-      var lod = Math.min(3, Math.log2(Math.max(1, (f.v1 - f.v0) * (this._texH || 1) / Math.abs(h) * (1.5 + sh * 0.35)))), co = Math.cos(rot), si = Math.sin(rot);
-      put(this._l[0], K.shadow, x + sh * 0.55 + ox * co - oy * si, y + sh * 0.85 + ox * si + oy * co, rot, hw, hh, lod, 0, u0, v0, u1, v1, 0, 0.004, 0.012, a * 0.62, 0, 0, 0, 0);
+      var tx = (f.v1 - f.v0) * (this._texH || 1) / Math.abs(h), co = Math.cos(rot), si = Math.sin(rot), cx = x + ox * co - oy * si, cy = y + ox * si + oy * co, S = this.shadowDir(x, y), L0 = Math.log2(Math.max(1, tx * (2 + sh * 0.12))), L1 = Math.log2(Math.max(1, tx * (1.5 + sh * 0.30)));
+      put(this._l[0], K.shadow, cx + S[0] * sh * (sh < 14 ? 0.95 : 1.5), cy + S[1] * sh * (sh < 14 ? 0.95 : 1.5), rot, hw * 1.05, hh * 1.05, Math.min(3, L1), 0, u0, v0, u1, v1, 0, 0, 0, a * (sh < 14 ? 0.72 : 0.52), 0, 0, 0, 0); // 드리운 그림자
+      if (sh >= 14) put(this._l[0], K.shadow, cx + S[0] * sh * 0.3, cy + S[1] * sh * 0.3, rot, hw * 1.10, hh * 1.10, Math.min(3, L0), 0, u0, v0, u1, v1, 0, 0, 0, a * 0.60, 0, 0, 0, 0); // 닿은 그늘. 작은 몸(떼)은 위의 한 장이 둘을 겸한다
     }
     put(this._l[layer], layer * LM, x, y, rot, hw, hh, ox, oy, u0, v0, u1, v1, r, g, b, a,
       fr === undefined ? 1 : fr, fg === undefined ? 1 : fg, fb === undefined ? 1 : fb, flash || 0);
+  };
+  // 그림자가 지는 쪽. 바탕은 천장의 큰 빛(왼쪽 위, 바닥 음영과 같은 쪽)이고, 가까이서 큰 폭발이 나면 그 빛의 반대쪽으로 밀리며 길어진다
+  var SUN = [0.55, 0.83], sd = [0, 0];
+  P.keyLights = function (l) { // l: { x, y, rad, r, g, b, t, d } 가운데 센 것 셋만 쓴다
+    var k = this._keys, i, j, o, v; k.length = 0;
+    for (i = 0; i < l.length; i++) { o = l[i]; if (o.t < 0 || o.rad < 160) continue; v = 1 - o.t / o.d; v *= v * Math.max(o.r, o.g, o.b) * 0.9; if (v < 0.15) continue; for (j = k.length; j > 0 && k[j - 1].v < v; j--); if (j < 3) { k.splice(j, 0, { x: o.x, y: o.y, r: o.rad * 1.3, v: Math.min(2.2, v) }); if (k.length > 3) k.length = 3; } }
+  };
+  P.shadowDir = function (x, y) {
+    var k = this._keys, i, dx, dy, d, w; sd[0] = SUN[0]; sd[1] = SUN[1];
+    for (i = 0; i < k.length; i++) { dx = x - k[i].x; dy = y - k[i].y; d = Math.sqrt(dx * dx + dy * dy); if (d > k[i].r || d < 8) continue; w = k[i].v * (1 - d / k[i].r) / d; sd[0] += dx * w; sd[1] += dy * w; }
+    d = Math.sqrt(sd[0] * sd[0] + sd[1] * sd[1]); if (d > 2) { sd[0] *= 2 / d; sd[1] *= 2 / d; } return sd;
   };
   P._to = function (layer, k) { var i = layer === 2 ? SOLO.indexOf(k) : -1; return i < 0 ? this._l[layer] : this._solo[i]; };
   P.glow = function (layer, x, y, rad, r, g, b, a) {
@@ -808,6 +828,8 @@
     this._qRead();
     if (this._gDirty) { this._bind(0, this._fontTex); gl.generateMipmap(gl.TEXTURE_2D); this._gDirty = false; }
 
+    var GR = this.ground && this._bgOn ? this.ground : null, gUse = GR ? GR.flush() : false; // 바닥 흔적(js/ground.js). 버퍼 연결을 바꾸므로 아래에서 버퍼를 잇기 전에 부른다
+
     // 인스턴스를 한 버퍼에 모아 한 번에 올린다: 빛 | 층0~3 | 큰 번짐
     var lists = [this._li, this._l[0], this._l[1], this._l[2], this._l[3], this._big].concat(this._solo), n = 0, at = [], NL = lists.length;
     for (i = 0; i < NL; i++) { at.push(n); n += lists[i].n; }
@@ -857,6 +879,7 @@
       gl.uniform2f(u.u_half, HALF_X, HALF_Y); gl.uniform2f(u.u_ires, 1 / rt.w, 1 / rt.h); gl.uniform3f(u.u_amb, ar, ag, ab); gl.uniform2f(u.u_isPic, RA.pic ? 1 : 0, RB && RB.pic ? 1 : 0);
       gl.uniform1f(u.u_time, this._time % 3600); gl.uniform1f(u.u_danger, b.danger * (0.62 + 0.38 * Math.sin(this._time * 5))); gl.uniform1f(u.u_pulse, b.pulse); gl.uniform1f(u.u_wave, Math.min(12, this._waveS)); gl.uniform1f(u.u_cold, b.cold); gl.uniform1f(u.u_power, lk.power);
       v3('u_c0', lk.c0); v3('u_c1', lk.c1); v3('u_gc', lk.gate); v3('u_pc', b.pc || lk.c0); gl.uniform2f(u.u_F, RA.pic ? lk.flr[0] : 666.67, RA.pic ? lk.flr[1] : 325.93); gl.uniform4f(u.u_mist, lk.mist[0], lk.mist[1], lk.mist[2], lk.mist[3]);
+      this._bind(7, gUse ? GR.tex : this._atlasTex); gl.uniform1i(u.u_gnd, 7); gl.uniform4f(u.u_gr, gUse ? 1 / GR.hx : 0, gUse ? 1 / GR.hy : 0, gUse ? 1 : 0, 0);
       this._full();
     } else gl.clear(gl.COLOR_BUFFER_BIT);
     this._qEnd('bg');
@@ -911,7 +934,7 @@
     this._bind(0, rt.scene.t); this._bind(1, B[0].t); gl.uniform1i(u.u_scene, 0); gl.uniform1i(u.u_bloom, 1);
     if (fx) gl.uniform1i(u.u_ns, this._ns); if (this._ns && rt.warp) { this._bind(2, rt.warp.t); gl.uniform1i(u.u_warp, 2); } else if (this._ns) { gl.uniform4fv(u.u_shock, this._shock); gl.uniform1fv(u.u_shockA, this._shockA); }
     gl.uniform1f(u.u_aspect, rt.w / rt.h); gl.uniform1f(u.u_exp, num(p.exposure, 1)); gl.uniform1f(u.u_ab, num(p.aberr, 0)); gl.uniform1f(u.u_gli, num(p.glitch, 0));
-    gl.uniform1f(u.u_vig, num(p.vignette, 0.35)); gl.uniform1f(u.u_desat, num(p.desat, 0)); gl.uniform1f(u.u_scan, num(p.scan, 0)); gl.uniform1f(u.u_time, this._time % 600);
+    var gd = p.grade || [1, 1, 0, 0]; gl.uniform4f(u.u_gr, gd[0], gd[1], gd[2], gd[3]); gl.uniform1f(u.u_vig, num(p.vignette, 0.35)); gl.uniform1f(u.u_desat, num(p.desat, 0)); gl.uniform1f(u.u_scan, num(p.scan, 0)); gl.uniform1f(u.u_time, this._time % 600);
     gl.uniform1f(u.u_last, rt.ldr ? 0 : 1); gl.uniform4f(u.u_flash, fl[0], fl[1], fl[2], fl[3] || 0); gl.uniform3f(u.u_vigC, vc[0], vc[1], vc[2]);
     this._full();
     this._qEnd('post');
@@ -926,5 +949,6 @@
     gl.bindVertexArray(null);
   };
 
+  Renderer.VS_INST = VS_INST;
   PG.Renderer = Renderer;
 })(globalThis.PG = globalThis.PG || {});

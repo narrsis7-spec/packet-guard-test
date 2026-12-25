@@ -31,19 +31,19 @@
   .b-pt .pts { margin: 0; gap: .05rem; } .pt, .pts.many .pt { width: var(--pt); height: var(--pt); border-bottom-width: .03rem; }
   .oc .why { font-size: max(.18rem, 12px); }
   .pg-hint { animation: none; } .pg-hint::after { display: none; }
-  .pg-hint span { color: var(--tx); background: rgba(11,18,32,.92); border: 0; border-left: .05rem solid var(--cy); font-size: max(.22rem, 12px); }
+  .pg-hint span { color: var(--tx); background: rgba(17,18,19,.92); border: 0; border-left: .05rem solid var(--cy); font-size: max(.22rem, 12px); }
   .pg-strip { width: auto; height: .32rem; } .pg-strip b { font-size: max(.19rem, 12px); } .pg-strip span { font-size: max(.17rem, 12px); }
   .pg-combo { --cs: .34rem; } .cb-in span { font-size: max(.17rem, 12px); } .cb-t { width: 1.2rem; }
   .pg-combo[data-tier="1"] { --cs: .38rem; } .pg-combo[data-tier="2"] { --cs: .44rem; } .pg-combo[data-tier="3"] { --cs: .5rem; } .pg-combo[data-tier="4"] { --cs: .56rem; } .pg-combo[data-tier="5"] { --cs: .64rem; }
-  .pg-banner { height: 1.36rem; } .pg-banner .sl b { font-size: .56rem; } .pg-banner .sl span { font-size: .23rem; } .bn-bg { background: rgba(8,13,26,.86); } .bn-bg::before, .bn-bg::after { left: 0; right: 0; height: .07rem; }
+  .pg-banner { height: 1.36rem; } .pg-banner .sl b { font-size: .56rem; } .pg-banner .sl span { font-size: .23rem; } .bn-bg { background: rgba(11,11,12,.86); } .bn-bg::before, .bn-bg::after { left: 0; right: 0; height: .07rem; }
   .pg-debug { top: calc(var(--st) + .9rem); right: calc(var(--sr) + .1rem); width: 3.4rem; } .pg-tip { max-width: 3.6rem; }
-  .scr { background: rgba(6,10,20,.9); } .s-title { background: rgba(6,10,20,.55); } .s-result.won { background: rgba(6,10,20,.62); }
+  .scr { background: rgba(9,9,9,.9); } .s-title { background: rgba(9,9,9,.55); } .s-result.won { background: rgba(9,9,9,.62); }
   .btn { height: max(.72rem, 44px); } .btn.big { height: max(.86rem, 48px); } .btn.big .bl { font-size: .3rem; } .btn.sm { height: max(.6rem, 44px); }
   .rack { padding: .16rem .2rem; } .rack::before, .rack::after { display: none; }
   .vol { height: auto; min-height: max(.72rem, 48px); } .vol input { height: max(.44rem, 44px); } .vol .vol-n { width: .5rem; }
   .arm { font-size: max(.18rem, 12px); } .arm img { width: .32rem; height: .32rem; }
   .s-cards .c-help { display: none; }
-  .pcb { inset: 0 0 .16rem; } .pcb::before { background: #131E33; } .pins { height: .16rem; } .card .fx { inset: 0 0 .16rem; }
+  .pcb { inset: 0 0 .16rem; } .pcb::before { background: #1E2122; } .pins { height: .16rem; } .card .fx { inset: 0 0 .16rem; }
   .c-ic::before, .c-ic::after { display: none; } .c-d { font-size: max(.215rem, 14px); line-height: 1.34; } .c-s { font-size: max(.19rem, 12px); } .card strong { font-size: .29rem; } .c-top { font-size: max(.17rem, 12px); }
   .rs { padding: .07rem 0; font-size: max(.2rem, 12px); } .rs b { font-size: .32rem; } .rs dd { font-size: .24rem; }
   .r-l p { font-size: max(.2rem, 12px); } .r-l .worst { margin: 0 0 .14rem; font-size: max(.21rem, 12px); } .worst b { font-size: .25rem; } .worst i { font-size: max(.18rem, 12px); margin-top: .02rem; }
@@ -97,7 +97,7 @@
 .pg-ui[data-lay=land] {
   --cw: max(1.52rem, 94px); --ob: 1.3rem;
   .pg-field { left: calc(var(--sl) + var(--cw)); right: calc(var(--sr) + var(--cw)); top: calc(var(--st) + var(--ct) + .1rem); bottom: var(--sb); }
-  .pg-hud::before { height: calc(var(--st) + var(--ct) + .1rem); } .pg-hud::after { inset: 0; background: linear-gradient(90deg, rgba(11,18,32,.8) calc(var(--sl) + var(--cw)), transparent 0 calc(100% - var(--sr) - var(--cw)), rgba(11,18,32,.8) 0); }
+  .pg-hud::before { height: calc(var(--st) + var(--ct) + .1rem); } .pg-hud::after { inset: 0; background: linear-gradient(90deg, rgba(17,18,19,.8) calc(var(--sl) + var(--cw)), transparent 0 calc(100% - var(--sr) - var(--cw)), rgba(17,18,19,.8) 0); }
   .t-gold { left: calc(var(--sl) + .16rem); top: calc(var(--st) + .05rem); height: var(--ct); }
   .t-wave { left: calc(var(--sl) + 2.3rem); right: calc(var(--sr) + var(--ct) * 3 + .5rem); top: calc(var(--st) + .05rem); }
   .wbar, .bbar { margin: .02rem 0 0; } .w-row { gap: .14rem; } .w-n { font-size: max(.17rem, 12px); } .w-t { font-size: max(.21rem, 12px); } .w-p { font-size: max(.17rem, 12px); }
@@ -115,7 +115,7 @@
   .arms { right: calc(var(--sr) + var(--cw) + .1rem); top: calc(var(--st) + var(--ct) + .12rem); }
   .pg-combo { left: calc(var(--sl) + var(--cw) + .1rem); top: calc(var(--st) + var(--ct) + .2rem); } .pg-banner { top: calc(var(--st) + 1.7rem); }
 
-  .s-title .rack { left: calc(var(--sl) + .3rem); width: 6.6rem; top: 50%; transform: translateY(-50%); } .s-title { background: linear-gradient(90deg, rgba(6,10,20,.92) 0 45%, rgba(6,10,20,.3) 80%); }
+  .s-title .rack { left: calc(var(--sl) + .3rem); width: 6.6rem; top: 50%; transform: translateY(-50%); } .s-title { background: linear-gradient(90deg, rgba(9,9,9,.92) 0 45%, rgba(9,9,9,.3) 80%); }
   .ru-logo { padding: .2rem .26rem .14rem; margin: 0; } .logo { width: 4.4rem; } .ru-logo p { margin-top: .12rem; font-size: max(.19rem, 12px); } .ru-logo p.how { margin-top: .03rem; font-size: max(.18rem, 12px); } .how kbd { font-size: max(.16rem, 12px); }
   .ru-gold { height: .56rem; } .ru-gold b { font-size: .28rem; } .ru-off { padding: .05rem .26rem; font-size: max(.18rem, 12px); }
   .keys { left: auto; right: calc(var(--sr) + .2rem); bottom: calc(var(--sb) + .2rem); flex-direction: column; font-size: max(.16rem, 12px); gap: .06rem; } .keys kbd { font-size: max(.16rem, 12px); }

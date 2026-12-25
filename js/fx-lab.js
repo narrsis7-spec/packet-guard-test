@@ -14,7 +14,7 @@
 
   // ───────── 단추 ─────────
   var P = [['card', '충격파'], ['blast', '플라즈마 폭발'], ['kill', '큰 폭발'], ['chain', '전기 연쇄'], ['cool', '냉각 서리'], ['warn', '보스 경고'], ['boss', '보스 격파'], ['core', '코어 피격']];
-  function at(i) { var a = i * 2.399963; return { x: Math.cos(a) * 430, y: Math.sin(a) * 235 }; }
+  function at(i) { var a = i * 2.399963; return { x: Math.cos(a) * C.WALL_X * 0.48, y: Math.sin(a) * C.WALL_Y * 0.53 }; }
   function fire(id) {
     var p = at(n++), i, a, q, pts;
     if (id === 'card') fx.event({ t: 'pulse', x: 0, y: 0, r: 420, kind: 'card' }, sim);
@@ -22,7 +22,7 @@
     else if (id === 'kill') fx.event({ t: 'kill', type: 'ddos_tank', x: p.x, y: p.y, vx: 0, vy: 0, r: 46, combo: 1, gold: 0 }, sim);
     else if (id === 'chain') { pts = [0, 0]; for (i = 1; i < 6; i++) { a = n + i * 0.55; q = 120 + i * 90; pts.push(Math.cos(a) * q, Math.sin(a) * q * 0.55); } fx.event({ t: 'chain', pts: pts }, sim); }
     else if (id === 'cool') fx.event({ t: 'pulse', x: 0, y: 0, r: 700, kind: 'cool' }, sim);
-    else if (id === 'warn') fx.event({ t: 'bossSpawn', x: n % 2 ? 900 : -900, y: 0 }, sim);
+    else if (id === 'warn') fx.event({ t: 'bossSpawn', x: n % 2 ? C.WALL_X : -C.WALL_X, y: 0 }, sim);
     else if (id === 'core') fx.event({ t: 'coreHit', x: 50, y: p.y / 6, dmg: 14, lost: 14, hp: 50, src: 'spam_bot' }, sim);
     else if (id === 'boss') fx.event({ t: 'bossDie', type: 'ransom_boss', x: p.x * 0.7, y: p.y * 0.6 }, sim);
   }
@@ -88,7 +88,8 @@
   function resize() {
     if (!R) return; var t = $('top').offsetHeight, h = innerHeight - t - $('pad').offsetHeight, w = innerWidth, port = h > w * 0.9, B = 60;
     R.setView({ x: 0, y: t, w: w, h: Math.max(60, h), rot: port ? Math.PI / 2 : 0, boxW: 2 * (port ? C.WALL_Y : C.WALL_X) + B, boxH: 2 * (port ? C.WALL_X : C.WALL_Y) + B });
-    fx.camY = 0; fx.zoom0 = 1; fx.ux = port ? -1 : 0; fx.uy = port ? 0 : -1; fx.textK = w < 700 ? 1.7 : 1;
+    fx.camY = 0; fx.zoom0 = 1; fx.ux = port ? -1 : 0; fx.uy = port ? 0 : -1; fx.textK = w < 700 ? 2.3 : 1.35;
+    R.body = w < 700 ? C.PHONE_BODY : 1;
     R.resize(innerWidth, innerHeight, Math.min(window.devicePixelRatio || 1, R.weak ? 2 : 9, 3840 / Math.max(1, innerWidth)));
   }
   function fail(e) { $('boot').textContent = '화면을 띄우지 못했습니다. 크롬이나 엣지 최신 버전에서 열어 주세요. (' + (e && e.message || e) + ')'; $('boot').hidden = false; console.error(e); }
@@ -96,7 +97,7 @@
   document.addEventListener('visibilitychange', function () { last = performance.now(); meter(); });
   try {
     R = new PG.Renderer(canvas); R.weak = matchMedia('(hover: none) and (pointer: coarse)').matches; fx = new PG.Fx(); fx.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; fx.setFlash(save.flash || (fx.calm ? 'low' : 'full'));
-    PG.Atlas.load().then(function (a) { atlas = a; R.setAtlas(a); fx.at = a; view = new PG.View(R, a, fx); view.quiet = false; fresh(1); paint(); $('boot').hidden = true; last = performance.now(); requestAnimationFrame(frame); }).catch(fail);
+    PG.Atlas.load().then(function (a) { atlas = a; R.setAtlas(a); a._dirty = []; fx.at = a; view = new PG.View(R, a, fx); view.quiet = false; fresh(1); paint(); $('boot').hidden = true; last = performance.now(); requestAnimationFrame(frame); }).catch(fail);
   } catch (e) { fail(e); }
   PG.lab = { get fx() { return fx; }, get R() { return R; }, get sim() { return sim; }, fire: fire, load: setLoad, combo: setCombo };
 })(globalThis.PG = globalThis.PG || {});

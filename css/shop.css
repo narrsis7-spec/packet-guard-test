@@ -1,9 +1,9 @@
 /* 하드웨어 증설: 부품 아홉 줄. 넓은 화면은 두 줄로, 낮거나 좁은 화면은 목록만 굴린다 */
-.blades { min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: #475569 transparent; padding: .04rem .06rem .04rem .04rem; grid-auto-rows: max-content; }
+.blades { min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: #5A5F60 transparent; padding: .04rem .06rem .04rem .04rem; grid-auto-rows: max-content; }
 .up-h, .up-f { flex: none; } .up-h { padding-right: 1.1rem; } .pg-ui:is([data-lay=port], [data-lay=land]) .up-h { padding-right: 50px; min-height: calc(var(--ct) - .1rem); align-items: center; } /* 첫 줄이 소리 단추 아래에서 시작한다 */ .pg-ui:is([data-lay=port], [data-lay=land]) .buy[data-st=max] small { display: none; } .pg-ui:is([data-lay=port], [data-lay=land]) .blade .pr { font-size: max(.24rem, 12px); }
 .b-ic img { width: 100%; height: 100%; object-fit: contain; }
-.pg-ui .blade.shut { --face: #0D1524; } .blade.shut :is(.b-ic, .b-nm, .b-lv) { opacity: .5; } .blade.shut .b-ef { visibility: hidden; }
-.pg-ui .buy[data-st=shut] { --face: var(--s9); --ln: var(--s6); color: #CBD5E1; cursor: default; } .buy[data-st=shut] small { color: var(--dim); }
+.pg-ui .blade.shut { --face: #151617; } .blade.shut :is(.b-ic, .b-nm, .b-lv) { opacity: .5; } .blade.shut .b-ef { visibility: hidden; }
+.pg-ui .buy[data-st=shut] { --face: var(--s9); --ln: var(--s6); color: #CFCABF; cursor: default; } .buy[data-st=shut] small { color: var(--dim); }
 .pg-ui:not([data-lay=port], [data-lay=land]) {
   .s-up { padding: .3rem 1.1rem; } .blades { display: grid; grid-template-columns: 1fr 1fr; gap: .12rem; }
   .blade { grid-template-columns: 1.2rem 1fr 2.6rem; grid-template-rows: auto auto; column-gap: .24rem; row-gap: .05rem; height: auto; min-height: 1.4rem; margin: 0; padding: .1rem .22rem .1rem 0; }

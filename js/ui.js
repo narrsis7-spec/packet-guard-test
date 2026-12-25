@@ -5,9 +5,8 @@
   const D = document;
 
   /* ---------- 미리 만들어 두는 문자열(매 프레임 새 문자열을 만들지 않으려고) ---------- */
-  const BAR_N = 600, SX = [], ROT = [], SEC = [];
+  const BAR_N = 600, SX = [], SEC = [];
   for (let i = 0; i <= BAR_N; i++) SX.push('scaleX(' + (i / BAR_N).toFixed(4) + ')');
-  for (let i = 0; i <= 90; i++) ROT.push('rotate(' + (45 + i * 2) + 'deg)');
   const sec = v => { const i = Math.max(0, Math.ceil(v * 10 - 0.001)); return SEC[i] || (SEC[i] = (i / 10).toFixed(1) + '초'); };
   const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
   const eul = w => w + ((w.charCodeAt(w.length - 1) - 0xAC00) % 28 > 0 ? '을' : '를'); // 받침에 맞는 조사
@@ -22,23 +21,23 @@
   /* ---------- 직접 그린 아이콘 ---------- */
   const svg = (box, body, cls) => '<svg class="' + (cls || 'sv') + '" viewBox="0 0 ' + box + ' ' + box + '" aria-hidden="true">' + body + '</svg>';
   const I = {
-    gold: svg(32, '<path d="M10 2h12l8 8v12l-8 8H10l-8-8V10z" fill="#7A4B05"/><path d="M11 4.5h10l6.500 6.500v10L21 27.500H11L4.500 21V11z" fill="#F59E0B"/><path d="M11 4.500h10l6.500 6.500H4.500z" fill="#FFD27A"/><path d="M12 11h8v3h-5v4h5v3h-8z" fill="#5A3503"/>'),
+    gold: svg(32, '<path d="M10 2h12l8 8v12l-8 8H10l-8-8V10z" fill="#7A4B05"/><path d="M11 4.5h10l6.500 6.500v10L21 27.500H11L4.500 21V11z" fill="#D9942B"/><path d="M11 4.500h10l6.500 6.500H4.500z" fill="#FFD27A"/><path d="M12 11h8v3h-5v4h5v3h-8z" fill="#5A3503"/>'),
     pause: svg(24, '<path d="M6 4h4v16H6zM14 4h4v16h-4z" fill="currentColor"/>'),
     play: svg(24, '<path d="M6 3l14 9-14 9z" fill="currentColor"/>'),
     sound: svg(24, '<path d="M3 9h4l6-5v16l-6-5H3z" fill="currentColor"/><path d="M16 8.500c2 2 2 5 0 7M18.500 5.500c4 3.600 4 9.400 0 13" fill="none" stroke="currentColor" stroke-width="2"/>'),
     mute: svg(24, '<path d="M3 9h4l6-5v16l-6-5H3z" fill="currentColor"/><path d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2.200"/>'),
     debug: svg(24, '<path d="M3 4v16h18" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 15l4-5 3 3 3-7 4 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="bevel"/>'),
     arrow: svg(24, '<path d="M3 12h15M12 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.600"/>'),
-    cpu: svg(64, '<path d="M20 8v8M32 8v8M44 8v8M20 48v8M32 48v8M44 48v8M8 20h8M8 32h8M8 44h8M48 20h8M48 32h8M48 44h8" stroke="#64748B" stroke-width="3"/><path d="M20 15h29v29l-5 5H15V20z" fill="#0F172A" stroke="currentColor" stroke-width="3"/><path d="M26 25h13v10l-4 4H25V26z" fill="currentColor"/>'),
-    ram: svg(64, '<path d="M5 18h54v22H35v4h-6v-4H5z" fill="#0F172A" stroke="currentColor" stroke-width="3"/><path d="M12 24h9v10h-9zM27 24h9v10h-9zM43 24h9v10h-9z" fill="currentColor"/><path d="M10 45v6M17 45v6M24 45v6M40 45v6M47 45v6M54 45v6" stroke="#F59E0B" stroke-width="3"/>'),
-    sink: svg(64, '<path d="M8 46h48v8H8z" fill="currentColor"/><path d="M12 46V22M20 46V22M28 46V22M36 46V22M44 46V22M52 46V22" stroke="currentColor" stroke-width="4"/><path d="M18 16c-4-4 4-5 0-10M32 16c-4-4 4-5 0-10M46 16c-4-4 4-5 0-10" fill="none" stroke="#F59E0B" stroke-width="2.600"/>'),
-    miner: svg(64, '<path d="M8 10h48v16H8zM8 38h22v16H8z" fill="#0F172A" stroke="currentColor" stroke-width="3"/><path d="M14 18h20M14 46h9" stroke="currentColor" stroke-width="3"/><path d="M44 15h6v6h-6z" fill="#4ADE80"/><path d="M41 34h10l7 7v8l-7 7H41l-7-7v-8z" fill="#F59E0B"/><path d="M43 41h7M43 41v8h7" fill="none" stroke="#5A3503" stroke-width="3"/>'),
+    cpu: svg(64, '<path d="M20 8v8M32 8v8M44 8v8M20 48v8M32 48v8M44 48v8M8 20h8M8 32h8M8 44h8M48 20h8M48 32h8M48 44h8" stroke="#6D6F6E" stroke-width="3"/><path d="M20 15h29v29l-5 5H15V20z" fill="#191B1C" stroke="currentColor" stroke-width="3"/><path d="M26 25h13v10l-4 4H25V26z" fill="currentColor"/>'),
+    ram: svg(64, '<path d="M5 18h54v22H35v4h-6v-4H5z" fill="#191B1C" stroke="currentColor" stroke-width="3"/><path d="M12 24h9v10h-9zM27 24h9v10h-9zM43 24h9v10h-9z" fill="currentColor"/><path d="M10 45v6M17 45v6M24 45v6M40 45v6M47 45v6M54 45v6" stroke="#D9942B" stroke-width="3"/>'),
+    sink: svg(64, '<path d="M8 46h48v8H8z" fill="currentColor"/><path d="M12 46V22M20 46V22M28 46V22M36 46V22M44 46V22M52 46V22" stroke="currentColor" stroke-width="4"/><path d="M18 16c-4-4 4-5 0-10M32 16c-4-4 4-5 0-10M46 16c-4-4 4-5 0-10" fill="none" stroke="#D9942B" stroke-width="2.600"/>'),
+    miner: svg(64, '<path d="M8 10h48v16H8zM8 38h22v16H8z" fill="#191B1C" stroke="currentColor" stroke-width="3"/><path d="M14 18h20M14 46h9" stroke="currentColor" stroke-width="3"/><path d="M44 15h6v6h-6z" fill="#8FB56C"/><path d="M41 34h10l7 7v8l-7 7H41l-7-7v-8z" fill="#D9942B"/><path d="M43 41h7M43 41v8h7" fill="none" stroke="#5A3503" stroke-width="3"/>'),
     // 오버클럭 상징: 작은 고리 안에서도 윤곽만으로 구분되게(탄환 줄, 방패, 십자, 눈송이)
     rapid_fire: svg(48, '<path d="M21 6h12l9 4.500-9 4.500H21zM21 33h12l9 4.500-9 4.500H21zM17 19.500h14l10 4.500-10 4.500H17z" fill="currentColor"/><path d="M8 10.500h9M3 24h10M8 37.500h9" stroke="currentColor" stroke-width="4" opacity=".6"/>'),
     firewall: svg(48, '<path d="M24 4l17 6v13c0 11-7 17-17 21C14 40 7 34 7 23V10z" fill="currentColor" fill-opacity=".25" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M24 11v26c-7-3-11-7-11-14v-8z" fill="currentColor"/>'),
     repair: svg(48, '<path d="M17 5h14v12h12v14H31v12H17V31H5V17h12z" fill="currentColor"/>'),
     cooling: svg(48, '<g fill="none" stroke="currentColor" stroke-width="3.800" stroke-linecap="round">' + [0, 60, 120, 180, 240, 300].map(a => '<path transform="rotate(' + a + ' 24 24)" d="M24 24V4M17.500 7.500L24 13.500l6.500-6"/>').join('') + '</g>'),
-    blank: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M16 10h38v38l-6 6H10V16z" fill="none" stroke="#94A3B8" stroke-width="4"/><path d="M22 24h20M22 32h20M22 40h12" stroke="#94A3B8" stroke-width="4"/></svg>')
+    blank: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M16 10h38v38l-6 6H10V16z" fill="none" stroke="#A8A49A" stroke-width="4"/><path d="M22 24h20M22 32h20M22 40h12" stroke="#A8A49A" stroke-width="4"/></svg>')
   };
   // 제목 글자: 회로 배선처럼 각진 획으로 직접 그렸다
   const LOGO = '<svg class="logo" viewBox="-8 -4 476 112" role="img" aria-label="패킷 가드"><g fill="none" stroke-width="13" stroke-linejoin="bevel">' +
@@ -122,6 +121,9 @@
     _on(name, a) { const f = this.o.on && this.o.on[name]; return f ? f(a) : undefined; }
     _sfx(n) { this._on('sfx', n); }
     _icon(sheet, name) { let u = null; try { u = this.o.icon && this.o.icon(sheet, name); } catch (e) { u = null; } return u || I.blank; }
+    // 그림 주소와, 그림이 늦게 오면 갈아 끼울 표시
+    _pic(sheet, name) { return 'src="' + this._icon(sheet, name) + '" data-ic="' + sheet + '|' + name + '"'; }
+    art(id) { this.root.querySelectorAll('img[data-ic^="' + id + '|"]').forEach(n => { n.src = this._icon(id, n.dataset.ic.split('|')[1]); }); }
     _an(node, key, frames, ms, easing, extra) {
       if (this.rm && SHAKY[key]) return null;
       const all = node._an || (node._an = {});
@@ -144,8 +146,8 @@
       const oc = PG.OVERCLOCKS.map(o =>
         '<div class="oc" data-st="ready" data-oc="' + o.id + '"><i class="beat"></i>' +
         '<button type="button" class="plate oc-b" data-act="oc" data-id="' + o.id + '" data-tip="oc:' + o.id + '">' +
-        '<span class="ring"><span class="hf hr"><b></b></span><span class="hf hl"><b></b></span><span class="ic">' + (I[o.id] || '') + '</span></span>' +
-        '<span class="tx"><strong>' + o.name + '</strong><small>준비됨</small></span><b class="nowt">지금!</b><kbd>' + o.key + '</kbd>' + CHAIN + '<i class="fx"></i></button>' +
+        '<span class="sw"><span class="ic">' + (I[o.id] || '') + '</span></span>' +
+        '<span class="tx"><strong>' + o.name + '</strong><small>준비됨</small></span><b class="nowt">지금!</b><kbd>' + o.key + '</kbd>' + CHAIN + '<i class="gz"><i></i></i><i class="fx"></i></button>' +
         '<div class="why" role="status"></div></div>').join('');
       const ctl = (act, label, ic) => '<button type="button" class="plate ctl" data-act="' + act + '" aria-label="' + label + '"><span class="ci">' + ic + '</span><small>' + CTL_KEY[act] + '</small></button>';
       this.root.innerHTML =
@@ -167,9 +169,10 @@
         '<nav class="pg-ctl">' + ctl('speed', '배속 바꾸기', '<b class="num">1×</b>') + ctl('pause', '일시정지', I.pause) + ctl('mute', '음소거', I.sound) + ctl('debug', '디버그 정보', I.debug) + '</nav>' +
         '<div class="pg-banner" aria-live="polite"><i class="bn-bg"></i><div class="sl s1"><b></b><span></span></div><div class="sl s2" aria-hidden="true"><b></b><span></span></div><div class="sl s3" aria-hidden="true"><b></b><span></span></div></div>' +
         '<aside class="pg-debug plate" hidden><dl><dt>초당 프레임</dt><dd class="num d-f">-</dd><dt>물리 오브젝트</dt><dd class="num d-o">-</dd><dt>해상도</dt><dd class="num d-r">-</dd><dt>그래픽 장치</dt><dd class="d-g">-</dd></dl></aside>' +
+        '<div class="pg-load" role="status" hidden><span class="ld-t"></span><b class="num ld-n"></b><div class="bar ldbar"><i class="fl"></i></div></div>' +
         '<div class="pg-tip" role="tooltip"></div>';
       const q = s => this.root.querySelector(s);
-      this.lay = 'wide'; this.layer = q('.pg-layer'); this.field = q('.pg-field'); this.hudEl = q('.pg-hud'); this.ctl = q('.pg-ctl'); this.tip = q('.pg-tip'); this.dbg = q('.pg-debug'); this.strip = q('.pg-strip'); this.hintEl = q('.pg-hint'); this.foot = q('.pg-bot');
+      this.lay = 'wide'; this.loadEl = q('.pg-load'); this.layer = q('.pg-layer'); this.field = q('.pg-field'); this.hudEl = q('.pg-hud'); this.ctl = q('.pg-ctl'); this.tip = q('.pg-tip'); this.dbg = q('.pg-debug'); this.strip = q('.pg-strip'); this.hintEl = q('.pg-hint'); this.foot = q('.pg-bot');
       this.e = {
         gold: q('.g-n'), goldI: q('.gi'), float: q('.floats i'),
         wn: q('.w-n b'), wnl: q('.w-n .sl'), wt: q('.w-t'), wp: q('.w-p'), wr: q('.w-r b'), wl: q('.w-r i'), wbar: q('.wbar .fl'), wave: q('.t-wave'),
@@ -184,7 +187,7 @@
       };
       this.oc = PG.OVERCLOCKS.map(o => {
         const w = q('.oc[data-oc=' + o.id + ']'), g = s => w.querySelector(s);
-        return { id: o.id, name: o.name, w, b: g('.oc-b'), r: g('.hr b'), l: g('.hl b'), n: g('strong'), s: g('small'), fx: g('.fx'), beat: g('.beat'), why: g('.why'), chain: g('.chain'), st: 'ready', q: -1, txt: '', gl: 0, now: false, weak: false };
+        return { id: o.id, name: o.name, w, b: g('.oc-b'), g: g('.gz i'), n: g('strong'), s: g('small'), fx: g('.fx'), beat: g('.beat'), why: g('.why'), chain: g('.chain'), st: 'ready', q: -1, txt: '', gl: 0, now: false, weak: false };
       });
       this._reset();
     }
@@ -331,7 +334,7 @@
         old.inert = true; old.querySelectorAll('[data-act]').forEach(n => n.removeAttribute('data-act')); const picked = old.classList.contains('picked');
         old.classList.add('out'); this._later(() => old.remove(), picked ? 560 : 200);
       }
-      this.cur = null;
+      this.cur = null; this.loadEl.hidden = true;
       const hud = name === 'fight' || name === 'cards' || name === 'choice' || name === 'pause';
       this.hudEl.hidden = !hud; this.e.ocs.inert = name !== 'fight';
       this.e.bSpeed.hidden = this.e.bPause.hidden = !hud; this.e.bSpeed.disabled = this.e.bPause.disabled = name !== 'fight';
@@ -350,7 +353,7 @@
     _cost(id, lv) { if (PG.Save && PG.Save.cost) return PG.Save.cost(id, lv); const u = byId(PG.UPGRADES, id); return Math.round(u.base * Math.pow(u.grow, lv)); }
     _effect(id, lv) {
       if (PG.Save && PG.Save.effectText) return PG.Save.effectText(id, lv);
-      const u = byId(PG.UPGRADES, id); return u.unit.replace('{v}', Math.round(u.per * lv * 100)).replace('{g}', (u.per * lv).toFixed(1));
+      const u = byId(PG.UPGRADES, id); const v = PG.Save.effect(id, lv); return u.unit.replace('{v}', Math.round(v * 100)).replace('{g}', v.toFixed(1));
     }
     _lv(id) { return (this.save && this.save.up && this.save.up[id]) || 0; }
     _open(u) { return !this.save || !PG.Save || !PG.Save.isOpen || PG.Save.isOpen(this.save, u.id); }
@@ -367,12 +370,29 @@
       const key = (k, t) => '<li><kbd>' + k + '</kbd><span>' + t + '</span></li>';
       return el('<div class="scr s-title"><div class="rack">' +
         '<div class="ru ru-logo">' + LOGO + '<p>몰려드는 악성 트래픽을 막고 AI 코어를 지키세요.</p><p class="how">포탑은 스스로 쏩니다. <kbd>1~4</kbd> 오버클럭으로 도와주세요.<span class="t-only"> 적을 누르면 먼저 쏩니다.</span></p></div>' +
-        this._btn('start', '방어 시작', '다섯 웨이브마다 보스 · 더 갈지 고릅니다', 'big pri', true) +
+        this._btn('start', '방어 시작', this._startHint = '다섯 웨이브마다 보스 · 더 갈지 고릅니다', 'big pri', true) +
+        '<div class="ru ru-load" hidden role="status"><span class="ld-t"></span><b class="num ld-n"></b><div class="bar ldbar"><i class="fl"></i></div></div>' +
         this._btn('upgrades', '하드웨어 증설', this._shopHint(), 'big') +
         '<div class="ru ru-gold"><span class="gi">' + I.gold + '</span><span class="lab">보유 골드</span><b class="num">' + num(s.gold) + '</b>' +
         (best > 0 ? '<span class="lab rec">최고 기록 웨이브 <b class="num">' + Math.min(best, PG.WAVES.length) + '</b></span>' : '') + '</div>' +
         (off > 0 ? '<div class="ru ru-off"><i></i><span>자리를 비운 동안 채굴기가 골드 <b class="num">' + num(off) + '</b>개를 캤습니다.</span></div>' : '') +
         '</div><ul class="keys">' + key('1~4', '오버클럭') + key('클릭', '먼저 쏠 적 고르기') + key('Space', '일시정지') + key('F', '배속') + key('M', '음소거') + key('F3', '디버그') + '</ul></div>');
+    }
+
+    /* 그림 받는 진행률. 첫 화면: { ready, first, all, queued }, 전투 사이: { next }, null이면 지움. stat = { got, total, k, trouble } */
+    load(o) {
+      const mb = s => (s.got / 1048576).toFixed(1) + ' / ' + (s.total / 1048576).toFixed(1) + 'MB', pc = s => Math.floor(s.k * 100) + '%', cut = '연결이 끊겨 다시 받는 중';
+      if (!o || o.next) {
+        this.loadEl.hidden = !o; if (!o) return; const s = o.next;
+        this.loadEl.querySelector('.ld-t').textContent = s.trouble ? cut : '다음 웨이브 그림 받는 중'; this.loadEl.querySelector('.ld-n').textContent = pc(s); this.loadEl.querySelector('.fl').style.transform = SX[Math.round(clamp01(s.k) * BAR_N)]; return;
+      }
+      const row = this.cur && this.cur.querySelector('.ru-load'), b = this.cur && this.cur.querySelector('[data-act=start]'); if (!row || !b) return;
+      const s = o.ready ? o.all : o.first, done = o.ready && o.all.left === 0;
+      if (row.hidden !== done) row.hidden = done; b.classList.toggle('wait', !o.ready);
+      const h = b.querySelector('.bh'), t = o.ready ? this._startHint : o.queued ? '그림이 오면 바로 시작합니다' : '그림 받는 중 ' + pc(o.first); if (h.textContent !== t) h.textContent = t;
+      if (done) return;
+      row.querySelector('.ld-t').textContent = s.trouble ? cut : o.ready ? '뒤 웨이브의 그림을 받는 중. 시작해도 됩니다' : '전투 그림 받는 중'; row.querySelector('.ld-n').textContent = o.ready ? pc(s) : mb(s);
+      row.querySelector('.fl').style.transform = SX[Math.round(clamp01(s.k) * BAR_N)];
     }
 
     _pause(d) {
@@ -407,13 +427,13 @@
         if (i) this._later(() => { if (this.name === 'cards') this._sfx('cardShow'); }, 60 + i * 90); // 첫 장 소리는 'cards' 사건 때 난다
         return '<button type="button" class="card k-' + c.kind + '" data-act="pick" data-id="' + id + '" style="--i:' + i + '" aria-label="' + c.name + '. ' + c.desc + '. ' + c.stat + '"><span class="tilt"><span class="flip">' +
           '<span class="face front"><span class="pcb"><span class="c-top"><kbd>' + (i + 1) + '</kbd><span>' + c.top + '</span></span>' +
-          '<span class="c-ic"><img alt="" draggable="false" src="' + this._art(id) + '"></span>' +
+          '<span class="c-ic"><img alt="" draggable="false" ' + this._art(id) + '></span>' +
           '<strong>' + c.name + '</strong><span class="c-d">' + c.desc + '</span><span class="c-s">' + c.line + '</span></span><i class="pins"></i><i class="fx"></i></span>' +
           '<span class="face back"><span class="pcb"></span><i class="pins"></i></span></span></span></button>';
       }).join('');
       return el('<div class="scr s-cards"><div class="c-h"><h1>' + (offer.every(id => PG.weapon(id)) ? '무기를 하나 고르세요' : offer.some(id => PG.weapon(id)) ? '무기나 패치를 하나 고르세요' : '패치를 하나 고르세요') + '</h1>' + sub + pow + this._foes(w + 1) + '</div><div class="deck">' + html + '</div><p class="c-help k-only"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 또는 클릭</p></div>');
     }
-    _art(id) { const w = PG.weapon(id); return w ? this._icon('icons_weapons', w.sheet || id) : this._icon(PG.card(id) && PG.card(id).from ? 'icons_cards2' : 'icons_cards', id); }
+    _art(id) { const w = PG.weapon(id); return w ? this._pic('icons_weapons', w.sheet || id) : this._pic(PG.card(id) && PG.card(id).from ? 'icons_cards2' : 'icons_cards', id); }
     // 카드 앞면의 글. 무기는 역할과 약점(또는 이번에 달라지는 것), 짝이 있으면 진화를 알린다
     _face(id, sim) {
       const c = PG.card(id) || { id, kind: 'eco', name: id, desc: '', stat: '' }, own = sim && sim.arm ? sim.arm(id) : null, nm = w => PG.weapon(w).name;
@@ -434,7 +454,7 @@
       W.forEach((w, i) => w.groups.forEach(g => { if (first[g.type] === undefined) first[g.type] = i; }));
       if (!W[n]) return '';
       const now = Array.from(new Set(W[n].groups.map(g => g.type))).sort((a, b) => first[b] - first[a]), later = Object.keys(first).filter(t => first[t] > n && first[t] < this._end(n) && t !== 'root_node');
-      return '<div class="c-next"><span class="lab">다음 적</span>' + now.map(t => '<span class="foe' + (first[t] === n ? ' new' : '') + '"><img alt="" draggable="false" src="' + this._icon(PG.ENEMIES[t].sheet || t, 'move') + '">' + name(t) + (first[t] === n ? '<em>처음</em>' : '') + '</span>').join('') +
+      return '<div class="c-next"><span class="lab">다음 적</span>' + now.map(t => '<span class="foe' + (first[t] === n ? ' new' : '') + '"><img alt="" draggable="false" ' + this._pic(PG.ENEMIES[t].sheet || t, 'move') + '>' + name(t) + (first[t] === n ? '<em>처음</em>' : '') + '</span>').join('') +
         (later.length ? '<span class="later">' + later.map(t => (first[t] + 1) + '웨이브 ' + name(t)).join(' · ') + '</span>' : '') + '</div>';
     }
     _cardsReady() { return this.name === 'cards' && !this._picked && performance.now() - this._cardAt >= 350; }
@@ -469,7 +489,7 @@
     }
     _used(cards) { // 이번 판에 쓴 무기와 패치
       if (!cards || !cards.length) return '';
-      return '<div class="r-pt"><span class="lab">이번 판의 구성</span>' + cards.map(id => { const k = PG.card(id); return k ? '<span class="pt k-' + k.kind + '" data-tip="card:' + id + '" role="img" aria-label="' + k.name + '"><img alt="" src="' + this._art(id) + '"></span>' : ''; }).join('') + '</div>';
+      return '<div class="r-pt"><span class="lab">이번 판의 구성</span>' + cards.map(id => { const k = PG.card(id); return k ? '<span class="pt k-' + k.kind + '" data-tip="card:' + id + '" role="img" aria-label="' + k.name + '"><img alt="" ' + this._art(id) + '></span>' : ''; }).join('') + '</div>';
     }
     _count() { // 통계 숫자가 차례로 차오른다
       const list = Array.from(this.cur.querySelectorAll('[data-to]')), t0 = performance.now() + 260;
@@ -491,7 +511,7 @@
     _upgrades() {
       const again = this.from === 'result', ladder = n => '<i></i>'.repeat(n);
       return el('<div class="scr s-up"><div class="up-h"><h1>하드웨어 증설</h1><p>한 번 단 부품은 다음 판에도 남습니다.</p><div class="up-g"><span class="lab">보유 골드</span><span class="gi">' + I.gold + '</span><b class="num">0</b></div></div><div class="blades">' +
-        PG.UPGRADES.map((u, i) => '<div class="plate blade" data-up="' + u.id + '" style="--i:' + i + '"><span class="b-ic">' + (I[u.id] || '<img alt="" draggable="false" src="' + this._icon('icons_hardware', u.id) + '">') + '</span><div class="b-nm"><strong>' + u.name + '</strong><span>' + u.desc + '</span></div>' +
+        PG.UPGRADES.map((u, i) => '<div class="plate blade" data-up="' + u.id + '" style="--i:' + i + '"><span class="b-ic">' + (I[u.id] || '<img alt="" draggable="false" ' + this._pic('icons_hardware', u.id) + '>') + '</span><div class="b-nm"><strong>' + u.name + '</strong><span>' + u.desc + '</span></div>' +
           '<div class="b-lv"><div class="lad" role="img">' + ladder(u.max) + '</div><div class="b-ef"><span class="now"></span>' + I.arrow + '<span class="nxt"></span></div></div>' +
           '<button type="button" class="plate buy" data-act="buy" data-id="' + u.id + '"><span class="pr"></span><small></small></button><i class="fx"></i></div>').join('') +
         '</div><div class="up-f">' + this._btn('home', '처음으로', '<kbd>Esc</kbd>', '') + (again ? this._btn('restart', '다시 시작', '', 'pri', true) : this._btn('start', '방어 시작', '', 'pri', true)) + '</div></div>');
@@ -573,7 +593,7 @@
       // 코어 체력
       const core = sim.core, hp = Math.max(0, Math.ceil(core.hp - 1e-6)), max = Math.round(core.maxHp), hf = clamp01(core.hp / core.maxHp);
       if (hp !== c.hp) { c.hp = hp; e.hpN.textContent = hp; }
-      if (max !== c.max) { c.max = max; e.hpM.textContent = '/ ' + max; }
+      if (max !== c.max) { c.max = max; e.hpM.textContent = '/ ' + max; e.hp.classList.toggle('big', max >= 1000); }
       if (c.hf < 0) c.g1.v = hf;
       c.hf = this._bar(e.hfl, hf, c.hf); this._ghost(c.g1, hf, dt); c.hg = this._bar(e.hgh, c.g1.v, c.hg);
       const sh = core.shield === true || core.shield > 0;
@@ -606,7 +626,7 @@
       g.v = Math.max(v, g.v - (.08 + (g.v - v) * 3.4) * dt);
     }
     _heat(f, hot) {
-      const c = this.c, e = this.e; c.heat = this._bar(e.heatF, hot ? 1 : f, c.heat);
+      const c = this.c, e = this.e; c.heat = this._bar(e.heatF, hot ? 0 : 1 - f, c.heat); // 열화상 띠는 그대로 두고 덮개를 걷는다
       if (hot !== c.hot) { if (c.hot) this._stripOff(); c.hot = hot; e.heat.classList.toggle('hot', hot); }
       const warm = !hot && f >= .7; if (warm !== c.warm) { c.warm = warm; e.heat.classList.toggle('warm', warm); }
     }
@@ -631,8 +651,7 @@
       else if (st === 'hot') { p = s.cd > 0 && s.cdMax ? 1 - s.cd / s.cdMax : 1; t = '과열'; }
       else if (st === 'cd') { p = s.cdMax ? 1 - s.cd / s.cdMax : 0; t = sec(s.cd); }
       if (t !== o.txt) { o.txt = t; o.s.textContent = t; }
-      const q = Math.round(clamp01(p) * 180);
-      if (q !== o.q) { o.q = q; o.r.style.transform = ROT[q < 90 ? q : 90]; o.l.style.transform = ROT[q > 90 ? q - 90 : 0]; }
+      o.q = this._bar(o.g, p, o.q);
     }
     _snap(o) { // 보스가 부서지면 사슬이 가운데서 끊어져 떨어진다
       if (this.rm) return;
@@ -645,7 +664,7 @@
     }
     _arms(l) { // 전장 오른쪽 위: 지금 무기와 역할 한 줄씩
       this.e.arms.textContent = '';
-      l.forEach(t => this.e.arms.appendChild(el('<div class="arm k-' + t.def.kind + '"><img alt="" src="' + this._art(t.id) + '"><b>' + t.def.name + (t.def.kind === 'wpn' && t.lv > 1 ? ' <i>' + t.lv + '</i>' : '') + '</b><span>' + t.def.role + '</span></div>')));
+      l.forEach(t => this.e.arms.appendChild(el('<div class="arm k-' + t.def.kind + '"><img alt="" ' + this._art(t.id) + '><b>' + t.def.name + (t.def.kind === 'wpn' && t.lv > 1 ? ' <i>' + t.lv + '</i>' : '') + '</b><span>' + t.def.role + '</span></div>')));
     }
     _patches(cards) {
       const c = this.c, e = this.e, had = c.cards; c.cards = cards.length;
@@ -654,7 +673,7 @@
       e.pts.textContent = '';
       cards.forEach((id, i) => {
         const k = byId(PG.CARDS, id) || { kind: 'eco', name: id };
-        const n = el('<span class="pt k-' + k.kind + '" data-tip="card:' + id + '" data-id="' + id + '" tabindex="0" role="img" aria-label="' + k.name + '"><img alt="" draggable="false" src="' + this._art(id) + '"></span>');
+        const n = el('<span class="pt k-' + k.kind + '" data-tip="card:' + id + '" data-id="' + id + '" tabindex="0" role="img" aria-label="' + k.name + '"><img alt="" draggable="false" ' + this._art(id) + '></span>');
         if (id === 'backup_bot' && this.sim && this.sim.revived) n.classList.add('used');
         e.pts.appendChild(n); if (had >= 0 && i >= had) this._an(n, 'drop', K.drop, 420, 'ease-out', { delay: 180, fill: 'backwards' });
       });

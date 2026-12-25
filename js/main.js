@@ -16,40 +16,55 @@
     fx = new PG.Fx(); audio = new PG.Audio(); fx.hear = function (n, o) { if (sim) audio.play(n, o); }; // 구르는 파편의 쇳소리
     if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) fx.calm = true;
     fx.setFlash(save.flash || (fx.calm ? 'low' : 'full'));
-    PG.Atlas.load().then(function (a) {
-      atlas = a; R.setAtlas(a); fx.at = a; view = new PG.View(R, a, fx);
+    try {
+      if (!PG.ART_LIST) throw new Error('그림 목록이 오지 않음');
+      var a = atlas = PG.Atlas.open(function (id) { a.upload(R); ui.art(id); }); // 그림은 오는 대로 채운다. 화면은 기다리지 않고 먼저 띄운다
+      R.setAtlas(a); a._dirty = []; fx.at = a; view = new PG.View(R, a, fx);
       ui = new PG.UI($('ui'), { icon: function (s, n) { return a.icon(s, n); }, on: handlers });
       audio.setMute(!!save.mute); audio.setVolume(save.vol == null ? 0.8 : save.vol);
-      resize(); home(); $('boot').className = 'off';
+      resize(); home(); if (window.PGboot) PGboot.up = true; $('boot').className = 'off';
       last = performance.now(); raf = requestAnimationFrame(frame);
-    }).catch(fail);
+    } catch (e) { fail(e); }
+  }
+  // ---------- 그림 기다리기 ----------
+  // g번 웨이브(0부터)까지 쓰는 그림이 다 있는지. 연결이 끊겨 더 기다릴 수 없으면 임시 그림으로 채우고 이어 간다(진짜 그림은 계속 받아 오는 대로 바꾼다)
+  var loadAt = 0, queued = false;
+  function artReady(g) { var l = atlas.missing(g); if (!l.length) return true; if (!PG.Loader.stuck(g)) return false; atlas.fill(l); atlas.upload(R); l.forEach(function (id) { ui.art(id); }); return !atlas.missing(g).some(function (id) { return atlas.sheets[id].meta.radius && id !== 'elite_ring'; }); }
+  function loading(now) { // 첫 화면의 진행률. 1초에 다섯 번이면 넉넉하다
+    if (now - loadAt < 200) return; loadAt = now;
+    if (mode !== 'title') return; var ok = artReady(0), L = PG.Loader;
+    if (ok && queued) { queued = false; return start(); } if (ok && !demo) newDemo();
+    ui.load({ ready: ok, first: L.stat(0), all: L.stat(L.last()), queued: queued });
   }
   function fail(e) {
-    var b = $('boot'); b.className = ''; b.textContent = '화면을 띄우지 못했습니다. 크롬이나 엣지 최신 버전에서 열어 주세요. (' + (e && e.message || e) + ')';
+    var t = '화면을 띄우지 못했습니다. 크롬이나 엣지 최신 버전에서 열어 주세요. (' + (e && e.message || e) + ')'; if (window.PGboot) PGboot.fail(t); else $('boot').textContent = t;
     console.error(e);
   }
   // 내장 그래픽은 4K 캔버스를 화면에 올리는 값만으로도 버거워서 캔버스를 2560 폭까지만 쓴다
   function resize() {
     var f = ui.layout(), r = f.rect, port = f.lay === 'port', B = 60; // B: 벽 밖으로 더 보이는 폭(몰려오는 적이 보이게)
     R.setView(r ? { x: r.x, y: r.y, w: r.w, h: r.h, rot: port ? Math.PI / 2 : 0, boxW: 2 * (port ? C.WALL_Y : C.WALL_X) + B, boxH: 2 * (port ? C.WALL_X : C.WALL_Y) + B } : null);
-    fx.camY = r ? 0 : C.CAM_Y; fx.textK = port ? 1.7 : r ? 1.4 : 1; fx.zoom0 = r ? 1 : 0.90; /* 넓은 화면은 조금 물러나 둘레의 랙이 보이게 한다 */ fx.ux = port ? -1 : 0; fx.uy = port ? 0 : -1; compact = !!r;
-    if (mode === 'title') fx.panTo = fx.panX = compact ? 0 : -400;
+    R.body = r ? C.PHONE_BODY : 1; // 그림만 키우는 배수
+    fx.camY = r ? 0 : C.CAM_Y; fx.textK = port ? 2.3 : r ? 1.9 : Math.max(1, Math.min(1.35, 0.9 / PG.viewScale(innerWidth, innerHeight))); fx.zoom0 = 1; fx.ux = port ? -1 : 0; fx.uy = port ? 0 : -1; compact = !!r;
+    if (mode === 'title') fx.panTo = fx.panX = titlePan();
     var d = Math.min(window.devicePixelRatio || 1, R.weak ? 2 : 9), weak = /Intel|UHD|Iris|Radeon\(TM\) Graphics|Vega \d|Mali|Adreno|SwiftShader|Basic Render/i.test(R.info.gpu) && !/Arc\(TM\) [AB]\d/i.test(R.info.gpu), cap = PG.CANVAS_CAP || (weak ? 2560 : 3840);
     R.resize(innerWidth, innerHeight, Math.min(d, cap / Math.max(1, innerWidth)));
   }
 
+  function titlePan() { return compact ? 0 : -0.1875 * innerWidth / PG.viewScale(innerWidth, innerHeight); } // 첫 화면: 코어를 제목 판의 오른쪽으로
+
   // ---------- 화면 이동 ----------
   function newDemo() { // 첫 화면 뒤에서 혼자 도는 시범 전투
-    demo = new PG.Sim({ seed: seed(), up: { cpu: 1, ram: 10, sink: 0, miner: 0 }, cards: ['dual_laser', 'chain_emp', 'knockback_pulse'], wave: 2 });
+    demo = new PG.Sim({ seed: seed(), up: { cpu: 1, ram: 10, sink: 0, miner: 0 }, cards: ['dual_laser', 'chain_emp', 'knockback_pulse'], wave: artReady(2) ? 2 : 0 });
     for (var i = 0; i < 720 && demo.state === 'fight'; i++) { feedDemo(); demo.step(); demo.events.length = 0; }
   }
   // 시범 전투가 비어 보이지 않게 늘 열 마리쯤 둔다(코어는 지지 않는다)
   function feedDemo() {
     demo.core.hp = Math.max(demo.core.hp, demo.core.maxHp * 0.6);
     if (demo.enemies.length < 18 && demo.tick % 10 === 0) { var a = (Math.random() - 0.5) * 3.4; // 제목 판에 가리지 않는 오른쪽에서 온다
-      demo.spawn(['spam_bot', 'spam_bot', 'bug_worm', 'crawler', 'spam_bot', 'ddos_tank'][(Math.random() * 6) | 0], Math.cos(a) * 1050, Math.sin(a) * 640); }
+      var type = ['spam_bot', 'spam_bot', 'bug_worm', 'crawler', 'spam_bot', 'ddos_tank'][(Math.random() * 6) | 0]; demo.spawn(atlas.ready(type) ? type : 'spam_bot', Math.cos(a) * (C.WALL_X + 150), Math.sin(a) * (C.WALL_Y + 200)); }
   }
-  function home() { bank(); PG.Save.store(save); sim = null; newDemo(); fx.reset(); mode = 'title'; view.quiet = true; fx.panTo = fx.panX = compact ? 0 : -400; ui.screen('title', { save: save }); audio.music('title'); }
+  function home() { bank(); PG.Save.store(save); sim = null; queued = false; if (artReady(0)) newDemo(); else demo = null; fx.reset(); mode = 'title'; view.quiet = true; fx.panTo = fx.panX = titlePan(); ui.screen('title', { save: save }); loadAt = -1e9; loading(performance.now()); audio.music('title'); }
   function start() {
     bank(); save.offlineGold = 0; fx.reset(); view.shieldA = 0; sim = new PG.Sim({ seed: seed(), up: save.up }); demo = null; say.left = 0; told = {}; mark = 0; tapped = false; view.quiet = false; rookie = save.runs <= 1; acc = 0; wait = 0; comboBase = 0;
     mode = 'fight'; fx.panTo = 0; ui.screen('fight', {}); audio.follow(sim); audio.music('fight');
@@ -64,7 +79,7 @@
   }
 
   var handlers = {
-    start: function () { audio.unlock(); start(); },
+    start: function () { audio.unlock(); if (artReady(0)) start(); else { queued = true; loadAt = 0; if (mode !== 'title') home(), queued = true; } }, // 그림이 덜 왔으면 오는 대로 시작한다
     pick: function (id) {
       if (mode !== 'cards' || !sim.pick(id)) return;
       say.left = 0; audio.play('cardPick'); mode = 'fight'; ui.screen('fight', {}); audio.music(PG.WAVES[sim.wave].boss ? 'boss' : 'fight');
@@ -92,7 +107,7 @@
   var PENT = [0, 3, 5, 7, 10];
   function comboPitch(n) { var i = Math.min(10, Math.floor(2.6 * Math.log2(1 + Math.max(0, n - 1) / 3))); return PENT[i % 5] + 12 * Math.floor(i / 5); }
   function sfx(ev) {
-    var x = ev.x ? Math.max(-1, Math.min(1, ev.x / 960)) : 0, A = audio; if (PG.Audio.arm(A, ev, x)) return; // 무기 소리는 js/audio.js에
+    var x = ev.x ? Math.max(-1, Math.min(1, ev.x / (C.WALL_X + 60))) : 0, A = audio; if (PG.Audio.arm(A, ev, x)) return; // 무기 소리는 js/audio.js에
     switch (ev.t) {
       case 'shot': A.play(ev.kind === 'drone' ? 'shotDrone' : ev.kind === 'rail' ? 'shotRail' : 'shot', { x: x * 0.5 }); break;
       case 'hit': if (ev.kind === 'arc') { A.play('bounce', { x: x, gain: 0.7, pitch: -3 }); break; } A.play(ev.crit ? 'crit' : ev.armor ? 'armor' : 'hit', { x: x, pitch: ev.crit ? comboPitch(sim.combo) * 0.5 : 0 }); break;
@@ -164,7 +179,7 @@
     if (rookie && ev.t === 'bossSpawn') tell({ id: 'firewall', text: '붉은 탄(핑)이 쏟아지면 ' + ui.key(2) + '방화벽을 켜세요', sec: 4 }, 3);
   }
   // 전장 아래 가운데에 뜨는 안내 글에 가려질 자리인지
-  function under(b) { var down = -(b.x * view.ux + b.y * view.uy), side = Math.abs(b.x * view.uy - b.y * view.ux); return side < 420 && down > (Math.abs(view.uy) > 0.5 ? C.WALL_Y : C.WALL_X) - 260; }
+  function under(b) { var down = -(b.x * view.ux + b.y * view.uy), side = Math.abs(b.x * view.uy - b.y * view.ux); return side < C.WALL_X * 0.47 && down > (Math.abs(view.uy) > 0.5 ? C.WALL_Y : C.WALL_X) - C.WALL_Y * 0.59; }
   // 까닭마다의 안내 글. 무엇을 언제 권할지는 규칙 쪽의 sim.advise()가 정한다
   function advice(a) {
     var k = { rapid_fire: 1, firewall: 2, repair: 3, cooling: 4 }[a.id];
@@ -219,7 +234,7 @@
     raf = requestAnimationFrame(frame);
     var raw = now - last, rdt = Math.min(0.1, Math.max(0, raw / 1000)); last = now;
     if (raw > 0 && raw < 1000) { frameMs += (raw - frameMs) * 0.06; fps = 1000 / frameMs; R.frameTime(raw); fx.lite += ((R.strained() ? 0.4 : 1) - fx.lite) * 0.02; }
-    var s = sim || demo, gdt = 0;
+    loading(now); var s = sim || demo, gdt = 0;
     if (s) {
       if (mode === 'fight' && s.state === 'fight') gdt = advance(s, rdt, speed * fast, true);
       else if (mode === 'fight') { // 이기거나 진 뒤의 여운: 규칙은 멈추고 파편과 연출만 흐른다
@@ -248,7 +263,7 @@
   function flow(s, rdt) {
     if (s.state === 'fight') { wait = 0; if (ui.hint) guide(s, rdt); return; }
     wait += rdt * (noStop ? 6 : 1);
-    if (s.state === 'cards' && wait > 0.12) { mode = 'cards'; wait = 0; ui.screen('cards', { offer: s.offer, sim: s }); }
+    if (s.state === 'cards' && wait > 0.12) { if (!artReady(s.wave + 1)) { if (wait > 0.5) ui.load({ next: PG.Loader.stat(s.wave + 1) }); return; } ui.load(null); mode = 'cards'; wait = 0; ui.screen('cards', { offer: s.offer, sim: s }); }
     else if (s.state === 'choice' && wait > 0.9) { mode = 'choice'; wait = 0; bank(); ui.screen('choice', { sim: s, save: save }); audio.music('choice'); audio.play('win'); }
     else if (s.state === 'won' && wait > 1.1 || s.state === 'lost' && wait > 1.9) { wait = 0; result(); }
   }
@@ -260,7 +275,7 @@
   ['contextmenu', 'dblclick', 'gesturestart', 'selectstart', 'dragstart'].forEach(function (n) { addEventListener(n, function (e) { e.preventDefault(); }); });
   addEventListener('touchmove', function (e) { if (e.cancelable && !(e.target && e.target.type === 'range')) e.preventDefault(); }, { passive: false });
   // 그래픽이 끊기면 멈추고, 돌아오면 이어 한다
-  canvas.addEventListener('webglcontextlost', function () { if (!ui) return; handlers.pause(); $('boot').textContent = '화면을 다시 켜는 중'; $('boot').className = ''; });
+  canvas.addEventListener('webglcontextlost', function () { if (!ui) return; handlers.pause(); $('boot').querySelector('b').textContent = '화면을 다시 켜는 중'; $('boot').className = 'plain'; });
   canvas.addEventListener('webglcontextrestored', function () { if (!ui) return; $('boot').className = 'off'; resize(); last = performance.now(); });
   // 다른 탭에서 저장이 바뀌면 다시 읽어 서로 덮어쓰지 않는다
   addEventListener('storage', function (e) {
@@ -277,7 +292,7 @@
     audio.unlock(); if (mode !== 'fight' || !sim) return;
     var p = R.toWorld(e.clientX, e.clientY);
     if (compact && (Math.abs(p.x) > C.WALL_X + 90 || Math.abs(p.y) > C.WALL_Y + 90)) return; // 전장 밖(계기판)을 눌러 표적이 풀리지 않게
-    if (sim.focus(p.x, p.y, e.pointerType === 'touch' ? Math.max(34, 24 / R.viewScale()) : 34)) tapped = true; // 손가락은 지름 48px 안의 적을 잡는다
+    if (sim.focus(p.x, p.y, Math.max(34, (e.pointerType === 'touch' ? 24 : 20) / R.viewScale()))) tapped = true; // 손가락은 지름 48px 안의 적을 잡는다
   });
   addEventListener('pointerdown', function () { audio && audio.unlock(); }, { capture: true });
   addEventListener('keydown', function () { audio && audio.unlock(); }, { capture: true });

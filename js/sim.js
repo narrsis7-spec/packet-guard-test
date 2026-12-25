@@ -4,7 +4,7 @@
 
   var C = PG.C, G = PG.G, DT = C.DT, TAU = Math.PI * 2;
   var FOES = G.ENEMY | G.BOSS | G.CIPHER;
-  var N = PG.CARD_NUM;
+  var N = PG.CARD_NUM, AP = PG.APPROACH;
 
   function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
   function wrap(a) { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; }
@@ -68,11 +68,16 @@
 
   P._eff = function (id) { return PG.Save.effect(id, this.up[id]); };
   P._cdMax = function (id) { return this.ocDef[id].cd * (1 - this._eff('sink')) * (this.has.hotfix ? N.hotfix.cd : 1) * (this.has.load_balancer ? N.balancer.cd : 1) * this.rule.cd; };
+  // 영구 강화가 쌓인 만큼 적이 강해지는 배수(STAGES의 threat)
+  P.threat = function () {
+    var T = this.rule.threat; if (!T) return { hp: 1, dmg: 1 };
+    return { hp: Math.pow((1 + this._eff('cpu')) * (1 + this._eff('gpu_parallel') / 2) * (1 + this._eff('fiber_link')), T.hp), dmg: Math.pow((1 + this._eff('ram')) * (1 + this._eff('quantum_firewall')) / (1 - this._eff('ecc_memory')), T.dmg) };
+  };
   P._ev = function (e) { this.events.push(e); };
 
   // ── 능력치 ─────────────────────────────────────────────
   P.power = function () { return PG.POWER[Math.min(this.picks, PG.POWER.length - 1)]; }; // 화력 단계
-  P.damage = function () { return PG.CORE.damage * (1 + this._eff('cpu')) * this.power().dmg * (this.has.hotfix ? N.hotfix.dmg : 1); };
+  P.damage = function () { return PG.CORE.damage * (1 + this._eff('cpu')) * this.power().dmg * (this.has.hotfix ? N.hotfix.dmg : 1) * (this.arms.length ? 1 : this.rule.solo || 1); };
   // 주포와 드론에 함께 걸리는 발사 속도 배수
   P._rateMul = function () {
     return (1 + this._eff('fiber_link')) * (this.has.gpu_mining ? N.mining.fire : 1) * (this.rushT > 0 ? N.bounty.fire : 1) *
@@ -263,8 +268,8 @@
 
   // 화면 바깥 둘레의 한 점. side 0 오른쪽 1 아래 2 왼쪽 3 위
   P._edge = function (side) {
-    var X = 1000, Y = 620, s = side == null ? Math.floor(this.rand() * 4) : side, u = this.rand() * 2 - 1;
-    return { s: s, x: s === 0 ? X : s === 2 ? -X : u * 860, y: s === 1 ? Y : s === 3 ? -Y : u * 400 };
+    var X = C.WALL_X + 100, Y = C.WALL_Y + 180, s = side == null ? Math.floor(this.rand() * 4) : side, u = this.rand() * 2 - 1;
+    return { s: s, x: s === 0 ? X : s === 2 ? -X : u * (C.WALL_X - 40), y: s === 1 ? Y : s === 3 ? -Y : u * (C.WALL_Y - 40) };
   };
 
   P._stepSpawns = function () {
@@ -291,7 +296,7 @@
   P._spawn = function (type, x, y, o) {
     o = o || {};
     var d = PG.ENEMIES[type], wv = PG.WAVES[this.wave], hp = d.hp * (d.boss ? 1 : (wv.hp || 1) * (1 + (this.rand() - 0.5) * PG.HP_SPREAD));
-    var el = o.elite ? PG.ELITE[o.elite] : null; if (el) hp *= el.hp;
+    var el = o.elite ? PG.ELITE[o.elite] : null; if (el) hp *= el.hp; hp *= this.threat().hp;
     var boss = !!d.boss, cipher = !!d.block;
     var group = boss ? G.BOSS : cipher ? G.CIPHER : G.ENEMY;
     var e = {
@@ -299,7 +304,7 @@
       shield: el ? hp * el.shield : 0, chill: 0, frozen: 0, elite: o.elite || null, haste: el ? el.speed : 1, a: Math.atan2(-y, -x), born: this.time, phase: 0, focus: false,
       dead: false, dmg: d.dmg * (wv.dmg || 1), bite: 0, recoil: 0, out: 0, pend: 0,
       side: (this.rand() < 0.88 ? 1 : -1) * this.swirl, seed: this.rand() * TAU,
-      guard: 0, lunge: 0, ring: 150 + this.rand() * 130, ping: d.pingEvery ? d.pingEvery * (0.5 + this.rand() * 0.6) : 0
+      guard: 0, lunge: 0, wind: 0, ring: 150 + this.rand() * 130, ping: d.pingEvery ? d.pingEvery * (0.5 + this.rand() * 0.6) : 0
     };
     e.b = this.world.addBody({
       x: x, y: y, vx: o.vx || 0, vy: o.vy || 0, r: d.r, mass: d.mass, rest: d.rest, fric: 0.25, damp: 0.25, adamp: 2,
@@ -364,7 +369,8 @@
     this.gold += gold;
     this._ev({ t: 'kill', x: x, y: y, vx: vx, vy: vy, type: e.type, r: b.r, combo: this.combo, gold: gold, crit: e.crit, a: e.a, elite: e.elite });
     var bm = this.power().boom; // 화력 단계: 처치한 자리가 터지고, 거기 휘말려 죽은 적도 다음 순간 터진다
-    if (bm && !this.outroT && e !== this.boss) this._blasts.push({ x: x, y: y, r: bm.r * (e.elite ? PG.ELITE[e.elite].boom : 1), dmg: this.damage() * bm.mul, push: bm.push, kind: 'boom', skip: e, id: e.chainId, n: e.fuseN });
+    // 한 시체는 한 번만 터진다: 심지가 붙은 채 죽으면 연쇄 폭발만 한다
+    if (bm && !this.outroT && e !== this.boss && !(e.fuse > 0)) this._blasts.push({ x: x, y: y, r: bm.r * (e.elite ? PG.ELITE[e.elite].boom : 1), dmg: this.damage() * bm.mul, push: bm.push, kind: 'boom', skip: e, id: e.chainId, n: e.fuseN });
     if (e.fuse > 0) this._burst(e); // 심지가 다 타기 전에 죽으면 그 자리에서 터진다
     if (e.chainId || this.rule.chain) this._ignite(e);
     if (d.split && !this.outroT) {
@@ -394,7 +400,7 @@
   P._coreHit = function (dmg, x, y, src) {
     if (this.state !== 'fight' || this.outroT > 0 || this.clearT > 0) return;
     var c = this.core, blocked = c.shield > 0 || this.graceT > 0, soak;
-    dmg *= 1 - this._eff('ecc_memory');
+    dmg *= (1 - this._eff('ecc_memory')) * this.threat().dmg;
     if (!blocked && c.ward > 0) { soak = Math.min(c.ward, dmg); c.ward -= soak; dmg -= soak; if (c.ward <= 1e-9) { c.ward = 0; this._ev({ t: 'wardBreak' }); } if (dmg <= 1e-9) { this._ev({ t: 'coreHit', x: x, y: y, dmg: 0, lost: 0, hp: c.hp, blocked: true, src: src }); return; } } // 양자 방화벽
     var lost = blocked ? 0 : Math.min(c.hp, dmg), who = PG.HURT_SRC[src] || src;
     if (!blocked) { c.hp -= lost; c.hitT = 0; }
@@ -668,7 +674,7 @@
     for (i = 0; i < this.enemies.length; i++) {
       e = this.enemies[i]; b = e.b;
       e.hitT += DT; e.atkT += DT; if (e.jam > 0) e.jam -= DT;
-      if (!(Math.abs(b.x) < 1400 && Math.abs(b.y) < 1000)) this._rescue(e);
+      if (!(Math.abs(b.x) < C.WALL_X + 500 && Math.abs(b.y) < C.WALL_Y + 560)) this._rescue(e);
       if (b.inside === false || Math.abs(b.x) > C.WALL_X || Math.abs(b.y) > C.WALL_Y) { if ((e.out += DT) > 14) this._rescue(e); } else e.out = 0;
       d = hyp(b.x, b.y) || 1; ux = -b.x / d; uy = -b.y / d; gap = d - R - b.r;
       // 회전 방화벽은 밖에서 오는 적만 막는다(안에 갇혀 코어를 계속 치지 않게)
@@ -697,13 +703,16 @@
         continue;
       }
       if (this.honey && this._lured(e, sp, acc)) continue;
+      if (e.wind > 0 || e.lunge <= 0) { if (this._approach(e, ux, uy, gap, dt)) continue; if (gap > AP.near && !(e.lunge > 0)) sp *= e.type === 'fork_bomb' && e.b.inside ? AP.bomb : 1 + (AP.far - 1) * clamp((gap - AP.near) / 120, 0, 1); else if (gap < AP.near && !e.def.circle && !(e.lunge > 0)) sp *= 1 - (1 - AP.slow) * clamp((AP.near - gap) / 90, 0, 1); }
       switch (e.type) {
         case 'crawler': this._crawl(e, d, ux, uy, tx, ty, sp, acc, dt, late); continue;
         case 'bug_worm': // 꿈틀꿈틀 휘며 온다
           w = Math.sin(this.time * 4.2 * e.slow + e.seed) * clamp(gap / 160, 0.15, 1) * 1.05;
           sp *= 1 + 0.35 * Math.sin(this.time * 8.4 + e.seed);
-          this._go(e, ux, uy, w, sp, acc); break;
-        case 'ddos_tank': this._go(e, ux, uy, 0.12 * e.side, sp, acc); break;
+          if (e.lunge > 0) { e.lunge -= dt; this._go(e, ux, uy, 0, e.def.speed * e.slow * AP.dash, acc * 1.6); break; }
+          this._go(e, ux, uy, w + this._veer(e, gap), sp, acc); break;
+        case 'ddos_tank': if (e.lunge > 0) { e.lunge -= dt; this._go(e, ux, uy, 0, e.def.speed * e.slow * AP.dash, acc * 2); break; }
+          this._go(e, ux, uy, 0.12 * e.side + this._veer(e, gap), sp, acc); break;
         case 'trojan': this._trojan(e, d, ux, uy, tx, ty, sp, acc, dt); break;
         case 'fork_bomb': this._forkBomb(e, ux, uy, sp, acc, dt); break;
         case 'cryptojacker': this._jacker(e, d, ux, uy, tx, ty, sp, acc, dt); break;
@@ -712,12 +721,28 @@
           r = e.ring * (1 + this.enemies.length / 150); // 붐비면 넓게 돈다
           if (d > r + 40) { this._go(e, ux, uy, 0.28 * e.side + 0.2 * Math.sin(this.time * 1.7 + e.seed), sp, acc); break; }
           e.wait = (e.wait || 0) + dt;
-          if (e.wait > e.def.circle * (PG.WAVES[this.wave].circle || 1) * (0.4 + e.seed / TAU) * (1 - late * 0.6)) { e.wait = 0; e.lunge = 2.2; break; }
+          if (e.wait > e.def.circle * (PG.WAVES[this.wave].circle || 1) * (0.4 + e.seed / TAU) * (1 - late * 0.6)) { e.wait = 0; this._windup(e, ux, uy, AP.windup, 2.2); break; }
           w = clamp((d - r) / 60, -1, 1);
           this._steer(e, (tx + ux * w) * sp, (ty + uy * w) * sp, acc);
           e.a = turn(e.a, Math.atan2(ty + uy * 0.7, tx + ux * 0.7), 9 * dt);
       }
     }
+  };
+
+  // 달려들기 전에 움츠린다(예고). 끝나면 lunge초 동안 달려든다
+  P._windup = function (e, ux, uy, sec, lunge) {
+    e.wind = sec; e.leap = lunge; this._ev({ t: 'lungeWarn', x: e.b.x, y: e.b.y, a: Math.atan2(uy, ux), id: e.id, sec: sec, r: e.b.r, type: e.type, elite: e.elite });
+  };
+  P._veer = function (e, gap) { return AP.bend * e.side * clamp((AP.near - gap) / 120, 0, 1); }; // 코어 둘레에서 비껴 도는 각도
+  // 코어 앞에서 한 번 움츠리는 적(버그 웜, 탱커)과 벽을 넘자마자 멈칫하는 돌격 정예. true면 이번 step은 여기서 움직였다
+  P._approach = function (e, ux, uy, gap, dt) {
+    if (e.wind > 0) {
+      this._steer(e, -ux * e.def.speed * AP.back, -uy * e.def.speed * AP.back, e.def.acc * 1.5); e.a = turn(e.a, Math.atan2(uy, ux), 9 * dt);
+      if ((e.wind -= dt) <= 0) { e.wind = 0; e.lunge = e.leap; } return true;
+    }
+    if (e.elite === 'fast' && e.b.inside && !e.told) { e.told = true; this._windup(e, ux, uy, AP.elite, 0); return true; }
+    if ((e.type === 'bug_worm' || e.type === 'ddos_tank' || e.type === 'fork_bomb') && gap < (e.type === 'fork_bomb' ? AP.fork : AP.gap) && gap >= 4 && e.b.inside) { this._windup(e, ux, uy, AP.windup * (e.type === 'bug_worm' ? 1 : 1.5), e.type === 'fork_bomb' ? 2.4 : 1.6); return true; }
+    return false;
   };
 
   P._go = function (e, ux, uy, bend, sp, acc) {
@@ -731,7 +756,7 @@
     var b = e.b, out = e.def.back * (0.85 + this.rand() * 0.4), side = (this.rand() - 0.5) * 0.9;
     this._coreHit(e.dmg, -ux * this.core.r, -uy * this.core.r, e.type);
     b.vx = (-ux - uy * side) * out; b.vy = (-uy + ux * side) * out;
-    e.bite = 0.5; e.recoil = e.def.rest2 * (0.8 + this.rand() * 0.5); e.lunge = 0; e.wait = 0; e.atkT = 0;
+    e.bite = 0.5; e.recoil = e.def.rest2 * (0.8 + this.rand() * 0.5); e.lunge = 0; e.wind = 0; e.wait = 0; e.atkT = 0;
   };
 
   // 사거리에서 멈춰 옆으로 돌며 핑을 쏜다
@@ -770,7 +795,7 @@
   // ── 보스 ───────────────────────────────────────────────
   P._spawnBoss = function () {
     var s = this.rand() < 0.5 ? -1 : 1, B = PG.BOSS;
-    var e = this.boss = this._spawn('ransom_boss', s * 1130, (this.rand() - 0.5) * 300);
+    var e = this.boss = this._spawn('ransom_boss', s * (C.WALL_X + 230), (this.rand() - 0.5) * 300);
     e.atk = null; e.wind = 0; e.next = B.first; e.step = 0; e.dash = 0; e.spin = s; e.orbit = s; e.bossT = 0;
     this._ciphers(e);
     this._ev({ t: 'bossSpawn', x: e.b.x, y: e.b.y });

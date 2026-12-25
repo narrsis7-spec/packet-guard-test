@@ -33,8 +33,12 @@
 
   // ───────── 적 위에 얹는 것: 불붙은 심지, 크립토재커의 달아오름, 포크 조각의 고리 ─────────
   V.foeOver = function (e, x, y, t) {
-    var R = this.R, r = e.b.r, f, j, a;
+    var R = this.R, r = e.b.r * this.B, f, j, a;
     if (e.fuse > 0) { f = 0.6 + 0.4 * Math.sin(t * 60 + e.seed); R.glow(2, x, y, r * 1.9, 3.0, 1.1, 0.25, 0.75 * f); R.ring(2, x, y, r * 1.35, 3, 3.2, 1.8, 0.5, 0.95 * f); }
+    if (e.wind > 0) { // 달려들기 예고: 코어 쪽으로 길어지는 붉은 주황 줄. 무거운 적과 정예일수록 길고 굵다
+      j = e.elite || e.def.mass >= 8 ? 1 : 0.45; f = 1 - e.wind / (e.elite === 'fast' && !e.leap ? PG.APPROACH.elite : PG.APPROACH.windup * (e.type === 'bug_worm' ? 1 : 1.5)); a = Math.atan2(-y, -x);
+      R.line(2, x + Math.cos(a) * r, y + Math.sin(a) * r, x + Math.cos(a) * (r + 24 + 110 * j * f), y + Math.sin(a) * (r + 24 + 110 * j * f), 3 + 5 * j, 3.2, 0.9, 0.2, 0.35 + 0.55 * f);
+    }
     if (e.type === 'cryptojacker') { f = e.pull > 0 ? 1 : 0.35; R.glow(2, x, y, r * (1.0 + 0.15 * Math.sin(t * 14)), 2.6, 1.6, 0.3, 0.45 * f); }
     if (e.type === 'fork_bomb') R.glow(2, x, y, r * 1.2, 2.4, 0.9, 0.2, 0.25 + 0.15 * Math.sin(t * 8 + e.seed));
     if (e.type === 'trojan' && e.cast) for (j = 0; j < 4; j++) { a = t * 5 + j * TAU / 4; R.ring(2, x, y, r * 1.3, 4, 0.6, 1.9, 3.0, 0.9, a, a + 0.7); }
@@ -42,23 +46,23 @@
 
   // ───────── 루트킷 ─────────
   V.rootkit = function (e, k, t) {
-    var R = this.R, b = e.b, id = 'rootkit_boss', sh = this.at.sheet(id), v = this.fx.vis(e), x = lerp(b.px, b.x, k), y = lerp(b.py, b.y, k), w = b.r / sh.meta.radius, p = e.phase || 0, anim, at, s = v.s, pulse = 0.5 + 0.5 * Math.sin(t * (3 + p * 2)), i, a, em = this.at.animLen(id, 'emerge');
+    var R = this.R, b = e.b, BR = b.r * this.B, id = 'rootkit_boss', sh = this.at.sheet(id), v = this.fx.vis(e), x = lerp(b.px, b.x, k), y = lerp(b.py, b.y, k), w = BR / sh.meta.radius, p = e.phase || 0, anim, at, s = v.s, pulse = 0.5 + 0.5 * Math.sin(t * (3 + p * 2)), i, a, em = this.at.animLen(id, 'emerge');
     if (e.hidden) { // 바닥 아래로 가라앉은 그림자만 보인다
       R.sprite(0, this.at.frame(id, 'hidden', t), x, y, e.a || 0, w, w, 0.55, 0.75, 0.6, 0.42); return;
     }
     if (e.emergeT < em) { anim = 'emerge'; at = e.emergeT; } else if (e.atkT >= 0 && e.atkT < Math.max(0.6, this.at.animLen(id, 'attack'))) { anim = 'attack'; at = e.atkT; } else if (e.hitT < 0.05 && v.fc) { anim = 'hit'; at = e.hitT; } else { anim = 'move'; at = t; }
-    R.glow(0, x, y + 16, b.r * 1.7, 0, 0, 0, 0.6);
-    R.glow(2, x, y, b.r * (1.8 + 0.2 * pulse), 0.35, 0.06, 0.55, 0.30 + 0.14 * pulse);
-    R.sprite(1, this.at.frame(id, anim, at), x, y, e.a || 0, w * (1 - s), w * (1 + s), 1.4, 1.35, 1.45, 1, v.fl * v.fl * (v.fc ? 0.22 : 0.14), 1.0, 1.1, 0.9, 26);
+    R.glow(0, x, y + 16, BR * 1.7, 0, 0, 0, 0.6);
+    R.glow(2, x, y, BR * (1.8 + 0.2 * pulse), 0.35, 0.06, 0.55, 0.30 + 0.14 * pulse);
+    R.sprite(1, this.at.frame(id, anim, at), x, y, e.a || 0, w * (1 - s), w * (1 + s), 1.4, 1.35, 1.45, 1, v.fl * v.fl * (v.fc ? 0.22 : 0.14), 1.0, 1.1, 0.9, 34);
     R.light(x, y, 420, 0.5 + 0.2 * pulse, 0.22, 0.85);
-    for (i = 0; i < 3 + p; i++) { a = t * (0.4 + p * 0.3) * (i % 2 ? -1 : 1) + i * 1.9; R.ring(2, x, y, b.r * 1.16 + i * 7, 2.6, 1.2, 0.35, 2.4, 0.55, a, a + 0.9); }
+    for (i = 0; i < 3 + p; i++) { a = t * (0.4 + p * 0.3) * (i % 2 ? -1 : 1) + i * 1.9; R.ring(2, x, y, BR * 1.16 + i * 7, 2.6, 1.2, 0.35, 2.4, 0.55, a, a + 0.9); }
     if (e.exposed > 0) { // 드러난 동안은 더 아프다: 초록 과녁과 줄어드는 고리
-      R.glow(2, x, y, b.r * 0.9, 0.5, 2.6, 0.9, 0.4 + 0.2 * Math.sin(t * 12)); this.weak(x, y, b.r * 0.8, t);
-      R.ring(2, x, y, b.r * 1.5, 7, 0.7, 3.0, 1.2, 0.95, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(e.exposed / PG.ROOTKIT.exposed, 0, 1));
+      R.glow(2, x, y, BR * 0.9, 0.5, 2.6, 0.9, 0.4 + 0.2 * Math.sin(t * 12)); this.weak(x, y, BR * 0.8, t);
+      R.ring(2, x, y, BR * 1.5, 7, 0.7, 3.0, 1.2, 0.95, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(e.exposed / PG.ROOTKIT.exposed, 0, 1));
     }
-    if (this.zero) this.weak(x, y, b.r * 0.62, t);
+    if (this.zero) this.weak(x, y, BR * 0.62, t);
     if (this.status) this.status(e, x, y, t);
-    if (e.focus) this.reticle(x, y, b.r * 1.4, t);
+    if (e.focus) this.reticle(x, y, BR * 1.4, t);
   };
 
   // ───────── 사건 → 이펙트. main이 사건마다 부른다 ─────────
@@ -68,13 +72,15 @@
       case 'chainLink': // 불이 옮겨붙는 줄
         if (this.nicks.length < 60) { a = Math.atan2(ev.y2 - ev.y, ev.x2 - ev.x); this.sparks(ev.x, ev.y, a, 0.12, 5, 500, 1100, 3.2, 1.5, 0.35, 0.16); }
         this.flare(ev.x2, ev.y2, 70, 0.1, 3.2, 1.6, 0.4, 0.8, 0.4); break;
-      case 'chainBoom': // 단계가 깊을수록 붉은 주황에서 흰빛으로 뜨거워진다
+      case 'chainBoom': // 단계가 깊을수록 붉은 주황에서 노란빛으로 뜨거워진다
         n = Math.min(1, (ev.n - 1) / 5);
-        o = this.ring(ev.x, ev.y, 14, ev.r * 1.15, 0.30, 15, 3.0, 0.8 + n * 1.4, 0.2 + n * 1.6, 0.9); o.nz = 2; if (this.booms.length < 6) o.sh = 0.35;
-        this.fire(ev.x, ev.y, 5, ev.r * 0.42, 200, 0.42, [3.2, 1.1 + n, 0.35 + n * 1.2], 1);
+        o = this.ring(ev.x, ev.y, 14, ev.r * 1.15, 0.30, 15, 2.6, 0.8 + n * 0.8, 0.2 + n * 0.6, 0.75); o.nz = 2; if (this.booms.length < 6) o.sh = 0.35;
+        this.fire(ev.x, ev.y, 3, ev.r * 0.38, 240, 0.34, [2.5, 0.95 + n * 0.5, 0.22 + n * 0.35], 1, 0.3 + 0.35 * this.dazzle(0.25)); // 이어 터질수록 옅게
         this.sparks(ev.x, ev.y, 0, Math.PI, 9, 220, 700, 3.0, 1.4 + n * 0.8, 0.5 + n, 0.3);
-        this.light(ev.x, ev.y, ev.r * 3, 0.28, 2.2, 0.9 + n * 0.6, 0.3 + n * 0.8); this.shake(0.05 + 0.03 * n);
+        this.light(ev.x, ev.y, ev.r * 3, 0.28, 1.2, 0.5 + n * 0.3, 0.16 + n * 0.3); this.shake(0.05 + 0.03 * n);
         break;
+      case 'grounded': o = this.ring(ev.x, ev.y, ev.r * 0.8, ev.r * 1.35, 0.3, 6, 1.4, 1.5, 1.7, 0.8); o.nz = 2; break; // 전기 내성이 다 찼음
+      case 'prismVent': this.flare(ev.x, ev.y, 60, 0.3, 2.6, 0.9, 0.4, 0.7, 0.3); this.sparks(ev.x, ev.y, -Math.PI / 2, 0.7, 8, 60, 220, 2.6, 1.2, 0.5, 0.5); break; // 방전 레이저가 식으려고 꺼짐
       case 'chainEnd':
         if (ev.n < 10) break;
         this.pops.push({ x: ev.x, y: ev.y - 30, vx: 0, vy: -46, t: 0, str: '연쇄 ' + ev.n, val: ev.n, size: Math.min(64, 30 + ev.n * 0.5), rot: 0, vr: 0, r: 1.6, gg: 0.9, b: 0.25, d: 1.1, crit: true });
@@ -103,7 +109,7 @@
         this.fire(ev.x, ev.y, ev.traced ? 4 : 12, ev.traced ? 40 : 80, 420, ev.traced ? 0.35 : 0.7, ev.traced ? [0.4, 1.3, 0.5] : [2.4, 0.5, 2.2], 1); this.shake(ev.traced ? 0.4 : 0.75); this.glitch = 0.7; if (!ev.traced) this.hitstop(50, true);
         this.sparks(ev.x, ev.y, 0, Math.PI, 40, 260, 1000, ev.traced ? 1 : 2.6, ev.traced ? 2.8 : 0.7, ev.traced ? 1.2 : 2.4, 0.6);
         break;
-      case 'advance': this.pulse = 1; this.pulseCol = [0.1, 1.0, 0.75]; this.shake(0.3); break;
+      case 'advance': this.pulse = 1; this.pulseCol = [0.75, 0.5, 0.18]; this.shake(0.3); break;
     }
   };
 })(globalThis.PG = globalThis.PG || {});

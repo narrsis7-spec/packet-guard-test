@@ -7,10 +7,10 @@
   var V = PG.View.prototype, F = PG.Fx.prototype, K = PG.Fx.K, TAU = Math.PI * 2, A = PG.ARM, rnd = Math.random;
   function lerp(a, b, k) { return a + (b - a) * k; }
   function rr(a, b) { return a + (b - a) * rnd(); }
-  var COL = { weapon_railgun: [0.7, 1.5, 3], weapon_laser: [3, 0.42, 0.3], weapon_plasma_shotgun: [2.6, 0.6, 2.7], weapon_chain_lightning: [1.7, 1.1, 3.4], weapon_homing_missile: [3, 1.35, 0.25], weapon_cryo_cannon: [0.9, 2.1, 3], weapon_emp_cannon: [0.3, 2.7, 1.9],
-    evo_shatter_rail: [1.3, 2.6, 3.2], evo_arc_storm: [2.0, 1.0, 3.4], evo_plasma_swarm: [3, 0.8, 1.7], evo_arc_laser: [3, 0.9, 2.2] };
+  var COL = { weapon_railgun: [1.3, 1.6, 2.1], weapon_laser: [3, 0.42, 0.3], weapon_plasma_shotgun: [2.6, 0.85, 0.8], weapon_chain_lightning: [1.6, 1.6, 2.4], weapon_homing_missile: [3, 1.35, 0.25], weapon_cryo_cannon: [0.9, 2.1, 3], weapon_emp_cannon: [1.1, 1.8, 1.7],
+    evo_shatter_rail: [1.5, 2.0, 2.4], evo_arc_storm: [1.8, 1.5, 2.4], evo_plasma_swarm: [2.8, 0.9, 0.6], evo_arc_laser: [2.8, 1.0, 0.8] };
   PG.ARM_COL = COL;
-  var ARC = [1.9, 1.4, 3.4], ICE = [0.6, 0.95, 1];
+  var ARC = [1.7, 1.7, 2.5], ICE = [0.6, 0.95, 1];
   // 피해 종류 → 색
   var BY = { railgun: COL.weapon_railgun, laser: COL.weapon_laser, plasma: COL.weapon_plasma_shotgun, zap: COL.weapon_chain_lightning, missile: COL.weapon_homing_missile, frost: COL.weapon_cryo_cannon, ice: COL.weapon_cryo_cannon, empfield: COL.weapon_emp_cannon, burn: [3, 0.8, 1.2] };
   var TICK = { laser: 1, frost: 1, burn: 1 }; // 잇달아 들어오는 피해
@@ -28,15 +28,15 @@
     if (e) { a = this.vis(e); a.fl = Math.max(a.fl, TICK[ev.kind] ? 0.3 : 1); a.fc = 0; if (!TICK[ev.kind] && ev.type !== 'ransom_boss') this.squash(e, ev.type === 'ddos_tank' ? 0.14 : 0.26, Math.atan2(ev.ny, ev.nx)); }
     if (ev.kind === 'railgun') { // 꿰뚫고 나간 쪽으로 길게 튄다
       a = Math.atan2(-ev.ny, -ev.nx); jet(this, ev.x, ev.y, a, few ? 70 : 150, 13, 0.16, c, 0.95);
-      if (!few) { this.sparks(ev.x, ev.y, a, 0.22, 9, 420, 1100, 1.6, 2.2, 3.4, 0.26); this.flare(ev.x, ev.y, 54, 0.1, 1.6, 2.2, 3.4, 0.9, 0.8, a); }
+      if (!few) { this.sparks(ev.x, ev.y, a, 0.22, 9, 420, 1100, 1.6, 1.9, 2.4, 0.26); this.flare(ev.x, ev.y, 54, 0.1, 1.6, 1.9, 2.4, 0.9, 0.8, a); }
     } else if (ev.kind === 'plasma') { // 철퍽 달라붙는 덩어리
       if (!few) { this.fire(ev.x, ev.y, 2, 24, 60, 0.36, c, 0.75, 0.9); a = this.ring(ev.x, ev.y, 4, 34, 0.18, 8, c[0], c[1], c[2], 0.85); a.nz = 1 + rnd() * 6; }
       this.sparks(ev.x, ev.y, Math.atan2(-ev.ny, -ev.nx), 0.6, 3, 120, 380, c[0], c[1], c[2], 0.22);
-    } else if (ev.kind === 'zap') { if (!few) this.sparks(ev.x, ev.y, 0, Math.PI, 4, 160, 460, 1.9, 1.5, 3.4, 0.2); }
+    } else if (ev.kind === 'zap') { if (!few) this.sparks(ev.x, ev.y, 0, Math.PI, 4, 160, 460, 1.7, 1.7, 2.5, 0.2); }
     else if (ev.kind === 'missile') { if (!few) this.sparks(ev.x, ev.y, 0, Math.PI, 5, 180, 520, 3, 1.6, 0.4, 0.28); }
     else if (ev.kind === 'frost') { if (rnd() < 0.3 && !few) flake(this, ev.x, ev.y, 60, rr(7, 11), 0.5); }
     else if (ev.kind === 'burn') { if (rnd() < 0.6 && !few) lift(this, this.add(K.EMBER, ev.x, ev.y, rr(-30, 30), rr(-30, 30), 0.4, 7, 1, 3, 0.9, 0.9, 0.9, 2), 60); }
-    else if (ev.kind === 'empfield') { this.zap(ev.x, ev.y, 26, 0.55, [0.5, 2.8, 2.0]); for (i = 0; i < 3 && !few; i++) this.add(K.PIXEL, ev.x + rr(-14, 14), ev.y + rr(-14, 14), rr(-60, 60), rr(-60, 60), rr(0.25, 0.5), rr(5, 9), 1, 0.4, 2.7, 1.9, 1, 3).w = 0; }
+    else if (ev.kind === 'empfield') { this.zap(ev.x, ev.y, 26, 0.55, [1.1, 1.8, 1.7]); for (i = 0; i < 3 && !few; i++) this.add(K.PIXEL, ev.x + rr(-14, 14), ev.y + rr(-14, 14), rr(-60, 60), rr(-60, 60), rr(0.25, 0.5), rr(5, 9), 1, 1.1, 1.8, 1.7, 1, 3).w = 0; }
     if (ev.crit && !TICK[ev.kind]) { if (!few) this.flare(ev.x, ev.y, 78, 0.12, 3.0, 1.9, 0.6, 0.8 * this.dazzle(0.08), 1); this.hitstop(24); }
     this.number(ev, e, c);
     return true;
@@ -52,14 +52,14 @@
       for (i = 0; i < 6; i++) flake(this, x, y, rr(80, 260), rr(9, 18), rr(0.4, 0.9));
       this.sparks(x, y, 0, Math.PI, 10, 180, 560, 1.4, 2.4, 3.2, 0.36); mist(this, x, y, 0, 0, 0.6, 18, 52, [0.6, 1.0, 1.4], 0.4); this.flare(x, y, 60, 0.12, 1.4, 2.5, 3.2, 0.3 + 0.6 * z, 1);
     } else if (m.k === 'zap') { // 새까맣게 타고 몇 번 더 지직거린다
-      this.flare(x, y, 72, 0.12, 2.0, 1.5, 3.6, 0.3 + 0.6 * z, 0.9); this.zap(x, y, 40, 0.6, [2.0, 1.4, 3.4]); this.sparks(x, y, 0, Math.PI, 9, 200, 620, 2.0, 1.4, 3.4, 0.3); mist(this, x, y, 0, -20, 0.8, 14, 40, [0.25, 0.2, 0.35], 0.6);
+      this.flare(x, y, 72, 0.12, 1.8, 1.8, 2.5, 0.3 + 0.6 * z, 0.9); this.zap(x, y, 40, 0.6, [1.7, 1.7, 2.5]); this.sparks(x, y, 0, Math.PI, 9, 200, 620, 1.7, 1.7, 2.5, 0.3); mist(this, x, y, 0, -20, 0.8, 14, 40, [0.25, 0.24, 0.28], 0.6);
     } else if (m.k === 'laser') { // 녹아 흘러내린다
       for (i = 0; i < 12; i++) this.add(K.EMBER, x, y, rr(-150, 150), rr(-150, 150), rr(0.5, 1.1), rr(6, 11), 1, 3, rr(0.6, 1.4), 0.15, 1, 3.2); this.fire(x, y, 2, 24, 30, 0.45, [3, 0.7, 0.15], 0.9, 0.8); this.decal(x, y, 30, [1, 0.4, 0.1]);
-    } else if (m.k === 'plasma') { // 분홍 덩어리로 터져 밀려난다
+    } else if (m.k === 'plasma') { // 달아오른 덩어리로 터져 밀려난다
       this.fire(x + Math.cos(m.a) * 10, y + Math.sin(m.a) * 10, 4, 34, 150, 0.45, c, 0.8); this.sparks(x, y, m.a, 0.7, 9, 220, 700, c[0], c[1], c[2], 0.32); i = this.ring(x, y, 8, 58, 0.24, 9, c[0], c[1], c[2], 0.8); i.nz = 2;
     } else if (m.k === 'empfield') { // 네모 조각으로 꺼진다
-      for (i = 0; i < 14; i++) lift(this, this.add(K.PIXEL, x + rr(-16, 16), y + rr(-16, 16), rr(-40, 40), rr(-40, 40), rr(0.35, 0.8), rr(5, 10), 1, 0.4, 2.6, 1.8, 1, 1.5), rr(10, 120)).w = 0; this.ring(x, y, 30, 4, 0.22, 5, 0.4, 2.6, 1.8, 0.9);
-    } else { jet(this, x, y, m.a, 170, 24, 0.2, c, 1); this.sparks(x, y, m.a, 0.34, 16, 380, 1250, 1.3, 2.0, 3.4, 0.36); this.flare(x, y, 80, 0.1, 1.5, 2.1, 3.4, 0.3 + 0.6 * z, 0.8, m.a); this.fire(x, y, 1, 26, 40, 0.3, [1.2, 1.6, 2.8], 0.8, 0.7); } // 레일건: 뚫린 쪽으로 쏟아진다
+      for (i = 0; i < 14; i++) lift(this, this.add(K.PIXEL, x + rr(-16, 16), y + rr(-16, 16), rr(-40, 40), rr(-40, 40), rr(0.35, 0.8), rr(5, 10), 1, 1.1, 1.8, 1.7, 1, 1.5), rr(10, 120)).w = 0; this.ring(x, y, 30, 4, 0.22, 5, 1.1, 1.8, 1.7, 0.9);
+    } else { jet(this, x, y, m.a, 170, 24, 0.2, c, 1); this.sparks(x, y, m.a, 0.34, 16, 380, 1250, 1.5, 1.8, 2.3, 0.36); this.flare(x, y, 80, 0.1, 1.6, 1.9, 2.4, 0.3 + 0.6 * z, 0.8, m.a); this.fire(x, y, 1, 26, 40, 0.3, [1.5, 1.5, 1.7], 0.8, 0.7); } // 레일건: 뚫린 쪽으로 쏟아진다
     return true;
   };
   // 처치 폭발(boom)에 무기 색을 입힌다
@@ -76,11 +76,11 @@
         for (i = 60; i < d; i += 120 / f.lite) f.hoop(ev.x + ca * i, ev.y + sa * i, 5, rr(26, 40), rr(0.28, 0.42), 3.4, c[0], c[1], c[2], 0.75);
         for (i = 90; i < d; i += 260) f.light(ev.x + ca * i, ev.y + sa * i, 250, 0.3, c[0] * 0.2 * z, c[1] * 0.2 * z, c[2] * 0.2 * z);
         if (Math.hypot(ev.x, ev.y) < 200) { // 포구: 뒤로 크게 밀리고 옆으로 가스가 샌다
-          x = ev.x + ca * 34; y = ev.y + sa * 34; jet(f, x, y, a, 230, 30, 0.14, c, 1); f.flare(x, y, 150, 0.13, 1.6, 2.2, 3.4, 0.4 + 0.5 * z, 1, a); for (i = -1; i < 2; i += 2) jet(f, x, y, a + i * 1.9, 78, 15, 0.16, c, 0.9);
+          x = ev.x + ca * 34; y = ev.y + sa * 34; jet(f, x, y, a, 230, 30, 0.14, c, 1); f.flare(x, y, 150, 0.13, 1.6, 1.9, 2.4, 0.4 + 0.5 * z, 1, a); for (i = -1; i < 2; i += 2) jet(f, x, y, a + i * 1.9, 78, 15, 0.16, c, 0.9);
           for (i = 0; i < 4; i++) mist(f, x, y, -ca * rr(20, 90) + rr(-50, 50), -sa * rr(20, 90) + rr(-50, 50), 0.7, 12, 38, [0.5, 0.65, 0.85], 0.35);
           f.kick(-ca * 520, -sa * 520); f.shake(0.24); f.jolt(a, 0.6); f.zoomPunch(0.14); f.shell(ev.x - ca * 14, ev.y - sa * 14, a, 15); if (ev.n > 3) f.hitstop(36);
         }
-        f.flare(ev.x2, ev.y2, 90, 0.16, 1.6, 2.2, 3.4, 0.3 + 0.6 * z, 0.7); f.sparks(ev.x2, ev.y2, a + Math.PI, 1.0, 18, 220, 800, 1.4, 2.2, 3.4, 0.4); f.decal(ev.x2, ev.y2, 46, [0.4, 0.7, 1]); // 벽에 박힌 자리
+        f.flare(ev.x2, ev.y2, 90, 0.16, 1.6, 1.9, 2.4, 0.3 + 0.6 * z, 0.7); f.sparks(ev.x2, ev.y2, a + Math.PI, 1.0, 18, 220, 800, 1.6, 1.9, 2.4, 0.4); f.decal(ev.x2, ev.y2, 46, [0.7, 0.75, 0.85]); // 벽에 박힌 자리
         if (evo) for (i = 50; i < d; i += 52 / f.lite) { k = rnd() < 0.5 ? 1 : -1; x = ev.x + ca * i; y = ev.y + sa * i; f.wait = i / 5200; f.spike(x, y, a + k * rr(0.7, 1.5), rr(26, 62), rr(0.5, 0.9)); f.wait = 0; if (rnd() < 0.5) flake(f, x, y, rr(20, 90), rr(9, 16), rr(0.6, 1.2)); if (rnd() < 0.3) mist(f, x, y, rr(-20, 20), rr(-20, 20), 0.9, 18, 52, [0.6, 1, 1.4], 0.3); }
         break;
       case 'laserOn': o = this.armOf(ev.id); c = COL[ev.id]; f.flare(ev.x + Math.cos(o.a) * 30, ev.y + Math.sin(o.a) * 30, 70, 0.14, c[0], c[1], c[2], 0.9, 0.6); break;
@@ -97,21 +97,21 @@
         if (evo) { for (i = 1; i < n; i++) f.zap(ev.pts[i * 2], ev.pts[i * 2 + 1], 22, 0.22, c); break; }
         f.flare(ev.pts[0], ev.pts[1], 70, 0.12, c[0], c[1], c[2], 0.9, 0.6);
         for (i = 1; i < n; i++) { // 옮겨 간 자리마다 차례로 번쩍인다
-          x = ev.pts[i * 2]; y = ev.pts[i * 2 + 1]; f.wait = k * (i - 1); f.flare(x, y, 74, 0.13, 2.0, 1.4, 3.6, 0.3 + 0.6 * z, 0.9); f.zap(x, y, 34, 0.45, ARC); if (i % 2) f.light(x, y, 230, 0.24, 0.9 * z, 0.6 * z, 1.9 * z); o = f.ring(x, y, 4, 40, 0.2, 5, c[0], c[1], c[2], 0.8); o.nz = 1 + i;
+          x = ev.pts[i * 2]; y = ev.pts[i * 2 + 1]; f.wait = k * (i - 1); f.flare(x, y, 74, 0.13, 1.8, 1.8, 2.5, 0.3 + 0.6 * z, 0.9); f.zap(x, y, 34, 0.45, ARC); if (i % 2) f.light(x, y, 230, 0.24, 0.9 * z, 0.9 * z, 1.35 * z); o = f.ring(x, y, 4, 40, 0.2, 5, c[0], c[1], c[2], 0.8); o.nz = 1 + i;
         } f.wait = 0;
         f.shake(0.05); break;
       case 'stormTick':
         c = COL.evo_arc_storm; z = f.dazzle(0.08);
-        for (i = 0; i < ev.pts.length; i += 2) { a = rnd() * TAU; d = ev.r * rr(0.2, 0.75); f.wait = rr(0, 0.08); f.chainArc([ev.x + Math.cos(a) * d, ev.y + Math.sin(a) * d, ev.pts[i], ev.pts[i + 1]], c, 9, 0, 0.2); f.wait = 0; f.zap(ev.pts[i], ev.pts[i + 1], 28, 0.3, c); if (i < 4) f.flare(ev.pts[i], ev.pts[i + 1], 58, 0.12, 2.2, 1.5, 3.6, 0.2 + 0.5 * z, 0.9); }
+        for (i = 0; i < ev.pts.length; i += 2) { a = rnd() * TAU; d = ev.r * rr(0.2, 0.75); f.wait = rr(0, 0.08); f.chainArc([ev.x + Math.cos(a) * d, ev.y + Math.sin(a) * d, ev.pts[i], ev.pts[i + 1]], c, 9, 0, 0.2); f.wait = 0; f.zap(ev.pts[i], ev.pts[i + 1], 28, 0.3, c); if (i < 4) f.flare(ev.pts[i], ev.pts[i + 1], 58, 0.12, 1.9, 1.8, 2.5, 0.2 + 0.5 * z, 0.9); }
         break;
       case 'missile':
         evo = ev.mode === 'swarm'; c = COL[evo ? 'evo_plasma_swarm' : 'weapon_homing_missile']; a = ev.a + Math.PI; x = ev.x + Math.cos(ev.a) * 20; y = ev.y + Math.sin(ev.a) * 20; if (ev.kid) break;
-        jet(f, x, y, a, 70, 18, 0.14, c, 0.9); f.flare(x, y, 40, 0.09, c[0], c[1], c[2], 0.8, 0.3); for (i = 0; i < 3; i++) mist(f, x, y, Math.cos(a) * rr(60, 200) + rr(-30, 30), Math.sin(a) * rr(60, 200) + rr(-30, 30), rr(0.5, 0.9), 9, 32, evo ? [0.8, 0.3, 0.7] : [0.55, 0.55, 0.6], 0.5);
+        jet(f, x, y, a, 70, 18, 0.14, c, 0.9); f.flare(x, y, 40, 0.09, c[0], c[1], c[2], 0.8, 0.3); for (i = 0; i < 3; i++) mist(f, x, y, Math.cos(a) * rr(60, 200) + rr(-30, 30), Math.sin(a) * rr(60, 200) + rr(-30, 30), rr(0.5, 0.9), 9, 32, evo ? [0.6, 0.42, 0.38] : [0.55, 0.55, 0.6], 0.5);
         f.kick(-Math.cos(ev.a) * 60, -Math.sin(ev.a) * 60); break;
       case 'missileHit':
         n = this.armHits = (this.armHits || 0) + 1; evo = ev.mode === 'swarm'; c = COL[evo ? 'evo_plasma_swarm' : 'weapon_homing_missile']; k = ev.kid ? 0.6 : 1; x = ev.x; y = ev.y; z = f.dazzle(0.25 * k);
         o = f.ring(x, y, 8, ev.r * 1.1 * k, 0.24, 9 * k, c[0], c[1], c[2], 0.9); if (evo) o.nz = 2; if (n > 7) break;
-        f.fire(x, y, evo ? 3 : 4, ev.r * 0.55 * k, 120, 0.42, evo ? [2.8, 0.7, 1.9] : [3, 1.2, 0.2], 1); f.flare(x, y, ev.r * 1.25 * k, 0.11, c[0], c[1], c[2], 0.3 + 0.6 * z, 0.6); f.sparks(x, y, 0, Math.PI, 10, 240, 700, c[0], c[1], c[2], 0.32);
+        f.fire(x, y, evo ? 3 : 4, ev.r * 0.55 * k, 120, 0.42, evo ? [2.8, 0.9, 0.5] : [3, 1.2, 0.2], 1); f.flare(x, y, ev.r * 1.25 * k, 0.11, c[0], c[1], c[2], 0.3 + 0.6 * z, 0.6); f.sparks(x, y, 0, Math.PI, 10, 240, 700, c[0], c[1], c[2], 0.32);
         if (!evo) for (i = 0; i < 3; i++) mist(f, x, y, rr(-60, 60), rr(-60, 60), rr(0.7, 1.2), 20 * k, 58 * k, [0.4, 0.38, 0.38], 0.45); // 검은 연기가 남는다
         f.decal(x, y, 40 * k, c); f.light(x, y, ev.r * 3.4 * k, 0.26, c[0] * 0.55 * z, c[1] * 0.55 * z, c[2] * 0.55 * z); f.shake(0.07 * k); f.push(Math.atan2(y, x), 60 * k); f.shove(x, y, ev.r * 1.5, 260 * k); break;
       case 'missileEnd': f.fire(ev.x, ev.y, 1, 18, 30, 0.3, [2.4, 1, 0.2], 0.8, 0.6); break;
@@ -124,7 +124,7 @@
       case 'frostBurst': f.frostBurst(ev.x, ev.y, ev.r); break;
       case 'empShell': c = COL[ev.evo ? 'evo_arc_storm' : 'weapon_emp_cannon']; o = f.ring(ev.x, ev.y, 10, 62, 0.24, 9, c[0], c[1], c[2], 0.9); o.nz = 2; f.flare(ev.x, ev.y, 60, 0.12, c[0], c[1], c[2], 0.9, 0.3); f.kick((ev.x - ev.x2) * 0.25, (ev.y - ev.y2) * 0.25); break;
       case 'field':
-        if (ev.kind === 'burn') { f.decal(ev.x, ev.y, ev.r * 0.7, [1, 0.35, 0.5]); break; }
+        if (ev.kind === 'burn') { f.decal(ev.x, ev.y, ev.r * 0.7, [1, 0.4, 0.2]); break; }
         f.empField(ev.x, ev.y, ev.r, COL[ev.kind === 'storm' ? 'evo_arc_storm' : 'weapon_emp_cannon']); break;
       case 'fieldEnd': if (ev.kind !== 'burn') { c = COL[ev.kind === 'storm' ? 'evo_arc_storm' : 'weapon_emp_cannon']; f.ring(ev.x, ev.y, ev.r, ev.r * 0.6, 0.3, 5, c[0], c[1], c[2], 0.6); } break;
       case 'shieldBreak': // 육각 막이 조각나 흩어진다
@@ -145,20 +145,20 @@
     this.armSim = sim; this.armDt = dt = Math.max(0, Math.min(0.05, t - (this.armT === undefined ? t : this.armT))); this.armT = t; this.armHits = 0; fx.armN = fx.killN = 0; fx.kills.length = 0;
     for (i = 0; i < l.length; i++) {
       f = l[i]; q = Math.max(0, Math.min(1, (f.dur - f.t) / 0.4, f.t / 0.1)); c = COL[f.kind === 'emp' ? 'weapon_emp_cannon' : f.kind === 'storm' ? 'evo_arc_storm' : 'evo_plasma_swarm'];
-      if (f.kind === 'burn') { // 분홍 불길: 바닥이 달아오르고 불꽃이 핀다
-        R.scorch(f.x, f.y, f.r * 1.25, (f.n * 0.37) % 1, 0.9 * q, 3, 0.9, 1.1, 0.8 * q); R.glow(0, f.x, f.y, f.r * 1.1, c[0] * 0.16, c[1] * 0.12, c[2] * 0.14, 0.7 * q); if (i < 8) R.light(f.x, f.y, f.r * 1.8, 0.6 * q, 0.2 * q, 0.3 * q);
-        for (f._e = (f._e || 0) + dt * 26 * fx.lite / Math.max(1, l.length / 4); f._e > 1; f._e--) { a = rnd() * TAU; s = f.r * 0.85 * Math.sqrt(rnd()); lift(fx, fx.add(K.PUFF, f.x + Math.cos(a) * s, f.y + Math.sin(a) * s, rr(-10, 10), rr(-10, 10), rr(0.3, 0.55), rr(9, 15), rr(18, 26), 2.8, 0.75, 1.2, 0.7 * q, 1), 32); if (rnd() < 0.3) lift(fx, fx.add(K.EMBER, f.x + Math.cos(a) * s, f.y + Math.sin(a) * s, rr(-20, 20), rr(-20, 20), rr(0.4, 0.8), 6, 1, 3, 0.9, 1.2, 0.9, 1), 90); }
+      if (f.kind === 'burn') { // 불길: 바닥이 달아오르고 불꽃이 핀다
+        R.scorch(f.x, f.y, f.r * 1.25, (f.n * 0.37) % 1, 0.9 * q, 3, 0.9, 0.35, 0.8 * q); R.glow(0, f.x, f.y, f.r * 1.1, c[0] * 0.16, c[1] * 0.12, c[2] * 0.14, 0.7 * q); if (i < 8) R.light(f.x, f.y, f.r * 1.8, 0.6 * q, 0.24 * q, 0.1 * q);
+        for (f._e = (f._e || 0) + dt * 26 * fx.lite / Math.max(1, l.length / 4); f._e > 1; f._e--) { a = rnd() * TAU; s = f.r * 0.85 * Math.sqrt(rnd()); lift(fx, fx.add(K.PUFF, f.x + Math.cos(a) * s, f.y + Math.sin(a) * s, rr(-10, 10), rr(-10, 10), rr(0.3, 0.55), rr(9, 15), rr(18, 26), 2.8, 0.9, 0.35, 0.7 * q, 1), 32); if (rnd() < 0.3) lift(fx, fx.add(K.EMBER, f.x + Math.cos(a) * s, f.y + Math.sin(a) * s, rr(-20, 20), rr(-20, 20), rr(0.4, 0.8), 6, 1, 3, 1.0, 0.3, 0.9, 1), 90); }
         continue;
       }
       R.disc(0, f.x, f.y, f.r, c[0] * 0.05, c[1] * 0.06, c[2] * 0.06, 0.5 * q); R.light(f.x, f.y, f.r * 1.7, c[0] * 0.22 * q, c[1] * 0.22 * q, c[2] * 0.22 * q);
       if (f.kind === 'emp') { // 육각 격자 위로 물결이 퍼지고, 끌어모을 때는 안으로 든다
-        h = 36; m = Math.ceil(f.r / (h * 1.5)); for (j = -m; j <= m; j++) for (s = -m - 1; s <= m + 1; s++) { x = j * h * 1.5; y = (s + (j & 1) * 0.5) * h * 1.732; a = Math.hypot(x, y); if (a > f.r - h * 0.5) continue; a = 0.5 + 0.5 * Math.sin(a * 0.045 + t * (f.pull ? 9 : -9)); R.poly(0, f.x + x, f.y + y, 0, h * 0.94, 6, c[0] * 0.5, c[1] * 0.5, c[2] * 0.5, (0.10 + 0.5 * a * a) * q, 0.93); }
-        R.ring(2, f.x, f.y, f.r, f.t < A.emp.grow ? 10 : 4, c[0], c[1], c[2], 0.95 * q); R.ring(2, f.x, f.y, f.r * 0.94, 1.6, c[0], c[1], c[2], 0.5 * q);
+        h = 36; m = Math.ceil(f.r / (h * 1.5)); for (j = -m; j <= m; j++) for (s = -m - 1; s <= m + 1; s++) { x = j * h * 1.5; y = (s + (j & 1) * 0.5) * h * 1.732; a = Math.hypot(x, y); if (a > f.r - h * 0.5) continue; a = 0.5 + 0.5 * Math.sin(a * 0.045 + t * (f.pull ? 9 : -9)); R.poly(0, f.x + x, f.y + y, 0, h * 0.94, 6, c[0] * 0.5, c[1] * 0.5, c[2] * 0.5, (0.08 + 0.3 * a * a) * q, 0.93); }
+        R.ring(2, f.x, f.y, f.r, f.t < A.emp.grow ? 10 : 5, c[0] * 0.8, c[1] * 0.8, c[2] * 0.8, 0.8 * q);
         for (j = 0; j < 8; j++) { a = j * TAU / 8 + t * 0.5; R.quad(2, f.x + Math.cos(a) * f.r, f.y + Math.sin(a) * f.r, a, 16, 7, c[0], c[1], c[2], 0.9 * q); }
         for (j = 0; j < 3; j++) { a = rnd() * TAU; s = a + rr(0.25, 0.6); this.bolt(f.x + Math.cos(a) * f.r, f.y + Math.sin(a) * f.r, f.x + Math.cos(s) * f.r, f.y + Math.sin(s) * f.r, c, 0.32 * q, 3); }
         if (f.pull) for (j = 0; j < 10; j++) { a = j * 0.63 + f.n; s = 1 - (t * 1.3 + j * 0.37) % 1; x = Math.cos(a); y = Math.sin(a); R.line(2, f.x + x * f.r * s, f.y + y * f.r * s, f.x + x * f.r * (s + 0.16), f.y + y * f.r * (s + 0.16), 3, c[0], c[1], c[2], 0.7 * q * (1 - s), 0); }
-      } else { // 번개 구름: 어두운 보라 구름이 돌고 속이 번쩍인다
-        for (j = 0; j < 9; j++) { a = j * 2.4 + t * (0.7 + (j % 3) * 0.25); s = f.r * (0.2 + 0.62 * ((j * 0.37) % 1)); R.puff(1, f.x + Math.cos(a) * s, f.y + Math.sin(a) * s, f.r * 0.5, 0.35 + 0.1 * Math.sin(t * 2 + j), (j * 0.17) % 1, 0.7, 0.4, 1.2, 0.6 * q, 0.1, 0.16, 0.09, 0.30); }
+      } else { // 번개 구름: 어두운 먹구름이 돌고 속이 번쩍인다
+        for (j = 0; j < 9; j++) { a = j * 2.4 + t * (0.7 + (j % 3) * 0.25); s = f.r * (0.2 + 0.62 * ((j * 0.37) % 1)); R.puff(1, f.x + Math.cos(a) * s, f.y + Math.sin(a) * s, f.r * 0.5, 0.35 + 0.1 * Math.sin(t * 2 + j), (j * 0.17) % 1, 0.6, 0.52, 0.85, 0.6 * q, 0.1, 0.14, 0.12, 0.20); }
         for (j = 0; j < 3; j++) { a = t * 2.6 + j * TAU / 3; for (s = 0; s < 5; s++) R.ring(2, f.x, f.y, f.r * (0.98 - s * 0.13), 4 - s * 0.5, c[0], c[1], c[2], (0.75 - s * 0.12) * q, a - s * 0.42, a - s * 0.42 + 0.7); }
         a = rnd() * TAU; s = rnd() * TAU; this.bolt(f.x + Math.cos(a) * f.r * 0.7, f.y + Math.sin(a) * f.r * 0.7, f.x + Math.cos(s) * f.r * 0.6, f.y + Math.sin(s) * f.r * 0.6, c, 0.26 * q, 3, 0.2);
       }
@@ -168,10 +168,10 @@
   // ───────── 무기 몸과 이어지는 광선·냉기 ─────────
   V.foeAt = function (sim, id, k) { for (var j = 0, e; j < sim.enemies.length; j++) if ((e = sim.enemies[j]).id === id) return { e: e, x: lerp(e.b.px, e.b.x, k), y: lerp(e.b.py, e.b.y, k) }; return null; };
   V.laser = function (x, y, p, o, t, dt) {
-    var R = this.R, fx = this.fx, h = o.heat, evo = o.id === 'evo_arc_laser', c = evo ? [3, 0.7 + h * 0.7, 2.0] : [3, 0.35 + 1.3 * h, 0.22 + 0.5 * h * h], w = 5 + 10 * h, dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy) || 1, a = Math.atan2(dy, dx), r = p.e.b.r, ex = p.x - dx / d * r * 0.5, ey = p.y - dy / d * r * 0.5, i, s, q, n;
+    var R = this.R, fx = this.fx, h = o.heat, evo = o.id === 'evo_arc_laser', c = evo ? [2.8, 0.8 + h * 0.6, 0.7] : [3, 0.35 + 1.3 * h, 0.22 + 0.5 * h * h], w = 5 + 10 * h, dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy) || 1, a = Math.atan2(dy, dx), r = p.e.b.r, ex = p.x - dx / d * r * 0.5, ey = p.y - dy / d * r * 0.5, i, s, q, n;
     R.beam(2, x, y, ex, ey, w * 2.1, t * 3, c[0] * 0.55, c[1] * 0.55, c[2] * 0.55, 0.7); R.line(2, x, y, ex, ey, w, c[0], c[1], c[2], 0.95); R.line(2, x, y, ex, ey, w * 0.36, 3, 2.4 + h, 2.2 + h, 1);
     for (i = 0; i < 6; i++) { q = (i / 6 + t * 2.4) % 1; R.glow(2, x + (ex - x) * q, y + (ey - y) * q, w * 1.5, c[0], c[1], c[2], 0.35); } // 흘러가는 빛 알갱이
-    if (evo) for (i = 0; i < 2; i++) { n = Math.max(3, Math.round(d / 34)); q = x; s = y; for (var j = 1; j <= n; j++) { var v = j === n ? 0 : Math.sin(j * 1.9 + t * 30 + i * Math.PI) * 17 + rr(-6, 6), nx = x + (ex - x) * j / n - dy / d * v, ny = y + (ey - y) * j / n + dx / d * v; R.line(2, q, s, nx, ny, 3, 2, 1.2, 3.4, 0.9); q = nx; s = ny; } }
+    if (evo) for (i = 0; i < 2; i++) { n = Math.max(3, Math.round(d / 34)); q = x; s = y; for (var j = 1; j <= n; j++) { var v = j === n ? 0 : Math.sin(j * 1.9 + t * 30 + i * Math.PI) * 17 + rr(-6, 6), nx = x + (ex - x) * j / n - dy / d * v, ny = y + (ey - y) * j / n + dx / d * v; R.line(2, q, s, nx, ny, 3, 1.8, 1.7, 2.5, 0.9); q = nx; s = ny; } }
     R.flare(2, ex, ey, 34 + 40 * h, t * 1.5, 0.3, c[0], c[1], c[2], 0.75, 0.5); R.glow(2, ex, ey, 14 + 12 * h, 3, 2.2, 1.6 + h, 0.8); R.light(ex, ey, 150 + 110 * h, c[0] * 0.3, c[1] * 0.3, c[2] * 0.3); R.light(x + dx * 0.4, y + dy * 0.4, 160, c[0] * 0.14, c[1] * 0.14, c[2] * 0.14);
     for (o._e = (o._e || 0) + dt * (24 + 60 * h) * fx.lite; o._e > 1; o._e--) { s = a + Math.PI + rr(-1.1, 1.1); q = rr(90, 420); if (rnd() < 0.6) fx.add(K.SPARK, ex, ey, Math.cos(s) * q, Math.sin(s) * q, rr(0.2, 0.45), rr(1.8, 3.2), 0, 3, 1.4 + h, 0.4, 1, 3); else fx.add(K.EMBER, ex, ey, Math.cos(s) * q * 0.4, Math.sin(s) * q * 0.4, rr(0.5, 1), rr(5, 9), 1, 3, 0.8 + 0.6 * h, 0.15, 1, 2.5); } // 쇳물
     if ((o._m = (o._m || 0) + dt) > 0.22) { o._m = 0; fx.decal(ex, ey, 20 + 14 * h, [1, 0.4, 0.1]); if (h > 0.4) mist(fx, ex, ey, rr(-20, 20), rr(-60, -20), 0.8, 8, 30, [0.4, 0.34, 0.34], 0.35); }
@@ -192,8 +192,8 @@
     var R = this.R, fx = this.fx, dt = this.armDt || 0, l = sim.arms || [], i, o, id, sh, w, fire, rec, big, c, a, q, j, x, y, ca, sa, p, s, n, d, evo;
     for (i = 0; i < l.length; i++) {
       o = l[i]; id = o.def.sheet || o.id; sh = this.at.sheet(id); if (!sh) continue; c = COL[o.id]; ca = Math.cos(o.a); sa = Math.sin(o.a);
-      w = 24 / sh.meta.radius; fire = o.fireT < this.at.animLen(id, 'fire'); big = /rail/.test(o.id), rec = o.on ? 0 : big ? fx.recoil(o.fireT, 27, 0.12) : /plasma_sh/.test(o.id) ? fx.recoil(o.fireT, 21, 0.1) : /emp/.test(o.id) ? fx.recoil(o.fireT, 17, 0.1) : fx.recoil(o.fireT, 9, 0.06); // 포신이 받침 위에서 통째로 밀린다
-      R.glow(0, o.x, o.y + 5, 34, 0, 0, 0, 0.5); R.quad(1, o.x - ca * 5, o.y - sa * 5, o.a, 46, 17, 0.10, 0.105, 0.12, 1, 0.12); R.quad(1, o.x - ca * 5, o.y - sa * 5, o.a, 40, 3, 0.30, 0.30, 0.31, 0.9, 0.3); // 받침 레일: 포신이 물러나면 드러난다
+      w = this.B * 24 / sh.meta.radius; fire = o.fireT < this.at.animLen(id, 'fire'); big = /rail/.test(o.id), rec = o.on ? 0 : big ? fx.recoil(o.fireT, 27, 0.12) : /plasma_sh/.test(o.id) ? fx.recoil(o.fireT, 21, 0.1) : /emp/.test(o.id) ? fx.recoil(o.fireT, 17, 0.1) : fx.recoil(o.fireT, 9, 0.06); rec *= this.B; // 포신이 받침 위에서 통째로 밀린다
+      R.glow(0, o.x, o.y + 5, 34, 0, 0, 0, 0.5); R.quad(1, o.x - ca * 5, o.y - sa * 5, o.a, 46 * this.B, 17 * this.B, 0.10, 0.105, 0.12, 1, 0.12); R.quad(1, o.x - ca * 5, o.y - sa * 5, o.a, 40 * this.B, 3 * this.B, 0.30, 0.30, 0.31, 0.9, 0.3); // 받침 레일: 포신이 물러나면 드러난다
       if (o.def.kind === 'evo') for (j = 0; j < 3; j++) { a = t * 1.6 + j * TAU / 3; R.ring(2, o.x, o.y, 31, 2.6, c[0], c[1], c[2], 0.9, a, a + 1.2); }
       else for (j = 1; j < o.lv; j++) R.glow(2, o.x - ca * 18 + sa * (j * 12 - 18), o.y - sa * 18 - ca * (j * 12 - 18), 6, c[0], c[1], c[2], 0.9);
       R.sprite(1, this.at.frame(id, fire ? 'fire' : 'idle', fire ? o.fireT : t), o.x - ca * rec, o.y - sa * rec, o.a, w, w, 1.1, 1.1, 1.1, 1, 0, 1, 1, 1, 7);
@@ -212,15 +212,15 @@
     }
     l = sim.missiles || []; sh = this.at.sheet('homing_missile_shot'); s = this.locks || (this.locks = {}); for (i in s) s[i] = 0;
     for (i = 0; i < l.length; i++) {
-      o = l[i]; evo = o.mode === 'swarm' || o.id === 'evo_plasma_swarm'; x = lerp(o.px, o.x, k); y = lerp(o.py, o.y, k); c = COL[evo ? 'evo_plasma_swarm' : 'weapon_homing_missile']; w = (o.kid ? 9 : 15) / (sh ? sh.meta.radius : 0.28); ca = Math.cos(o.a); sa = Math.sin(o.a); if (!o.kid) s[o.tid] = evo ? 2 : 1;
+      o = l[i]; evo = o.mode === 'swarm' || o.id === 'evo_plasma_swarm'; x = lerp(o.px, o.x, k); y = lerp(o.py, o.y, k); c = COL[evo ? 'evo_plasma_swarm' : 'weapon_homing_missile']; w = this.B * (o.kid ? 9 : 15) / (sh ? sh.meta.radius : 0.28); ca = Math.cos(o.a); sa = Math.sin(o.a); if (!o.kid) s[o.tid] = evo ? 2 : 1;
       if (o._x === undefined) { o._x = x; o._y = y; o._s = rnd() * 9; }
       for (d = Math.hypot(x - o._x, y - o._y), n = 0; d > 17 && n < 5; d -= 17, n++) { // 지나온 길에 연기(군집은 분홍 방울)를 남긴다
         o._x += (x - o._x) * 17 / d; o._y += (y - o._y) * 17 / d; if (fx.lite < 0.6 && n % 2) continue;
-        if (evo) { q = Math.sin(o._s + t * 22) * 9; fx.add(K.GLOW, o._x - sa * q, o._y + ca * q, 0, 0, 0.42, 9, 3, 2.8, 0.7, 2.0, 0.8, 0); }
+        if (evo) { q = Math.sin(o._s + t * 22) * 9; fx.add(K.GLOW, o._x - sa * q, o._y + ca * q, 0, 0, 0.42, 9, 3, 2.8, 0.9, 0.5, 0.8, 0); }
         else mist(fx, o._x - ca * 14, o._y - sa * 14, rr(-10, 10), rr(-10, 10), o.kid ? 0.4 : 0.75, o.kid ? 4 : 6, o.kid ? 11 : 20, [0.62, 0.60, 0.62], 0.5);
       }
       R.jet(2, x - ca * 11, y - sa * 11, o.a + Math.PI, (o.kid ? 30 : 58) * rr(0.85, 1.15), o.kid ? 7 : 12, t * 4 + i, 0.15, c[0], c[1], c[2], 1); if (i < 16) R.light(x, y, 110, c[0] * 0.22, c[1] * 0.22, c[2] * 0.22);
-      if (evo) R.glow(2, x, y, 17, 2.6, 0.7, 2.0, 0.5);
+      if (evo) R.glow(2, x, y, 17, 2.6, 0.9, 0.5, 0.5);
       if (sh) R.sprite(1, this.at.frame('homing_missile_shot', 'move', t + i), x, y, o.a, w, w, 1.3, 1.3, 1.3, 1);
     }
     for (i in s) { if (!s[i] || !(p = this.foeAt(sim, +i, k))) { delete s[i]; continue; } c = COL[s[i] === 2 ? 'evo_plasma_swarm' : 'weapon_homing_missile']; d = p.e.b.r * 1.35 + 9; for (j = 0; j < 4; j++) { a = Math.PI / 4 + j * Math.PI / 2; R.ring(2, p.x, p.y, d, 2.4, c[0], c[1], c[2], 0.75, a - 0.26, a + 0.26); } } // 쫓는 적에 조준 표시
@@ -241,6 +241,6 @@
       for (j = 0; j < 5; j++) { a = e.seed + j * TAU / 5; s = 1.45 + 0.3 * ((j * 0.37 + e.seed) % 1); R.line(1, x + Math.cos(a) * r * 0.8, y + Math.sin(a) * r * 0.8, x + Math.cos(a) * r * s, y + Math.sin(a) * r * s, r * 0.24, 0.75, 1.0, 1.12, 1, 0.3); } R.flake(2, x, y, r * 0.6, e.seed, 0.7, 1.2, 1.5, 0.55);
     } else if (e.chill > 20) { f = Math.min(1, e.chill / 80); R.glow(2, x, y, r * 1.35, 0.12, 0.42, 0.7, 0.45 * f); R.ring(2, x, y, r * 1.2, 2, 0.8, 1.8, 2.5, 0.7 * f, e.seed, e.seed + TAU * f); }
     if (e.shield > 0) { f = Math.min(1, e.shield / (e.guard && e.shieldMax || e.maxHp * PG.ELITE.shield.shield)); R.poly(2, x, y, t * 0.5, r * 1.6, 6, 0.05, 0.2, 0.32, 0.35); R.poly(2, x, y, t * 0.5, r * 1.6, 6, 0.5, 1.7, 2.8, 0.6, 0.92); R.ring(2, x, y, r * 1.7, 5, 0.9, 2.4, 3.2, 1, -Math.PI / 2, -Math.PI / 2 + TAU * f); }
-    if (e.jam > 0) { a = Math.floor(t * 12) * 1.7 + e.seed; for (j = 0; j < 3; j++) { s = a + j * 2.1; R.quad(2, x + Math.cos(s) * r * 0.9, y + Math.sin(s) * r * 0.9, 0, r * 0.5, 3.2, 0.4, 2.6, 1.9, 0.85); } }
+    if (e.jam > 0) { a = Math.floor(t * 12) * 1.7 + e.seed; for (j = 0; j < 3; j++) { s = a + j * 2.1; R.quad(2, x + Math.cos(s) * r * 0.9, y + Math.sin(s) * r * 0.9, 0, r * 0.5, 3.2, 1.1, 1.8, 1.7, 0.85); } }
   };
 })(globalThis.PG = globalThis.PG || {});
