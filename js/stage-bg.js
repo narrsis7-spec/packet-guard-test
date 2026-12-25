@@ -21,7 +21,7 @@
      천장에서 내려다본 한 점 원근의 방. 전장 벽(±900, ±440)이 랙 꼭대기 높이, 그 안쪽으로 1/1.35 줄어든 네모가 바닥이다.
      빛 종류(id): 0~.5 깜박이는 LED, .5~.8 흐르는 케이블, .8~.9 벽 띠, .9~.96 입구, .96~1 숨 쉬는 빛 */
   var BAKE = [
-    'uniform vec2 u_half,u_F;uniform vec4 u_picH,u_tile;uniform float u_room,u_alert,u_pic;uniform sampler2D u_img;in vec2 v_uv;layout(location=0)out vec4 o0;layout(location=1)out vec4 o1;',
+    'uniform vec2 u_half,u_F;uniform vec4 u_picH,u_tile;uniform float u_room,u_alert,u_pic;uniform sampler2D u_img;uniform float u_out;in vec2 v_uv;out vec4 o;',   // 출력을 둘로 두면 Windows가 같은 셰이더를 두 번 컴파일한다. 하나씩 두 번 그린다(u_out)
     'const vec2 W=vec2(900.,440.);const float T=1.35;',
     'float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}',
     'float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*vn(p);p=mat2(1.6,1.2,-1.2,1.6)*p+7.3;a*=.5;}return s;}',
@@ -79,6 +79,7 @@
     ' float ao=ss(.735,.60,s);alb*=.34+.66*ao;alb*=.66+.34*clamp(ss(170.,214.,r)+ss(171.,169.,r),0.,1.);',
     '}',
 
+    '#ifndef PIC', // 여기부터 코드로 그린 방에만 쓴다. 그림이 있는 방은 PIC로 이 덩어리를 빼고 컴파일한다(시작 시간)
     // 랙 앞면 한 칸. u 가로(칸 -24~24), t 아래0~위1, c 칸 번호
     'void rack(float x,float t,vec2 c,float px){',
     ' float U=13.,row=floor(t*U),z=fract(t*U),r=h21(vec2(c.x*3.1+row,c.y+row*1.7)),k=h21(c+4.4);vec3 b=mix(vec3(.115,.135,.170),vec3(.165,.190,.235),k);',
@@ -133,26 +134,32 @@
     ' else if(w<196.){float k=w-118.;alb=vec3(.045,.060,.080)*(1.+.5*vn(p*.06));h=.05;id=.985;em=.10*ss(0.,30.,k)*ss(78.,48.,k);}',   // 뒤쪽 통로
     ' else{float k=w-196.,y=fract(k/96.)*96.;h=.8;alb*=.8;fan(vec2(x,y-30.),15.,c);float gp=min(32.5-abs(x),min(y,96.-y));alb*=1.-.6*(1.-ss(.8,2.4,gp));}',
     ' float f=ss(60.,330.,v);alb*=1.-.80*f;em*=1.-.75*f;}',
+    '#endif',
 
     'void main(){',
     ' vec2 p=(v_uv*2.-1.)*u_half,ap=abs(p);float s=max(ap.x/W.x,ap.y/W.y);bool side=ap.x/W.x>ap.y/W.y;',
-    ' if(u_pic>.5){',                                                                                   // 그림: 밝은 채색 자리만 빛 자리로 뽑아 깜박이게 한다
-    '  vec2 q=(p+u_picH.zw)/u_picH.xy,e=abs(q),uv=(1.-abs(1.-e))*sign(q)*.5+.5;vec3 c=texture(u_img,clamp(uv,.001,.999)).rgb;float o=max(e.x,e.y);c*=1.-.80*ss(.97,1.22,o);',
-    '  float mx=max3(c),mn=min(c.r,min(c.g,c.b)),sat=(mx-mn)/(mx+.02);vec3 b=textureLod(u_img,clamp(uv,.001,.999),3.5).rgb;',
-    '  alb=c;gloss=.30+.35*lum(b);h=.30+.55*lum(c);em=ss(.34,.72,mx)*ss(.35,.7,sat)*ss(.03,.16,mx-max3(b));id=.49*h21(floor(p/7.)+3.);',
+    '#ifdef PIC',
+    ' {',                                                                                   // 그림: 밝은 채색 자리만 빛 자리로 뽑아 깜박이게 한다
+    '  vec2 q=(p+u_picH.zw)/u_picH.xy,e=abs(q),uv=clamp(q*.5+.5,.001,.999);vec3 c=texture(u_img,uv).rgb;float eo=max(e.x,e.y),out_=ss(.982,1.004,eo);',
+    '  if(out_>0.){vec3 w=textureLod(u_img,clamp(uv,.02,.98),6.).rgb;c=mix(c,mix(vec3(lum(w)),w,.25)*.30*(1.-.75*ss(1.,1.16,eo)),out_);}',   // 그림 끝 너머(넓은 화면)는 뒤집어 잇지 않고 흐린 그늘로 가라앉힌다
+    '  float mx=max3(c),mn=min(c.r,min(c.g,c.b)),sat=(mx-mn)/(mx+.02);vec3 b=textureLod(u_img,uv,3.5).rgb;',
+    '  alb=c;gloss=.30+.35*lum(b);h=.30+.55*lum(c);em=ss(.34,.72,mx)*ss(.35,.7,sat)*ss(.03,.16,mx-max3(b))*(1.-out_);id=.49*h21(floor(p/7.)+3.);',
     '  if(u_room<.5)em*=step(c.r*1.3,c.b)*step(abs(p.x+4.),362.)*step(u_F.y,ap.y);else if(u_room>1.5)em*=step(c.r*1.1,c.b);',   // 사무실은 랙의 LED만 깜박인다(전선·상자·소화기는 그대로)
     '  float fs=max(ap.x/u_F.x,ap.y/u_F.y),fm=ss(1.,.965,fs);vec3 k0=vec3(alb);float k1=gloss,k2=h,k3=em,k4=id;',            // 바닥에는 타일·구멍·케이블 도랑·코어 받침을 얹는다
     '  if(fm>0.){floor_(p,fs*.7407);float dt=lum(alb)/.21;vec3 ti=alb/max(lum(alb),.01);float r=length(p);float own=max(ss(172.,170.,r),step(u_room,1.5)*max(ss(33.,30.,ap.y)*step(150.,ap.x)*step(.5,u_room),ss(29.,26.,ap.x)*step(150.,ap.y)));',
     '   vec3 fl=k0*(.30+1.05*dt)+vec3(.018,.022,.028)*dt;fl=mix(fl,(k0+.045)*mix(vec3(1.),ti,.5)*dt*1.35,own);alb=mix(k0,fl,fm);gloss=mix(k1,gloss,fm);h=mix(k2,h,fm);if(fm<.5){em=k3;id=k4;}',
     '   if(u_room<.5&&u_alert<.5){vec2 c=(ap-vec2(420.,205.))/vec2(330.,185.);float pl=exp(-dot(c,c))*fm;alb=alb*(1.+.60*pl)+vec3(.002,.007,.010)*pl;}}',   // 천장 등 네 개의 빛 웅덩이
     '  vec2 a=ap-u_F;float v=max(a.x,a.y)+3.;if(abs(v-6.)<9.){float l=1.-ss(1.,2.4,abs(v-6.));alb=mix(alb,vec3(.05,.06,.08),.55*ss(9.,6.,abs(v-6.)));float u=side?p.y:p.x;l*=ss(.8,2.,32.-abs(fract(u/65.)-.5)*65.);id=.85;em=l;}',
-    ' }else if(s<1./T)floor_(p,s);else if(s<1.)face(p,s,side);else{vec2 a=ap-W;top_(p,a.x>a.y);}',
-    ' o0=vec4(clamp(alb,0.,1.),clamp(gloss,.02,1.));float hq=clamp(h,0.,.9999)*255.;o1=vec4(floor(hq)/255.,fract(hq),clamp(em,0.,1.),id);',
+    ' }',
+    '#else',
+    ' if(s<1./T)floor_(p,s);else if(s<1.)face(p,s,side);else{vec2 a=ap-W;top_(p,a.x>a.y);}',
+    '#endif',
+    ' float hq=clamp(h,0.,.9999)*255.;o=u_out<.5?vec4(clamp(alb,0.,1.),clamp(gloss,.02,1.)):vec4(floor(hq)/255.,fract(hq),clamp(em,0.,1.),id);',
     '}'].join('\n');
 
   // 굽기 2단계: 높이 → 법선, 틈새 그늘
   var BAKE_B = [
-    'uniform sampler2D u_a,u_h;uniform float u_den,u_pic;in vec2 v_uv;layout(location=0)out vec4 o0;layout(location=1)out vec4 o1;',
+    'uniform sampler2D u_a,u_h;uniform float u_den,u_pic,u_out;in vec2 v_uv;out vec4 o;',
     'float H(ivec2 p){vec4 t=texelFetch(u_h,clamp(p,ivec2(0),textureSize(u_h,0)-1),0);return t.r+t.g/255.;}',
     'void main(){ivec2 p=ivec2(gl_FragCoord.xy);float h=H(p);',
     'vec2 n=vec2(H(p+ivec2(1,0))-H(p-ivec2(1,0)),H(p+ivec2(0,1))-H(p-ivec2(0,1)))*u_den;',
@@ -162,7 +169,7 @@
     'float ao=u_pic>.5?1.:clamp(1.-(a*.125-h)*1.5,.35,1.12);',
     'vec4 c=texelFetch(u_a,p,0),t=texelFetch(u_h,p,0);',
     'n=-n*2.2;n/=max(1.,length(n));',
-    'o0=vec4(c.rgb*ao,c.a);o1=vec4(n*.5+.5,t.b,t.a);}'].join('\n');
+    'o=u_out<.5?vec4(c.rgb*ao,c.a):vec4(n*.5+.5,t.b,t.a);}'].join('\n');
 
   /* ───────── 매 프레임: 방 + 움직이는 빛 + 냉기. MIX가 켜지면 방 둘을 잇는다 ─────────
      u_tr = (종류 1 경보·2 내려가기·3 겹침, 0~1, 앞 방 확대, 다음 방 확대) */

@@ -281,7 +281,7 @@
     var gl = this.gl, e;
     var f = gl.getExtension('EXT_color_buffer_float'), hf = f || gl.getExtension('EXT_color_buffer_half_float');
     gl.getExtension('OES_texture_float_linear');
-    this._tq = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+    this._tq = gl.getExtension('EXT_disjoint_timer_query_webgl2'); this._par = gl.getExtension('KHR_parallel_shader_compile');
     e = gl.getExtension('WEBGL_debug_renderer_info');
     this.info.gpu = String(gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
     this._maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
@@ -296,6 +296,7 @@
     this._pInst = this._prog(VS_INST, FS_INST); this._pLight = this._prog(VS_INST, FS_LIGHT);
     this._pBg = this._prog(VS_FULL, SB().BG); this._pBgMix = this._prog(VS_FULL, '#define MIX\n' + SB().BG); this._pDown = this._prog(VS_FULL, FS_DOWN); this._pUp = this._prog(VS_FULL, FS_UP);
     this._pPost = this._prog(VS_FULL, FS_POST); this._pPostFx = this._prog(VS_FULL, '#define FX\n' + FS_POST); this._pPostAll = this._prog(VS_FULL, '#define FX\n#define ALL\n' + FS_POST); this._pScale = this._prog(VS_FULL, FS_SCALE);
+    this._pPic = this._prog(VS_FULL, '#define PIC\n' + SB().BAKE); this._pB = this._prog(VS_FULL, SB().BAKE_B); this._pA = null; // 코드로 그린 방(_pA)은 크고 오래 걸려 그림을 못 읽었을 때만 만든다
 
     this._vaoE = gl.createVertexArray();
     this._bufs = [0, 1, 2].map(function () {
@@ -308,28 +309,37 @@
     gl.bindVertexArray(null);
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.DITHER);
 
-    this._rt = null; this._rooms = {}; this._job = null; this._pA = this._pB = null; this._pics = this._pics || {}; this._frame = 0; this._out = null; this._qs = []; this._qfree = [];
+    this._rt = null; this._rooms = {}; this._job = null; this._pics = this._pics || {}; this._frame = 0; this._out = null; this._qs = []; this._qfree = [];
     this._noiseTex = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this._noiseTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, NOISE || (NOISE = noisePix())); gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     this._atlasTex = this._tex(1, 1, [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE], gl.LINEAR, new Uint8Array(4));
     this._glyphInit();
     if (this._atlas) this.setAtlas(this._atlas);
+    var self = this; [this._pInst, this._pLight, this._pBg, this._pDown, this._pUp, this._pPost, this._pPostFx, this._pScale].forEach(function (pr) { self._fin(pr); }); // 나머지는 처음 쓸 때 확인한다
   };
 
   P._sh = function (type, src) {
     var gl = this.gl, s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s;
   };
+  // 컴파일과 링크를 맡기기만 한다. 다 됐는지 바로 물으면 하나씩 기다리게 되므로, 모두 맡긴 뒤 _fin으로 확인한다(브라우저가 여럿을 함께 컴파일한다)
   P._prog = function (vs, fs) {
     var gl = this.gl, p = gl.createProgram(), a = this._sh(gl.VERTEX_SHADER, this._defs + vs), b = this._sh(gl.FRAGMENT_SHADER, this._defs + fs);
     gl.attachShader(p, a); gl.attachShader(p, b); gl.linkProgram(p);
+    return { p: p, u: null, a: a, b: b };
+  };
+  // 기다리지 않고 다 됐는지만 묻는다. 물을 수 없는 브라우저는 됐다고 보고 _fin에서 기다린다
+  P._done = function (pr) { return !!pr.u || !this._par || !!this.gl.getProgramParameter(pr.p, this._par.COMPLETION_STATUS_KHR); };
+  P._fin = function (pr) {
+    if (pr.u) return pr;
+    var gl = this.gl, p = pr.p, a = pr.a, b = pr.b;
     if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) {
       throw new Error('셰이더 오류: ' + (gl.getShaderInfoLog(a) || '') + (gl.getShaderInfoLog(b) || '') + (gl.getProgramInfoLog(p) || ''));
     }
     gl.deleteShader(a); gl.deleteShader(b);
     var u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) || 0;
     for (var i = 0; i < n; i++) { var nm = gl.getActiveUniform(p, i).name.replace('[0]', ''); u[nm] = gl.getUniformLocation(p, nm); }
-    return { p: p, u: u };
+    pr.u = u; pr.a = pr.b = null; return pr;
   };
   P._tex = function (w, h, fmt, filter, data, levels) {
     var gl = this.gl, t = gl.createTexture();
@@ -531,28 +541,28 @@
   // 방 하나를 굽기 시작한다. 한 번에 다 하면 화면이 멈칫하므로 프레임마다 몇 줄씩 한다
   P._startRoom = function (key, pic) {
     var gl = this.gl, den = this._density(), w = Math.floor(HALF_X * 2 * den), h = Math.floor(HALF_Y * 2 * den), F = [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE], j = { key: key, den: den, w: w, h: h, y: 0, step: 0, pic: null };
-    if (!this._pA) { this._pA = this._prog(VS_FULL, SB().BAKE); this._pB = this._prog(VS_FULL, SB().BAKE_B); }
-    j.a0 = this._tex(w, h, F, gl.NEAREST); j.a1 = this._tex(w, h, F, gl.NEAREST); j.fa = this._fbo(j.a0, j.a1);
-    j.t0 = this._tex(w, h, F, gl.LINEAR, null, 4); j.t1 = this._tex(w, h, F, gl.LINEAR, null, 4); j.fb = this._fbo(j.t0, j.t1);
+    j.a0 = this._tex(w, h, F, gl.NEAREST); j.a1 = this._tex(w, h, F, gl.NEAREST); j.fa = [this._fbo(j.a0), this._fbo(j.a1)];
+    j.t0 = this._tex(w, h, F, gl.LINEAR, null, 4); j.t1 = this._tex(w, h, F, gl.LINEAR, null, 4); j.fb = [this._fbo(j.t0), this._fbo(j.t1)];
     if (pic) { // 사진 텍스처(밉맵까지)
       var t = j.pic = gl.createTexture(); this._bind(0, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, pic); gl.generateMipmap(gl.TEXTURE_2D);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     }
     this._job = j;
   };
-  P._endJob = function () { var gl = this.gl, j = this._job; if (!j) return; gl.deleteTexture(j.a0); gl.deleteTexture(j.a1); if (j.pic) gl.deleteTexture(j.pic); gl.deleteFramebuffer(j.fa); gl.deleteFramebuffer(j.fb); this._job = null; };
+  P._endJob = function () { var gl = this.gl, j = this._job; if (!j) return; gl.deleteTexture(j.a0); gl.deleteTexture(j.a1); if (j.pic) gl.deleteTexture(j.pic); j.fa.concat(j.fb).forEach(function (f) { gl.deleteFramebuffer(f); }); this._job = null; };
   P._stepRoom = function (all) {
+    var self = this, two = function (f) { for (var i = 0; i < 2; i++) { self.gl.bindFramebuffer(self.gl.FRAMEBUFFER, f[i]); self.gl.uniform1f(u.u_out, i); self._full(); } }; // 색 한 번, 높이·빛 한 번
     var gl = this.gl, j = this._job, u, r, band; if (!j) return;
     band = Math.ceil(j.h / 14); gl.disable(gl.BLEND); gl.bindVertexArray(this._vaoE); gl.enable(gl.SCISSOR_TEST); gl.viewport(0, 0, j.w, j.h);
     do {
       gl.scissor(0, j.y, j.w, band);
       if (j.step === 0) {
-        r = SB().ROOMS[j.key]; gl.bindFramebuffer(gl.FRAMEBUFFER, j.fa); gl.useProgram(this._pA.p); u = this._pA.u;
+        r = SB().ROOMS[j.key]; u = this._fin(j.pic ? this._pPic : this._pA); gl.useProgram(u.p); u = u.u;
         this._bind(0, j.pic || this._noiseTex); gl.uniform1i(u.u_img, 0); gl.uniform1f(u.u_pic, j.pic ? 1 : 0); gl.uniform4f(u.u_picH, r.half[0], r.half[1], r.off[0], r.off[1]); if (j.pic) { gl.uniform2f(u.u_F, r.flr[0], r.flr[1]); gl.uniform4f(u.u_tile, r.tile[0], r.tile[1], r.tile[2], r.tile[3]); } else { gl.uniform2f(u.u_F, 666.67, 325.93); gl.uniform4f(u.u_tile, 66.667, 65.185, 0, 0); }
-        gl.uniform2f(u.u_half, HALF_X, HALF_Y); gl.uniform1f(u.u_room, r.room); gl.uniform1f(u.u_alert, r.alert); this._full();
+        gl.uniform2f(u.u_half, HALF_X, HALF_Y); gl.uniform1f(u.u_room, r.room); gl.uniform1f(u.u_alert, r.alert); two(j.fa);
       } else {
-        gl.bindFramebuffer(gl.FRAMEBUFFER, j.fb); gl.useProgram(this._pB.p); u = this._pB.u;
-        this._bind(0, j.a0); this._bind(1, j.a1); gl.uniform1i(u.u_a, 0); gl.uniform1i(u.u_h, 1); gl.uniform1f(u.u_den, j.den); gl.uniform1f(u.u_pic, j.pic ? 1 : 0); this._full(); j.y += band;
+        u = this._fin(this._pB); gl.useProgram(u.p); u = u.u;
+        this._bind(0, j.a0); this._bind(1, j.a1); gl.uniform1i(u.u_a, 0); gl.uniform1i(u.u_h, 1); gl.uniform1f(u.u_den, j.den); gl.uniform1f(u.u_pic, j.pic ? 1 : 0); two(j.fb); j.y += band;
       }
       if (j.step === 0 && (j.y += band) >= j.h) { j.step = 1; j.y = 0; }
       else if (j.step === 1 && j.y >= j.h) {
@@ -570,16 +580,22 @@
     var self = this, src = PG.BG_BUNDLE && PG.BG_BUNDLE[key], im = this._pics[key], r = this._rooms[key]; if (!key) return;
     if (src && !im) { im = this._pics[key] = { ok: false, bad: false, img: new Image() }; im.img.onload = function () { im.ok = true; }; im.img.onerror = function () { im.bad = true; }; im.img.src = src; if (im.img.decode) im.img.decode().catch(function () {}); }
     if (r && r.den >= this._density() - 0.01 && (r.pic || !im || im.bad || !im.ok)) return; // 이미 있다
-    if (im && !im.ok && !im.bad && r) return;
-    if (im && !im.ok && !im.bad && this._need !== key) return; // 그림이 풀릴 때까지 기다린다. 당장 보일 방이 없을 때만 코드로 그린 방을 쓴다
-    if (!this._job) this._startRoom(key, im && im.ok ? im.img : null);
+    if (this._job || this._coming(key)) return; // 그림이 풀릴 때까지 기다린다
+    src = im && im.ok ? im.img : null; if (!src && !this._pA) this._pA = this._prog(VS_FULL, SB().BAKE); // 그림을 못 읽었을 때만 코드로 그린 방
+    if (this._done(src ? this._pPic : this._pA) && this._done(this._pB)) this._startRoom(key, src); // 셰이더가 덜 됐으면 다음 프레임에 다시 본다
+  };
+  // 그림이 아직 오는 중인지(묶음 파일이 덜 왔거나, 그림을 푸는 중)
+  P._coming = function (key) { var B = PG.BG_BUNDLE, im = this._pics[key]; return B ? !!B[key] && !(im && (im.ok || im.bad)) : document.readyState !== 'complete'; };
+  // 그림과 굽는 셰이더가 준비될 때까지 잠깐 쓰는 불 꺼진 바닥. 여기서 기다리면 시작 화면이 몇 초 멈춘다(느린 PC에서는 수십 초)
+  P._blankRoom = function (key) {
+    var gl = this.gl, F = [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE];
+    this._rooms[key] = { t0: this._tex(1, 1, F, gl.LINEAR, new Uint8Array([14, 19, 27, 60])), t1: this._tex(1, 1, F, gl.LINEAR, new Uint8Array([128, 128, 0, 0])), den: 0, pic: true, blank: true, used: this._frame };
   };
   P._roomsTick = function (b) {
     var k, n = 0, old = null, keep = {}; this._frame++;
     keep[b.a] = keep[b.b] = keep[b.soon] = 1;
-    this._need = b.a;
-    if (!this._rooms[b.a]) { if (this._job && this._job.key !== b.a) this._endJobAll(); if (!this._job) this._askRoom(b.a); if (!this._job) this._startRoom(b.a, null); this._stepRoom(true); }
-    else if (this._job) this._stepRoom(false);
+    if (!this._rooms[b.a]) { if (this._job && this._job.key !== b.a) this._endJobAll(); if (!this._job) this._askRoom(b.a); if (this._job) this._stepRoom(true); else this._blankRoom(b.a); }
+    else if (this._job) this._stepRoom(this._rooms[b.a].blank && this._job.key === b.a);
     else { this._askRoom(b.a); if (!this._job && b.b) this._askRoom(b.b); if (!this._job && b.soon) this._askRoom(b.soon); }
     this._rooms[b.a].used = this._frame; if (b.b && this._rooms[b.b]) this._rooms[b.b].used = this._frame; if (b.soon && this._rooms[b.soon]) this._rooms[b.soon].used = this._frame;
     for (k in this._rooms) { n++; if (!keep[k] && (!old || this._rooms[k].used < this._rooms[old].used)) old = k; }
@@ -800,7 +816,7 @@
     gl.bindFramebuffer(gl.FRAMEBUFFER, rt.scene.f); gl.viewport(0, 0, rt.w, rt.h);
     if (this._bgOn) {
       var k = Math.cos(this._cam.rot) / m.s, s = Math.sin(this._cam.rot) / m.s, X = rt.w / 2 * (1 + m.ox), Y = rt.h / 2 * (1 + m.oy);
-      var RA = this._rooms[lk.a], RB = lk.b && this._rooms[lk.b], pg = RB ? this._pBgMix : this._pBg, v3 = function (n, c) { gl.uniform3f(u[n], c[0], c[1], c[2]); };
+      var RA = this._rooms[lk.a], RB = lk.b && this._rooms[lk.b], pg = RB ? this._fin(this._pBgMix) : this._pBg, v3 = function (n, c) { gl.uniform3f(u[n], c[0], c[1], c[2]); };
       gl.useProgram(pg.p); u = pg.u;
       this._bind(0, RA.t0); this._bind(1, RA.t1); this._bind(2, rt.light.t); this._bind(3, rt.bloom[Math.min(1, rt.bloom.length - 1)].t); this._bind(4, this._noiseTex);
       gl.uniform1i(u.u_t0, 0); gl.uniform1i(u.u_t1, 1); gl.uniform1i(u.u_light, 2); gl.uniform1i(u.u_prev, 3); gl.uniform1i(u.u_noise, 4);
@@ -853,7 +869,7 @@
     this._qBegin('post');
     var fl = p.flash || [0, 0, 0, 0], vc = p.vigColor || [0, 0, 0], num = function (v, d) { return v === undefined || v !== v ? d : v; };
     gl.bindFramebuffer(gl.FRAMEBUFFER, rt.ldr ? rt.ldr.f : null); gl.viewport(0, 0, rt.w, rt.h);
-    var all = p.glitch > 0.001 || p.desat > 0.001, fx = all || this._ns || p.aberr > 0.02 || p.scan > 0 || fl[3] > 0.001, pp = all ? this._pPostAll : fx ? this._pPostFx : this._pPost, jit = Math.floor(this._time * 60 % 64) * 5.588;
+    var all = p.glitch > 0.001 || p.desat > 0.001, fx = all || this._ns || p.aberr > 0.02 || p.scan > 0 || fl[3] > 0.001, pp = all ? this._fin(this._pPostAll) : fx ? this._pPostFx : this._pPost, jit = Math.floor(this._time * 60 % 64) * 5.588;
     gl.useProgram(pp.p); u = pp.u; gl.uniform1f(u.u_jit, jit);
     this._bind(0, rt.scene.t); this._bind(1, B[0].t); gl.uniform1i(u.u_scene, 0); gl.uniform1i(u.u_bloom, 1);
     if (fx) gl.uniform1i(u.u_ns, this._ns); if (this._ns) { gl.uniform4fv(u.u_shock, this._shock); gl.uniform1fv(u.u_shockA, this._shockA); }
