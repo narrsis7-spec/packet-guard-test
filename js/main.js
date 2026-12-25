@@ -31,7 +31,7 @@
   function resize() {
     var f = ui.layout(), r = f.rect, port = f.lay === 'port', B = 60; // B: 벽 밖으로 더 보이는 폭(몰려오는 적이 보이게)
     R.setView(r ? { x: r.x, y: r.y, w: r.w, h: r.h, rot: port ? Math.PI / 2 : 0, boxW: 2 * (port ? C.WALL_Y : C.WALL_X) + B, boxH: 2 * (port ? C.WALL_X : C.WALL_Y) + B } : null);
-    fx.camY = r ? 0 : C.CAM_Y; fx.textK = port ? 1.7 : r ? 1.4 : 1; fx.ux = port ? -1 : 0; fx.uy = port ? 0 : -1; compact = !!r;
+    fx.camY = r ? 0 : C.CAM_Y; fx.textK = port ? 1.7 : r ? 1.4 : 1; fx.zoom0 = r ? 1 : 0.90; /* 넓은 화면은 조금 물러나 둘레의 랙이 보이게 한다 */ fx.ux = port ? -1 : 0; fx.uy = port ? 0 : -1; compact = !!r;
     if (mode === 'title') fx.panTo = fx.panX = compact ? 0 : -400;
     var d = Math.min(window.devicePixelRatio || 1, R.weak ? 2 : 9), weak = /Intel|UHD|Iris|Radeon\(TM\) Graphics|Vega \d|Mali|Adreno|SwiftShader|Basic Render/i.test(R.info.gpu) && !/Arc\(TM\) [AB]\d/i.test(R.info.gpu), cap = PG.CANVAS_CAP || (weak ? 2560 : 3840);
     R.resize(innerWidth, innerHeight, Math.min(d, cap / Math.max(1, innerWidth)));
