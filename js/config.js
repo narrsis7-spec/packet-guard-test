@@ -29,7 +29,7 @@
     crawler:    { name: '크롤러',      hp: 34,  speed: 80,  r: 26, mass: 1.6, dmg: 4,  gold: 3,  armor: 0, rest: 0.5,  acc: 420, back: 260, rest2: 1.0, aim: -170, range: 380, pingEvery: 2.4, pingSpeed: 330, pingDmg: 3, windup: 0.42 },
     ddos_tank:  { name: 'DDoS 탱커',   hp: 170, speed: 44,  r: 46, mass: 9,   dmg: 12, gold: 10, armor: 3, rest: 0.25, acc: 260, back: 150, rest2: 1.6, aim: 30 },
     cipher:     { name: '암호 블록',   hp: 45,  speed: 0,   r: 24, mass: 2.5, dmg: 1.8,  gold: 2,  armor: 2, rest: 0.6,  acc: 700, aim: 900 },
-    ransom_boss:{ name: '랜섬웨어',    hp: 31000,speed: 34,  r: 110,mass: 60,  dmg: 5, gold: 120,armor: 2, rest: 0.2,  acc: 420, aim: -60 }
+    ransom_boss:{ name: '랜섬웨어',    hp: 30000,speed: 34,  r: 110,mass: 60,  dmg: 5, gold: 120,armor: 2, rest: 0.2,  acc: 420, aim: -60 }
   };
   PG.HURT_SRC = { ping: 'crawler', key: 'ransom_boss', shock: 'ransom_boss', cipher: 'ransom_boss', bug_mini: 'bug_worm' }; // 코어를 때린 것 → 피해를 모을 적
   PG.HP_SPREAD = 0.4;                // 같은 적도 체력이 ±20% 다르다(공격력 한 칸 차이로 한 방·두 방이 확 갈리지 않게)
@@ -62,7 +62,43 @@
     { id: 'hotfix',           kind: 'eco', name: '핫픽스',          desc: '즉시 식히고, 이번 판 동안 오버클럭을 써도 발열이 없습니다. 냉각은 적을 늦추는 데 쓰세요', stat: '발열 0 · 공격력 +20% · 재사용 -30%' },
     { id: 'zero_day',         kind: 'eco', name: '제로데이 패치',   desc: '장갑과 암호를 뚫고, 큰 적에게 처음 맞힌 탄은 반드시 치명타가 됩니다', stat: '보스·탱커 피해 +30% · 장갑 무시 · 블록 체력 절반' }
   ];
-  // 화력 단계: 고른 패치 수만큼 오른다. dmg: 공격력 배수, pierce: 모든 탄의 관통, boom: 처치한 자리의 폭발(반경, 공격력 대비 피해, 미는 힘). 폭발로 죽은 적도 터진다
+  // 무기. 카드로 골라 코어 둘레 자리(PG.ARM_SLOTS)에 단다. 같은 무기를 또 고르면 3단계까지 오르고, 짝이 되는 둘(from)을 모으면 하나로 진화하며 자리가 빈다
+  // role: 화면에 보이는 역할 한 줄, up: 2·3단계에서 달라지는 것, sheet: 그림
+  PG.ARM_SLOTS = 3;
+  PG.WEAPONS = [
+    { id: 'weapon_railgun',         kind: 'wpn', name: '레일건',        role: '한 줄 관통',      desc: '적이 가장 많이 겹친 줄을 겨눠 끝까지 꿰뚫습니다. 언 적은 깨뜨립니다', stat: '2.4초마다 · 줄 전체 관통', weak: '흩어진 떼',      up: ['벽에서 한 번 꺾임', '줄 폭 두 배'] },
+    { id: 'weapon_laser',           kind: 'wpn', name: '레이저',        role: '단일 지속',       desc: '한 적을 계속 비춥니다. 오래 비출수록 뜨겁고 장갑과 보호막을 녹입니다. 레일건에 뚫린 적은 더 잘 녹습니다', stat: '2초 비추면 피해 4배', weak: '작은 떼',        up: ['적이 죽어도 열기 유지, 교란된 적에서 옆으로 튐', '둘을 동시에 비춤'] },
+    { id: 'weapon_plasma_shotgun',  kind: 'wpn', name: '플라즈마 산탄', role: '근접 광역·밀침',  desc: '코앞까지 온 떼에 산탄을 퍼부어 뒤로 밀어냅니다', stat: '산탄 9발 · 사거리 짧음', weak: '멀리서 쏘는 적', up: ['산탄 13발', '바닥에 불길을 남김'] },
+    { id: 'weapon_chain_lightning', kind: 'wpn', name: '체인 라이트닝', role: '떼 연쇄',         desc: '가까운 적에서 옆의 적으로 전기가 옮겨 갑니다. 차가운 적은 더 잘 통합니다', stat: '7번 옮겨 감', weak: '홀로 선 큰 적', up: ['11번 옮겨 감', '마지막 적에서 방전'] },
+    { id: 'weapon_homing_missile',  kind: 'wpn', name: '유도 미사일',   role: '원거리·고속 추적', desc: '멀리 있는 적과 빠른 적을 끝까지 따라갑니다. 차가운 적에게는 더 세게 터집니다', stat: '미사일 4발 · 추적', weak: '코앞의 떼',      up: ['미사일 6발', '맞으면 작은 미사일로 갈라짐'] },
+    { id: 'weapon_cryo_cannon',     kind: 'wpn', name: '냉각포',        role: '둔화·빙결',       desc: '냉기를 뿜어 느리게 하고, 오래 쐬면 얼려 세웁니다', stat: '1.5초 빙결', weak: '피해는 약함',     up: ['사거리 증가', '언 적이 죽으면 냉기가 번짐'] },
+    { id: 'weapon_emp_cannon',      kind: 'wpn', name: 'EMP 포',        role: '장판 기절·보호막 끔', desc: '떼 한가운데 고리 장판을 깔아 기절시키고 보호막과 적의 핑을 끕니다', stat: '5초마다 · 1.2초 기절', weak: '장판 사이의 빈틈', up: ['장판이 넓어짐', '장판 둘, 더 자주'] },
+    { id: 'evo_shatter_rail',  kind: 'evo', from: ['weapon_railgun', 'weapon_cryo_cannon'],         sheet: 'weapon_railgun',         name: '빙쇄 레일',     role: '얼리고 깨뜨림',   desc: '꿰뚫은 줄 둘레를 모두 얼리고, 언 적은 산산이 깨집니다', stat: '1.9초마다 · 빙결과 파쇄' },
+    { id: 'evo_arc_storm',     kind: 'evo', from: ['weapon_chain_lightning', 'weapon_emp_cannon'],  sheet: 'weapon_chain_lightning', name: '아크 폭풍',     role: '번개 장판',       desc: '떼 위에 번개 구름을 띄워 안에 든 적을 계속 지지고 묶어 둡니다', stat: '구름 4초 · 보호막 끔' },
+    { id: 'evo_plasma_swarm',  kind: 'evo', from: ['weapon_plasma_shotgun', 'weapon_homing_missile'], sheet: 'weapon_homing_missile', name: '플라즈마 군집', role: '추적 폭격',       desc: '플라즈마 미사일 떼가 저마다 적을 쫓아가 불길을 남깁니다', stat: '미사일 7발 · 불길' },
+    { id: 'evo_arc_laser',     kind: 'evo', from: ['weapon_laser', 'weapon_chain_lightning'],       sheet: 'weapon_laser',           name: '방전 레이저',   role: '지속·떼 감전',    desc: '비추는 적에게서 둘레의 적으로 전기가 계속 튑니다', stat: '비추는 동안 넷에게 방전' }
+  ];
+  PG.armMul = function (id, lv) { return lv > 2 && PG.ARM.top[id] || PG.ARM.lv[lv - 1]; }; // 단계의 피해 배수
+  PG.weapon = function (id) { for (var i = 0; i < PG.WEAPONS.length; i++) if (PG.WEAPONS[i].id === id) return PG.WEAPONS[i]; return null; };
+  PG.card = function (id) { for (var i = 0; i < PG.CARDS.length; i++) if (PG.CARDS[i].id === id) return PG.CARDS[i]; return PG.weapon(id); };
+  // 무기 숫자(js/weapons.js). dmg는 공격력 배수, lv: 단계마다 피해 배수
+  PG.ARM = {
+    r: 98, lv: [1, 2.6, 3], top: { weapon_railgun: 6.9, weapon_laser: 2.7, weapon_plasma_shotgun: 7.0, weapon_chain_lightning: 4.3, weapon_homing_missile: 2.7, weapon_cryo_cannon: 4.2, weapon_emp_cannon: 7.0 }, evo: 1.6, /* top: 무기마다 다른 3단계 배수 */ chill: { slow: 0.55, fade: 16, freeze: 1.5, boss: 0.25, shatter: 2.5, blast: 90, shard: 0.7, hurt: [1.25, 1.4, 1.55], at: 30 }, // hurt: 차가운 적이 받는 피해(냉각포 단계마다)
+    jam: { hurt: [1.05, 1.37, 1.8], sec: 4 }, // EMP에 교란된 적이 받는 피해
+    railgun: { every: 2.4, charge: 0.35, dmg: 5.5, w: 13, knock: 240 },
+    laser: { range: 640, tick: 0.1, dmg: 0.0603, heat: 2, ramp: 3, shield: 4, keep: 0.6, turn: 7, second: 0.3, crack: 1.7, crackSec: 3, leak: 0.3 /* 2단계부터 교란된 적을 비추면 옆의 셋에게 튄다 */ /* 레일건이 꿰뚫은 적은 3초 동안 레이저에 더 녹는다 */ },
+    plasma: { every: 1.25, range: 340, n: 9, n2: 13, arc: 0.95, dmg: 0.86, speed: 820, r: 8, knock: 170, burn: { r: 95, dur: 2.2, every: 0.4, dmg: 0.4 } },
+    zap: { every: 1.5, range: 430, jump: 175, n: 7, n2: 11, dmg: 1.82, decay: 0.93, cold: 1.5, burst: 85, back: 0.12 } /* back: 옮겨 갈 곳이 없으면 큰 적에게 되돌아가 주는 피해 */,
+    missile: { every: 2.5, n: 4, n2: 6, dmg: 0.596, r: 9, blast: 62, splash: 0.7, v0: 240, v1: 640, acc: 700, turn: 5.5, life: 4, gap: 0.09, kids: 2, kid: 0.3, cold: 1.5 /* 차가운 적에게 더 세게 터진다 */ },
+    cryo: { range: 270, range2: 350, arc: 0.42, tick: 0.2, dmg: 0.712, chill: 17, turn: 4.5, burst: 120 },
+    emp: { every: 4.4, every3: 3.9, fly: 0.45, r0: 40, r: 185, grow: 0.35, dur: 2.4, stun: 1.2, slow: 0.6, dmg: 1.9, r2: 230 },
+    shatter: { every: 1.9, dmg: 11.5, w: 16, freeze: 2.6, band: 70, big: 1.6 } /* freeze는 every보다 길어야 다음 발에 깨진다. band: 광선 둘레에서 함께 어는 폭 */,
+    storm: { every: 4.6, r: 180, dur: 4, tick: 0.25, n: 5, dmg: 2.55, stun: 0.12 },
+    swarm: { every: 2.6, n: 7, dmg: 0.114, burn: { r: 70, dur: 1.8, every: 0.4, dmg: 0.4 } },
+    prism: { dmg: 0.0924, n: 4, jump: 190, arc: 0.416 }
+  };
+
+  // 화력 단계: 고른 패치와 무기 수만큼 오른다. dmg: 공격력 배수, pierce: 모든 탄의 관통, boom: 처치한 자리의 폭발(반경, 공격력 대비 피해, 미는 힘). 폭발로 죽은 적도 터진다
   PG.POWER = [
     { dmg: 1,    pierce: 0, boom: null, say: '' },
     { dmg: 1.25, pierce: 0, boom: { r: 58, mul: 0.3, push: 80 },    say: '처치한 적이 터집니다' },
@@ -71,9 +107,13 @@
     { dmg: 2.9,  pierce: 2, boom: { r: 112, mul: 1, push: 210 },    say: '최대 화력' }
   ];
   PG.WAVE_HEAL = 0.25;               // 웨이브를 막아 내면 되찾는 체력(최대 체력 대비)
-  PG.ELITE = { fast: { name: '정예', speed: 2.4, hp: 1.3, gold: 3, boom: 1.7 } }; // 정예 변종. boom: 잡았을 때 폭발 반경 배수
+  PG.ELITE = { // 정예 변종. boom: 잡았을 때 폭발 반경 배수, shield: 최대 체력 대비 보호막(보호막은 leak만큼만 깎이고, 레이저가 녹이고 EMP가 끈다)
+    fast:   { name: '돌격 정예', speed: 2.4, hp: 1.3, gold: 3, boom: 1.7, shield: 0 },
+    shield: { name: '방패 정예', speed: 1.1, hp: 1.1, gold: 3, boom: 1.4, shield: 0.8 }
+  };
+  PG.SHIELD_LEAK = 0.5;
   PG.LAST_STAND = { at: 0.25, grace: 2, r: 460, push: 560 }; // 비상 차단: 한 판에 한 번, 체력이 25% 아래로 떨어지면 2초 무적, 떼를 밀어내고 오버클럭과 발열을 비운다
-  PG.CARD_KIND = { atk: '공격', def: '방어·제어', eco: '경제·특수' };
+  PG.CARD_KIND = { atk: '공격', def: '방어·제어', eco: '경제·특수', wpn: '무기', evo: '무기 진화' };
 
   PG.CARD_NUM = {
     dual: { shotMul: 0.75 },
@@ -119,11 +159,11 @@
       { t: 0.1, type: 'spam_bot', n: 24, every: 0.05, pattern: 'cluster' }, { t: 0.5, type: 'spam_bot', n: 66, every: 0.5, pattern: 'ring' }, { t: 3, type: 'bug_worm', n: 9, every: 3, pattern: 'side' }, { t: 9, type: 'bug_worm', n: 6, every: 0.2, pattern: 'cluster' },
       { t: 18, type: 'spam_bot', n: 28, every: 0.05, pattern: 'cluster' }, { t: 28, type: 'bug_worm', n: 6, every: 0.15, pattern: 'cluster' }, { t: 32, type: 'spam_bot', n: 34, every: 0.05, pattern: 'cluster' } ] },
     { title: '무단 크롤링',    hp: 1.25, dmg: 2.6, circle: 0.5, bonus: 50, groups: [
-      { t: 0.2, type: 'spam_bot', n: 40, every: 0.04, pattern: 'cluster' }, { t: 0.5, type: 'spam_bot', n: 120, every: 0.3, pattern: 'ring' }, { t: 9, type: 'spam_bot', n: 45, every: 0.04, pattern: 'cluster' }, { t: 15, type: 'crawler', n: 18, every: 0.2, pattern: 'ring' }, { t: 21, type: 'bug_worm', n: 16, every: 0.12, pattern: 'cluster' },
+      { t: 0.2, type: 'spam_bot', n: 40, every: 0.04, pattern: 'cluster' }, { t: 0.5, type: 'spam_bot', n: 120, every: 0.3, pattern: 'ring' }, { t: 9, type: 'spam_bot', n: 45, every: 0.04, pattern: 'cluster' }, { t: 15, type: 'crawler', n: 18, every: 0.2, pattern: 'ring' }, { t: 24, type: 'bug_worm', n: 5, every: 0.3, pattern: 'side', elite: 'shield' }, { t: 21, type: 'bug_worm', n: 16, every: 0.12, pattern: 'cluster' },
       { t: 28, type: 'crawler', n: 20, every: 0.15, pattern: 'side' }, { t: 36, type: 'spam_bot', n: 65, every: 0.03, pattern: 'cluster' } ] },
     { title: 'DDoS 공격',      hp: 1.4,  dmg: 2.8, circle: 0.4, bonus: 70, groups: [
       { t: 0.2, type: 'spam_bot', n: 55, every: 0.03, pattern: 'cluster' }, { t: 0.5, type: 'spam_bot', n: 170, every: 0.25, pattern: 'ring' }, { t: 8, type: 'spam_bot', n: 55, every: 0.03, pattern: 'cluster' }, { t: 14, type: 'ddos_tank', n: 8, every: 0.4, pattern: 'side' }, { t: 24, type: 'bug_worm', n: 16, every: 0.1, pattern: 'cluster' },
-      { t: 29, type: 'crawler', n: 24, every: 0.15, pattern: 'ring' }, { t: 34, type: 'ddos_tank', n: 7, every: 0.35, pattern: 'side', elite: 'fast' }, { t: 43, type: 'spam_bot', n: 80, every: 0.03, pattern: 'cluster' } ] },
+      { t: 29, type: 'crawler', n: 24, every: 0.15, pattern: 'ring' }, { t: 34, type: 'ddos_tank', n: 7, every: 0.35, pattern: 'side', elite: 'fast' }, { t: 19, type: 'crawler', n: 6, every: 0.3, pattern: 'side', elite: 'shield' }, { t: 43, type: 'spam_bot', n: 80, every: 0.03, pattern: 'cluster' } ] },
     { title: '랜섬웨어 침투',  hp: 1.4,  dmg: 2.8, bonus: 0, boss: 'ransom_boss', groups: [
       { t: 0.5, type: 'spam_bot', n: 40, every: 0.05, pattern: 'cluster' }, { t: 4, type: 'ransom_boss', n: 1, every: 0, pattern: 'side' }, { t: 9, type: 'spam_bot', n: 260, every: 0.36, pattern: 'ring', cap: 42 }, { t: 18, type: 'spam_bot', n: 30, every: 0.05, pattern: 'cluster' }, { t: 24, type: 'bug_worm', n: 12, every: 5, pattern: 'side' }, { t: 34, type: 'crawler', n: 8, every: 7, pattern: 'ring' }, { t: 40, type: 'spam_bot', n: 35, every: 0.05, pattern: 'cluster' }, { t: 62, type: 'spam_bot', n: 35, every: 0.05, pattern: 'cluster' } ] }
   ];

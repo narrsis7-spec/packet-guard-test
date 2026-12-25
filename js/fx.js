@@ -38,7 +38,7 @@
   Fx.prototype.reset = function () {
     for (var i = 0; i < MAXP; i++) this.p[i].on = false;
     this.rings.length = this.pops.length = this.bolts.length = this.decals.length = this.corpses.length = this.flashes.length = this.ghosts.length = this.emps.length = this.zaps.length = this.beams.length = this.late.length = 0;
-    this.finale = null; this.glare = 0; this.coldT = 0; this.warnT = 0; this.lastFlash = -9; this.pulseCol = null; if (this.stage) this.stage.reset(); this.nicks = []; this.shieldHits = []; this.side = 1; this.trauma = 0; this.kx = this.ky = this.kvx = this.kvy = 0; this.punch = 0; this.punchV = 0; this.time = 0;
+    this.finale = null; this.glare = 0; this.coldT = 0; this.warnT = 0; this.lastFlash = -9; this.pulseCol = null; if (this.stage) this.stage.reset(); this.nicks = []; this.shieldHits = []; this.kills = []; this.booms = []; this.iced = {}; // 무기에 죽은 적의 자리, 그 처치 폭발, 얼어 있는 적 this.side = 1; this.trauma = 0; this.kx = this.ky = this.kvx = this.kvy = 0; this.punch = 0; this.punchV = 0; this.time = 0;
     this.stop = 0; this.stopCool = 0; this.slowmo = 0; this.slowRate = 1; this.panHold = 0;
     this.flash = [1, 1, 1, 0]; this.aberr = 0; this.glitch = 0; this.pulse = 0; this.danger = 0; this.boss = 0;
     this.comboHeat = 0; this.coreSq = 0; this.coreSqV = 0; this.coreFlash = 0; this.shotLights = 0;
@@ -185,6 +185,7 @@
     var s, q;
     if (kind === 'rail') { q = a + (rnd() < 0.5 ? 1 : -1) * rr(1.2, 1.9); this.add(SPARK, x, y, Math.cos(q) * 90, Math.sin(q) * 90, 0.22, 2, 0, 0.9, 1.4, 3.4, 0.8, 3); }
     else if (kind === 'crit') { q = a + Math.PI + rr(-0.5, 0.5); s = rr(20, 90); this.add(EMBER, x, y, Math.cos(q) * s, Math.sin(q) * s, rr(0.22, 0.42), rr(5, 9), 1, 2.8, 1.2, 0.2, 0.9, 2); }
+    else if (kind === 'plasma') { this.add(PUFF, x, y, rr(-14, 14), rr(-14, 14), rr(0.2, 0.34), 8, 3, 2.6, 0.6, 2.7, 0.7, 1).h = 0.7; }
     else if (kind === 'foe') this.add(EMBER, x, y, rr(-12, 12), rr(-12, 12), 0.26, 6, 1, 2.2, 0.3, 0.25, 0.6, 2);
     else { q = a + Math.PI + rr(-0.35, 0.35); s = rr(20, 70); this.add(PIXEL, x + rr(-3, 3), y + rr(-3, 3), Math.cos(q) * s, Math.sin(q) * s, rr(0.18, 0.34), rr(2.4, 4.4), 0, 0.4, 1.9, 2.6, 1, 2); }
   };
@@ -208,6 +209,7 @@
         break;
       case 'hit': {
         a = Math.atan2(ev.ny, ev.nx);
+        if (this.armHit && this.armHit(ev, this.find(sim, ev.id))) break; // 무기는 저마다의 명중(js/weapon-view.js)
         if (ev.crit) {
           this.flare(ev.x, ev.y, 104, 0.13, 3.0, 1.9, 0.6, 1, 1.0, a + 0.4); this.fire(ev.x, ev.y, 3, 24, 90, 0.26, [3.0, 1.3, 0.3], 1);
           this.sparks(ev.x, ev.y, a, 0.8, 13, 180, 760, 3.0, 1.9, 0.5, 0.36); this.sparks(ev.x, ev.y, a, Math.PI, 6, 90, 300, 3.0, 2.4, 1.4, 0.24);
@@ -237,7 +239,7 @@
       case 'kill':
         c = GORE[ev.type] || GORE.spam_bot; pow = c.pow;
         if (ev.type !== 'ransom_boss') {
-          this.explode(ev.x, ev.y, pow, c.c, pow > 2);
+          if (!this.armKill || !this.armKill(ev, pow)) this.explode(ev.x, ev.y, pow, c.c, pow > 2);
           this.debris(w, ev.x, ev.y, ev.vx || 0, ev.vy || 0, Math.round(c.n * (1 + this.comboHeat * 0.5) * (this.partSheet(ev.type) ? 0.5 : 1)), c.s, pow, c.c);
           this.corpse(ev);
           this.shake(pow > 2 ? 0.55 : 0.06 + pow * 0.045);
@@ -295,7 +297,8 @@
         this.ring(ev.x, ev.y, 4, 34, 0.24, 4, 0.6, 2.0, 2.4, 0.9); this.sparks(ev.x, ev.y, 0, Math.PI, 7, 80, 300, 1.6, 1.6, 2.4, 0.26);
         break;
       case 'blast':
-        if (ev.kind === 'boom') { this.boom(ev); break; }
+        if (ev.kind === 'boom') { this.boom(ev); break; } if (ev.kind === 'shard' || ev.kind === 'missile') break; // 깨짐·미사일은 제 사건에서 그린다
+        if (ev.kind === 'zap') { o = this.ring(ev.x, ev.y, 10, ev.r * 1.15, 0.3, 14, 1.8, 1.2, 3.4, 0.95); o.nz = 2; this.zap(ev.x, ev.y, ev.r * 0.8, 0.5, [1.9, 1.3, 3.4]); this.flare(ev.x, ev.y, ev.r, 0.13, 1.9, 1.3, 3.4, 0.8, 0.9); this.sparks(ev.x, ev.y, 0, Math.PI, 16, 220, 680, 1.9, 1.3, 3.4, 0.32); break; }
         // 과부하 버스트: 플라스마가 부풀었다 터진다
         o = this.ring(ev.x, ev.y, 10, ev.r * 1.15, 0.3, 16, 2.4, 0.9, 2.2, 0.95); o.nz = 1 + rnd() * 6; o.sh = 0.4;
         this.fire(ev.x, ev.y, 5, ev.r * 0.42, 190, 0.40, [2.6, 0.8, 2.6], 1); this.fire(ev.x, ev.y, 3, ev.r * 0.34, 120, 0.34, [3.0, 1.5, 0.4], 1);
@@ -408,13 +411,13 @@
 
   // 처치 폭발. 한 화면에 수십 개가 이어질 수 있어 먼저 온 몇 개만 다 그리고 나머지는 고리만 그린다. 빛은 dazzle로 나눠 써 번쩍임이 겹치지 않는다
   Fx.prototype.boom = function (ev) {
-    var n = this.boomN = (this.boomN || 0) + 1, k = ev.r / 90, z, o; if (n > 14) return;
-    o = this.ring(ev.x, ev.y, ev.r * 0.25, ev.r, 0.26, n > 6 ? 5 * k : 11 * k, 2.6, 1.15, 0.3, 0.8); if (n > 6) return;
+    var n = this.boomN = (this.boomN || 0) + 1, k = ev.r / 90, z, o, m = this.boomCol && this.boomCol(ev), c = m ? m.c : [2.6, 1.15, 0.3]; if (n > 14) return; // 무기로 잡았으면 그 무기 색으로 터진다
+    o = this.ring(ev.x, ev.y, ev.r * 0.25, ev.r, 0.26, n > 6 ? 5 * k : 11 * k, c[0], c[1], c[2], 0.8); if (n > 6) return;
     z = this.dazzle(0.22); o.nz = 1 + rnd() * 6;
-    this.fire(ev.x, ev.y, n > 3 ? 1 : 2, ev.r * 0.36, 90, 0.34, [2.7, 1.0, 0.18], 1);
-    this.flare(ev.x, ev.y, ev.r * 0.8, 0.10, 2.4, 1.2, 0.4, 0.3 + 0.5 * z, 0.5);
-    this.sparks(ev.x, ev.y, 0, Math.PI, 6, 200, 520, 2.8, 1.5, 0.4, 0.26);
-    this.light(ev.x, ev.y, ev.r * 1.8, 0.2, 1.0 * z, 0.45 * z, 0.12 * z); this.shake(0.03 + 0.03 * k);
+    this.fire(ev.x, ev.y, n > 3 ? 1 : 2, ev.r * 0.36, 90, 0.34, m ? c : [2.7, 1.0, 0.18], m && (m.k === 'ice' || m.k === 'frost') ? 0.2 : 1);
+    this.flare(ev.x, ev.y, ev.r * 0.8, 0.10, c[0], c[1], c[2], 0.3 + 0.5 * z, 0.5);
+    this.sparks(ev.x, ev.y, 0, Math.PI, 6, 200, 520, c[0] + 0.2, c[1] + 0.3, c[2] + 0.1, 0.26);
+    this.light(ev.x, ev.y, ev.r * 1.8, 0.2, c[0] * 0.38 * z, c[1] * 0.38 * z, c[2] * 0.38 * z); this.shake(0.03 + 0.03 * k);
   };
 
   Fx.prototype.find = function (sim, id) {
@@ -422,11 +425,11 @@
   };
 
   // 한 적에게 짧은 사이 들어간 피해는 숫자 하나로 모은다(화면이 숫자로 덮이지 않게)
-  Fx.prototype.number = function (ev, e) {
+  Fx.prototype.number = function (ev, e, tint) { // tint: 무기 색
     if (e && e.atk === 'dash') return; // 돌진 예고가 숫자에 묻히지 않게
    
     var v = e && this.vis(e), old = v && v.pop;
-    if (old && old.t < (old.crit ? 0.2 : 0.16) && (old.crit || !ev.crit)) {
+    if (old && old.t < (tint && /laser|frost|burn/.test(ev.kind) ? 0.3 : old.crit ? 0.2 : 0.16) && (old.crit || !ev.crit)) {
       old.val += ev.dmg; old.str = Math.round(old.val) + (old.crit ? '!' : ''); old.t = Math.min(old.t, 0.03); old.size = Math.min(old.crit ? 66 : 32, old.size + (ev.crit ? 4 : 1.2)); return;
     }
     if (old && old.t < 0.16) old.d = 0; // 치명타가 이어 나오면 작은 숫자는 물러난다
@@ -437,6 +440,7 @@
       str: Math.round(ev.dmg) + (c ? '!' : ''), val: ev.dmg, size: c ? 40 + big * 16 : (small ? 17 : 21) + big * 8, rot: c ? rr(-0.26, 0.26) : rr(-0.06, 0.06), vr: c ? rr(-0.5, 0.5) : 0,
       r: c ? 1.5 : 0.95, gg: c ? 1.05 : 1.05, b: c ? 0.16 : 1.15, d: c ? 0.85 : small ? 0.42 : 0.6, crit: c
     });
+    if (tint && !c) { p.r = 0.45 + tint[0] * 0.28; p.gg = 0.45 + tint[1] * 0.28; p.b = 0.45 + tint[2] * 0.28; }
     if (v) v.pop = p;
   };
 
@@ -603,5 +607,6 @@
     }
   };
 
+  Fx.K = { SPARK: SPARK, GLOW: GLOW, SMOKE: SMOKE, PIXEL: PIXEL, EMBER: EMBER, PUFF: PUFF, FLARE: FLARE, FLAKE: FLAKE, HOOP: HOOP, JET: JET };
   PG.Fx = Fx; PG.GORE = GORE;
 })(globalThis.PG = globalThis.PG || {});

@@ -166,6 +166,61 @@
       k.fm(t, { f: 880, m: 2, i: 0.7, id: 0.07, d: 0.3, g: 0.34, p: k.rr(-0.4, 0.4) });
       k.tone(t + 0.012, { f: 1320, d: 0.16, g: 0.12, p: k.rr(-0.6, 0.6) });
     } },
+    // ── 무기: 음색과 리듬을 저마다 다르게 해 눈을 감아도 어느 무기인지 안다 ──
+    wCharge: { n: 1, d: 0.42, lv: -27, rv: 1, gap: 0.1, late: 0, max: 2, pri: 3, vr: 0, f: function (k, t) { // 레일건: 모이는 소리
+      k.noise(t, { hp: 2600, d: 0.012, g: 0.35 }); k.tone(t, { w: 'sawtooth', f: 180, f2: 2300, ft: 0.34, a: 0.05, h: 0.27, d: 0.04, lp: [900, 6000, 0.33, 4], g: 0.4 }); k.tone(t, { f: 360, f2: 4600, ft: 0.34, a: 0.12, h: 0.2, d: 0.04, g: 0.25 });
+    } },
+    wRail: { n: 2, d: 1.0, lv: -14, dr: 2.4, rv: 2, gap: 0.07, late: 0, max: 2, pri: 6, vr: 0.3, duck: [0.25, 0.25], f: function (k, t) { // 찢는 파열과 쇠 울림
+      k.noise(t, { hp: 2600, d: 0.035, g: 1.1 }); k.tone(t, { w: 'sawtooth', f: 5200, f2: 90, ft: 0.07, d: 0.2, lp: [9000, 700, 0.15, 2], dr: 3, g: 0.7 }); k.boom(t, 150, 32, 0.5, 1.1);
+      k.fm(t + 0.01, { f: 415, m: 2.76, i: 2.4, id: 0.3, d: 0.8, g: 0.24, p: -0.4 }); k.fm(t + 0.02, { f: 622, m: 3.51, i: 1.6, id: 0.25, d: 0.9, g: 0.16, p: 0.4 }); k.wide(t + 0.02, { bp: [5200, 900, 0.5, 1.2], d: 0.55, g: 0.2 });
+    } },
+    wLaser: { n: 2, d: 0.52, lv: -30, dr: 1.2, rv: 0, gap: 0.17, late: 0.02, max: 4, pri: 2, vr: 0, f: function (k, t) { // 끊기지 않게 겹쳐 잇는 웅웅거림
+      [-7, 7].forEach(function (q) { k.tone(t, { w: 'sawtooth', f: 146.8, det: q, a: 0.045, h: 0.19, d: 0.24, bp: [900, 0, 0, 2.2], g: 0.5, p: q * 0.05 }); }); k.tone(t, { w: 'square', f: 73.4, a: 0.045, h: 0.19, d: 0.24, lp: 500, g: 0.3 }); k.noise(t, { a: 0.03, h: 0.2, bp: [5200, 0, 0, 6], d: 0.22, g: 0.3 });
+    } },
+    wPlasma: { n: 3, d: 0.6, lv: -17, dr: 2, rv: 1, gap: 0.08, late: 0, max: 2, pri: 5, vr: 0.5, f: function (k, t) { // 물컹하게 터지고 방울이 튄다
+      k.tone(t, { f: 520, f2: 52, ft: 0.13, d: 0.34, g: 1.1 }); k.fm(t, { f: 130, m: 0.5, i: 5, id: 0.2, d: 0.28, g: 0.6 }); k.noise(t, { lp: [2600, 160, 0.2, 5], d: 0.26, dr: 2, g: 0.7 });
+      for (var i = 0; i < 7; i++) { var f = k.rr(240, 620); k.tone(t + 0.06 + i * 0.035, { f: f, f2: f * 2.4, ft: 0.05, a: 0.004, d: 0.05, g: 0.35 * (1 - i * 0.1), p: k.rr(-0.7, 0.7) }); }
+    } },
+    wZap: { n: 4, d: 0.5, lv: -18, dr: 2.2, rv: 1, gap: 0.09, late: 0.02, max: 2, pri: 4, vr: 0.6, f: function (k, t) { // 다다다닥 옮겨 가는 딱딱거림
+      for (var i = 0; i < 9; i++) { var u = i * 0.03 + k.rr(0, 0.008); k.noise(t + u, { hp: 2400, d: 0.014, g: 1 - i * 0.07, p: (i % 2 ? 1 : -1) * 0.2 * i / 2 }); k.tone(t + u, { w: 'square', f: 1900 - i * 120, f2: 300, ft: 0.02, d: 0.024, g: 0.3 }); }
+      k.tone(t, { w: 'sawtooth', f: 120, a: 0.004, h: 0.2, d: 0.14, bp: [1400, 500, 0.3, 1.5], dr: 4, g: 0.45 });
+    } },
+    wMissile: { n: 3, d: 0.6, lv: -25, dr: 1.3, rv: 1, gap: 0.06, late: 0.03, max: 4, pri: 3, vr: 1.4, f: function (k, t) { // 툭 밀려나와 쉭 날아간다
+      k.tone(t, { f: 170, f2: 62, d: 0.09, g: 0.9 }); k.noise(t + 0.02, { a: 0.05, bp: [500, 3000, 0.3, 1.3], d: 0.42, g: 0.8 }); k.noise(t + 0.02, { a: 0.03, lp: 420, d: 0.36, g: 0.7 });
+    } },
+    wBurst: { n: 3, d: 0.6, lv: -19, dr: 2.4, rv: 1, gap: 0.05, late: 0.08, max: 3, pri: 4, vr: 1.2, f: function (k, t) { // 미사일 폭발: 짧고 마른 쿵
+      k.noise(t, { hp: 1400, d: 0.02, g: 0.8 }); k.noise(t, { lp: [3600, 240, 0.18, 0.9], d: 0.3, dr: 2, g: 0.9 }); k.boom(t, 190, 46, 0.3, 1.1); k.bits(t + 0.05, 5, 0.3, 500, 1700, 0.16, 0.04);
+    } },
+    wCryo: { n: 3, d: 0.7, lv: -30, rv: 1, gap: 0.24, late: 0.04, max: 3, pri: 2, vr: 0.4, f: function (k, t) { // 찬 바람과 잔 얼음 소리
+      k.noise(t, { hp: 3000, d: 0.03, g: 0.22 }); k.wide(t, { a: 0.08, h: 0.2, hp: 2600, lp: [9500, 6000, 0.5, 0.8], d: 0.36, g: 0.5 }); k.noise(t, { a: 0.12, h: 0.12, bp: [900, 600, 0.5, 2], d: 0.36, g: 0.35 });
+      for (var i = 0; i < 4; i++) k.tone(t + 0.08 + k.r() * 0.4, { f: k.rr(3200, 6400), d: 0.05, g: 0.09, p: k.rr(-0.8, 0.8) });
+    } },
+    wFreeze: { n: 3, d: 0.4, lv: -25, rv: 2, gap: 0.08, late: 0.06, max: 3, pri: 3, vr: 0.6, f: function (k, t) { // 쩡
+      k.noise(t, { hp: 4500, d: 0.02, g: 0.5 }); k.fm(t, { f: 2093, m: 1.41, i: 1.3, id: 0.05, d: 0.3, g: 0.4 }); k.fm(t + 0.02, { f: 3136, m: 1.73, i: 0.7, id: 0.05, d: 0.24, g: 0.22, p: 0.4 }); k.tone(t, { w: 'triangle', f: 900, f2: 1500, ft: 0.06, d: 0.08, g: 0.3 });
+    } },
+    wShatter: { n: 3, d: 0.75, lv: -19, dr: 1.4, rv: 2, gap: 0.06, late: 0.08, max: 3, pri: 5, vr: 0.8, f: function (k, t) { // 유리가 와장창
+      k.noise(t, { hp: 3200, d: 0.05, g: 1 }); k.tone(t, { f: 260, f2: 90, d: 0.1, g: 0.6 }); for (var i = 0; i < 15; i++) k.fm(t + Math.pow(k.r(), 1.6) * 0.42, { f: k.rr(1900, 6200), m: 1.41, i: 0.8, id: 0.03, d: k.rr(0.05, 0.22), g: k.rr(0.1, 0.3), p: k.rr(-0.9, 0.9) });
+    } },
+    wEmpShell: { n: 2, d: 0.4, lv: -23, dr: 1.3, rv: 1, gap: 0.1, late: 0, max: 2, pri: 3, vr: 0.4, f: function (k, t) { // 퐁
+      k.tone(t, { f: 95, f2: 320, ft: 0.07, d: 0.2, g: 1 }); k.noise(t, { lp: [1500, 300, 0.1, 1], d: 0.12, g: 0.5 }); k.tone(t + 0.05, { w: 'triangle', f: 480, f2: 1300, ft: 0.28, a: 0.02, d: 0.26, g: 0.2 });
+    } },
+    wEmp: { n: 2, d: 1.1, lv: -16, dr: 1.8, rv: 2, gap: 0.12, late: 0, max: 2, pri: 6, vr: 0.2, duck: [0.25, 0.3], f: function (k, t) { // 전원이 뚝 떨어진다
+      [-8, 8].forEach(function (q) { k.tone(t, { w: 'sawtooth', f: 1400, f2: 38, ft: 0.62, det: q, d: 0.7, lp: [5200, 180, 0.6, 5], g: 0.45, p: q * 0.06 }); }); k.boom(t, 120, 30, 0.8, 1.1);
+      for (var i = 0; i < 10; i++) k.tone(t + i * 0.055, { w: 'square', f: 1760 * Math.pow(0.8, i), h: 0.014, d: 0.012, lp: 5000, g: 0.26 * (1 - i * 0.07), p: i % 2 ? 0.6 : -0.6 });
+    } },
+    wStorm: { n: 1, d: 1.7, lv: -15.5, dr: 2.4, rv: 2, gap: 0.3, late: 0, max: 1, pri: 6, vr: 0.3, duck: [0.25, 0.4], f: function (k, t) { // 천둥
+      k.noise(t, { hp: 1800, d: 0.06, g: 1 }); for (var i = 0; i < 7; i++) k.noise(t + 0.03 + i * 0.035 * k.rr(0.7, 1.3), { bp: [k.rr(900, 3600), 0, 0, 1.5], d: 0.04, g: 0.7 }); k.wide(t + 0.08, { a: 0.06, lp: [900, 90, 1.2, 1], d: 1.4, dr: 2, g: 0.9 }); k.boom(t + 0.05, 80, 28, 1.1, 0.9);
+    } },
+    wTick: { n: 4, d: 0.2, lv: -26, dr: 2, rv: 1, gap: 0.07, late: 0.03, max: 3, pri: 2, vr: 1.5, f: function (k, t) { // 짧은 방전
+      for (var i = 0; i < 4; i++) k.noise(t + k.r() * 0.09, { bp: [k.rr(2200, 6500), 0, 0, 2], d: k.rr(0.008, 0.025), g: k.rr(0.5, 1), p: k.rr(-0.6, 0.6) }); k.tone(t, { w: 'sawtooth', f: 220, d: 0.09, bp: 1800, dr: 4, g: 0.4 });
+    } },
+    wShield: { n: 2, d: 0.6, lv: -21, dr: 1.3, rv: 2, gap: 0.08, late: 0.06, max: 2, pri: 5, vr: 0.5, f: function (k, t) { // 보호막이 깨짐
+      k.tone(t, { w: 'triangle', f: 1480, f2: 370, ft: 0.16, d: 0.24, g: 0.7 }); k.noise(t, { bp: [4200, 1200, 0.2, 1.5], d: 0.2, g: 0.7 }); k.fm(t, { f: 740, m: 2.41, i: 2, id: 0.1, d: 0.4, g: 0.35 }); k.bits(t + 0.04, 8, 0.3, 1200, 3800, 0.2, 0.05);
+    } },
+    wEvolve: { n: 1, d: 2.0, lv: -15, dr: 1.6, rv: 2, gap: 0.4, late: 0, max: 1, pri: 8, vr: 0, duck: [0.4, 0.7], f: function (k, t) { // 둘이 하나로
+      k.noise(t, { hp: 1600, d: 0.02, g: 0.4 }); k.boom(t, 200, 70, 0.16, 0.6); k.tone(t, { w: 'sawtooth', f: 110, f2: 880, ft: 0.42, a: 0.05, h: 0.34, d: 0.06, lp: [500, 6000, 0.42, 3], g: 0.4, p: -0.5 }); k.tone(t, { w: 'sawtooth', f: 1760, f2: 880, ft: 0.42, a: 0.05, h: 0.34, d: 0.06, lp: [500, 6000, 0.42, 3], g: 0.25, p: 0.5 });
+      k.noise(t + 0.45, { hp: 1400, d: 0.05, g: 0.8 }); k.boom(t + 0.45, 180, 34, 0.8, 1.2); [57, 64, 69, 76, 81].forEach(function (m, i) { k.tone(t + 0.45, { w: 'sawtooth', f: hz(m), det: i * 4 - 8, a: 0.01, h: 0.2, d: 0.9, lp: [5200, 700, 0.9, 1.2], g: 0.24, p: (i - 2) * 0.35 }); k.bell(t + 0.5 + i * 0.06, m + 12, 0.7, 0.12, (2 - i) * 0.3); });
+    } },
     split: { n: 4, d: 0.28, lv: -23, dr: 1.5, rv: 1, gap: 0.06, late: 0.08, max: 3, pri: 3, vr: 1, f: function (k, t) {
       k.noise(t, { bp: [900, 2600, 0.08, 2.5], d: 0.09, g: 0.7 });
       for (var i = 0; i < 3; i++) { var f = k.rr(210, 330); k.tone(t + i * 0.035, { f: f, f2: f * 2.3, ft: 0.06, d: 0.1, a: 0.003, g: 0.6, p: (i - 1) * 0.6 }); }
@@ -895,6 +950,34 @@
   Audio.comboPitch = function (n) {
     var i = Math.max(0, (n | 0) - 1); if (i > 10) i = 7 + ((i - 11) % 4);
     return PENT[i % 5] + 12 * Math.floor(i / 5);
+  };
+  // 무기 사건 → 소리. 다뤘으면 true (main.js의 sfx가 먼저 물어본다)
+  Audio.arm = function (A, ev, x) {
+    var evo = String(ev.id).indexOf('evo_') === 0, q;
+    switch (ev.t) {
+      case 'railCharge': A.play('wCharge', { x: x, pitch: evo ? 4 : 0 }); return true;
+      case 'rail': if (Math.abs(ev.x) > 200 || Math.abs(ev.y) > 200) { A.play('wRail', { x: x, gain: 0.45, pitch: 5 }); return true; } A.play('wRail', { x: x * 0.5, pitch: evo ? 3 : 0 }); if (evo) A.play('wShatter', { x: x, gain: 0.8, pitch: 3 }); return true;
+      case 'laserOn': A.play('wTick', { x: x, gain: 0.8, pitch: 7 }); return true;
+      case 'laserTick': q = ev.id === 'evo_arc_laser'; A.play('wLaser', { x: x * 0.5, gain: 0.7 + 0.5 * ev.heat, pitch: ev.heat * 12 + (q ? 5 : 0) }); return true; // 달아오를수록 높아진다
+      case 'laserOff': return true;
+      case 'plasma': A.play('wPlasma', { x: x }); return true;
+      case 'zap': if (ev.id === 'evo_arc_laser') A.play('wTick', { x: x }); else A.play('wZap', { x: x }); return true;
+      case 'missile': A.play('wMissile', { x: x, gain: ev.kid ? 0.5 : 1, pitch: ev.mode === 'swarm' ? 6 : ev.kid ? 8 : 0 }); return true;
+      case 'missileHit': A.play('wBurst', { x: x, gain: ev.kid ? 0.5 : 0.9, pitch: ev.kid ? 5 : 0 }); if (ev.mode === 'swarm') A.play('wPlasma', { x: x, gain: 0.4, pitch: 7 }); return true;
+      case 'missileEnd': case 'fieldEnd': case 'thaw': return true;
+      case 'frost': A.play('wCryo', { x: x }); return true;
+      case 'freeze': A.play('wFreeze', { x: x }); return true;
+      case 'shatter': case 'frostBurst': A.play('wShatter', { x: x, gain: ev.t === 'shatter' ? 1 : 0.6 }); return true;
+      case 'empShell': A.play('wEmpShell', { x: x, pitch: ev.evo ? -4 : 0 }); return true;
+      case 'field': if (ev.kind !== 'burn') A.play(ev.kind === 'storm' ? 'wStorm' : 'wEmp', { x: x }); return true;
+      case 'stormTick': A.play('wTick', { x: x, pitch: -3 }); return true;
+      case 'shieldBreak': A.play('wShield', { x: x }); return true;
+      case 'evolve': A.play('wEvolve'); return true;
+      case 'armUp': A.play('ocReady', { pitch: (ev.lv - 1) * 4 }); return true;
+      case 'blast': if (ev.kind === 'shard' || ev.kind === 'missile') return true; if (ev.kind === 'zap') { A.play('wTick', { x: x, gain: 1.6, pitch: -5 }); return true; } return false;
+      case 'hit': return !ev.crit && /^(laser|frost|burn|zap|empfield)$/.test(ev.kind || ''); // 잇달아 들어오는 피해는 무기 소리로 충분하다
+    }
+    return false;
   };
   Audio.names = Object.keys(D).filter(function (n) { return n[0] !== '_'; });
   Audio._t = { D: D, BANK: BANK, bake: bake, ms: function () { return BAKE_MS; }, Mixer: Mixer, Music: Music, AHEAD: AHEAD }; // 시험용

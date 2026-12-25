@@ -154,6 +154,7 @@
           '<div class="bar wbar"><i class="fl"></i></div>' +
           '<div class="bar bbar"><i class="gh"></i><i class="fl"></i>' + PG.BOSS.phases.slice(1).map(p => '<u style="left:' + p.at * 100 + '%"></u>').join('') + '<i class="fx"></i></div></div></header>' +
           '<div class="pg-combo" data-tier="0"><div class="cb-in"><b class="num">0</b><span>연속 처치</span><em></em></div><div class="cb-t"><i></i></div></div>' +
+          '<div class="arms"></div>' +
           '<div class="pg-strip" role="status"><b></b><span></span></div>' +
           '<div class="pg-hint" role="status"><span></span></div>' +
           '<footer class="pg-bot"><section class="b-hp"><div class="hp-row"><span class="lab">코어 체력</span><span class="hp-s">정상</span><span class="hp-v"><b class="num">0</b><span class="num sl">/ 0</span></span></div>' +
@@ -174,7 +175,7 @@
         combo: q('.pg-combo'), cbIn: q('.cb-in'), cbN: q('.cb-in b'), cbG: q('.cb-in em'), cbT: q('.cb-t i'),
         hp: q('.b-hp'), hpN: q('.hp-v b'), hpM: q('.hp-v .sl'), hpS: q('.hp-s'), hfl: q('.hbar .fl'), hgh: q('.hbar .gh'), hsh: q('.hbar .sh'), hfx: q('.hbar .fx'),
         heat: q('.heat'), heatF: q('.tbar .fl'), heatV: q('.h-v'), ocs: q('.ocs'),
-        pts: q('.pts'), ptN: q('.b-pt .lab b'), ptE: q('.pt-e'),
+        pts: q('.pts'), arms: q('.arms'), ptN: q('.b-pt .lab b'), ptE: q('.pt-e'),
         dF: q('.d-f'), dO: q('.d-o'), dR: q('.d-r'), dG: q('.d-g'),
         bSpeed: q('.ctl[data-act=speed]'), bPause: q('.ctl[data-act=pause]'), bMute: q('.ctl[data-act=mute]'), bDebug: q('.ctl[data-act=debug]'),
         banner: q('.pg-banner'), bnBg: q('.bn-bg'), bnS: Array.from(this.root.querySelectorAll('.pg-banner .sl'))
@@ -297,7 +298,7 @@
       this.root.classList.toggle('tipping', !!t);
       if (!t) { this.tip.classList.remove('show'); return; }
       const [k, id] = t.dataset.tip.split(':');
-      if (k === 'card') { const c = byId(PG.CARDS, id); if (!c) return; this.tip.innerHTML = '<b>' + c.name + '</b><p>' + c.desc + '</p><em>' + c.stat + '</em>'; }
+      if (k === 'card') { const c = PG.card(id); if (!c) return; this.tip.innerHTML = '<b>' + c.name + '</b><p>' + c.desc + '</p><em>' + (c.role ? c.role + ' · ' : '') + c.stat + '</em>'; }
       else {
         const o = byId(PG.OVERCLOCKS, id), s = this.sim && this.sim.oc && this.sim.oc[id];
         const cd = Math.round((s && s.cdMax || o.cd) * 10) / 10;
@@ -381,19 +382,34 @@
     _cards(d) {
       this._cardAt = performance.now(); this._picked = false;
       const offer = d.offer || [], w = d.sim ? d.sim.wave : -1, next = PG.WAVES[w + 1];
-      const pw = PG.POWER[Math.min((d.sim ? d.sim.cards.length : 0) + 1, PG.POWER.length - 1)], pn = PG.POWER.indexOf(pw); // 고르면 오를 화력 단계
+      const pw = PG.POWER[Math.min((d.sim ? d.sim.picks : 0) + 1, PG.POWER.length - 1)], pn = PG.POWER.indexOf(pw); // 고르면 오를 화력 단계
       const pow = '<p class="pow"><b>화력 ' + pn + '단계</b> 공격력 +' + Math.round((pw.dmg - 1) * 100) + '% · ' + pw.say + '</p>';
       const sub = next ? '<p>웨이브 ' + (w + 1) + ' 방어 성공 · 다음은 「' + next.title + '」</p>' : '';
       const html = offer.map((id, i) => {
-        const c = byId(PG.CARDS, id) || { id, kind: 'eco', name: id, desc: '', stat: '' };
+        const c = this._face(id, d.sim);
         if (i) this._later(() => { if (this.name === 'cards') this._sfx('cardShow'); }, 60 + i * 90); // 첫 장 소리는 'cards' 사건 때 난다
         return '<button type="button" class="card k-' + c.kind + '" data-act="pick" data-id="' + id + '" style="--i:' + i + '" aria-label="' + c.name + '. ' + c.desc + '. ' + c.stat + '"><span class="tilt"><span class="flip">' +
-          '<span class="face front"><span class="pcb"><span class="c-top"><kbd>' + (i + 1) + '</kbd><span>' + PG.CARD_KIND[c.kind] + '</span></span>' +
-          '<span class="c-ic"><img alt="" draggable="false" src="' + this._icon('icons_cards', id) + '"></span>' +
-          '<strong>' + c.name + '</strong><span class="c-d">' + c.desc + '</span><span class="c-s">' + (c.stat.length > 18 ? c.stat.replace(' · ', '<br>') : c.stat) + '</span></span><i class="pins"></i><i class="fx"></i></span>' +
+          '<span class="face front"><span class="pcb"><span class="c-top"><kbd>' + (i + 1) + '</kbd><span>' + c.top + '</span></span>' +
+          '<span class="c-ic"><img alt="" draggable="false" src="' + this._art(id) + '"></span>' +
+          '<strong>' + c.name + '</strong><span class="c-d">' + c.desc + '</span><span class="c-s">' + c.line + '</span></span><i class="pins"></i><i class="fx"></i></span>' +
           '<span class="face back"><span class="pcb"></span><i class="pins"></i></span></span></span></button>';
       }).join('');
-      return el('<div class="scr s-cards"><div class="c-h"><h1>패치를 하나 고르세요</h1>' + sub + pow + this._foes(w + 1) + '</div><div class="deck">' + html + '</div><p class="c-help k-only"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 또는 클릭</p></div>');
+      return el('<div class="scr s-cards"><div class="c-h"><h1>' + (offer.every(id => PG.weapon(id)) ? '무기를 하나 고르세요' : offer.some(id => PG.weapon(id)) ? '무기나 패치를 하나 고르세요' : '패치를 하나 고르세요') + '</h1>' + sub + pow + this._foes(w + 1) + '</div><div class="deck">' + html + '</div><p class="c-help k-only"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 또는 클릭</p></div>');
+    }
+    _art(id) { const w = PG.weapon(id); return w ? this._icon('icons_weapons', w.sheet || id) : this._icon('icons_cards', id); }
+    // 카드 앞면의 글. 무기는 역할과 약점(또는 이번에 달라지는 것), 짝이 있으면 진화를 알린다
+    _face(id, sim) {
+      const c = PG.card(id) || { id, kind: 'eco', name: id, desc: '', stat: '' }, own = sim && sim.arm ? sim.arm(id) : null, nm = w => PG.weapon(w).name;
+      const f = { kind: c.kind, name: c.name, desc: c.desc, stat: c.stat, top: PG.CARD_KIND[c.kind], line: c.stat.length > 18 ? c.stat.replace(' · ', '<br>') : c.stat };
+      if (c.kind === 'evo') { f.top = '진화'; f.stat = nm(c.from[0]) + '와(과) ' + nm(c.from[1]) + '를 하나로'; f.line = nm(c.from[0]) + ' + ' + nm(c.from[1]) + '<br>' + c.stat; }
+      else if (c.kind === 'wpn') {
+        const evo = PG.WEAPONS.find(v => v.kind === 'evo' && v.from.includes(id) && sim && sim.arm && v.from.some(w => w !== id && sim.arm(w)));
+        f.top = own ? '무기 ' + (own.lv + 1) + '단계' : '새 무기 · ' + c.role;
+        if (own) { f.desc = c.up[own.lv - 1]; f.line = '피해 +' + Math.round((PG.armMul(id, own.lv + 1) / PG.armMul(id, own.lv) - 1) * 100) + '%'; f.stat = f.line; }
+        else if (evo) { f.stat = nm(evo.from.find(w => w !== id)) + '와 합치면 ' + evo.name; f.line = '<b class="syn">짝 ' + nm(evo.from.find(w => w !== id)) + '<br>→ ' + evo.name + '</b>'; }
+        else { f.stat = c.stat + ' · 약점 ' + c.weak; f.line = c.stat + '<br>약점: ' + c.weak; }
+      }
+      return f;
     }
     _foes(n) { // 다음 웨이브에 나올 적과, 그 뒤에 처음 나올 적(카드를 고를 근거)
       const W = PG.WAVES, first = {}, name = t => PG.ENEMIES[t].name;
@@ -433,9 +449,9 @@
       for (const k in by || {}) if (PG.ENEMIES[k] && by[k] > v) { id = k; v = by[k]; }
       return Math.round(v) > 0 ? '<p class="worst">가장 큰 피해: ' + PG.ENEMIES[id].name + ' <b class="num">' + num(Math.round(v)) + '</b>' + (PG.ENEMIES[last] ? '<span class="last">마지막 공격: ' + PG.ENEMIES[last].name + '</span>' : '') + (left && left.length ? '<span class="last left">쓰지 않고 남긴 오버클럭 ' + left.length + '개<em>' + left.join(' · ') + '</em></span>' : '') + '<i>' + (ADVICE[id] || '') + '</i></p>' : '';
     }
-    _used(cards) { // 이번 판에 쓴 패치
+    _used(cards) { // 이번 판에 쓴 무기와 패치
       if (!cards || !cards.length) return '';
-      return '<div class="r-pt"><span class="lab">적용했던 패치</span>' + cards.map(id => { const k = byId(PG.CARDS, id); return k ? '<span class="pt k-' + k.kind + '" data-tip="card:' + id + '" role="img" aria-label="' + k.name + '"><img alt="" src="' + this._icon('icons_cards', id) + '"></span>' : ''; }).join('') + '</div>';
+      return '<div class="r-pt"><span class="lab">이번 판의 구성</span>' + cards.map(id => { const k = PG.card(id); return k ? '<span class="pt k-' + k.kind + '" data-tip="card:' + id + '" role="img" aria-label="' + k.name + '"><img alt="" src="' + this._art(id) + '"></span>' : ''; }).join('') + '</div>';
     }
     _count() { // 통계 숫자가 차례로 차오른다
       const list = Array.from(this.cur.querySelectorAll('[data-to]')), t0 = performance.now() + 260;
@@ -557,6 +573,7 @@
       for (let i = 0; i < this.oc.length; i++) this._ocRow(this.oc[i], sim.oc[this.oc[i].id], sim, now);
       // 가진 카드
       if (sim.cards.length !== c.cards) this._patches(sim.cards);
+      const ak = (sim.arms || []).map(t => t.id + t.lv).join(); if (ak !== c.arms) { c.arms = ak; this._arms(sim.arms || []); }
     }
     _gain(n, now) { // 0.3초 안에 얻은 골드는 떠 있는 「+N」 하나에 더한다
       const c = this.c, e = this.e, join = now - c.floatAt < 300, was = join ? c.floatSum : 0;
@@ -607,6 +624,10 @@
         this._an(n, 'fall', [{ transform: 'none', opacity: 1 }, { transform: 'translate(' + d * .1 + 'rem,-.1rem) rotate(' + d * -5 + 'deg)', opacity: 1, offset: .22, easing: 'cubic-bezier(.5,0,.9,.6)' }, { transform: 'translate(' + d * .36 + 'rem,1.3rem) rotate(' + d * (24 + i * 14) + 'deg)', opacity: .7 }], 640 + i * 110, 'ease-out', { fill: 'forwards' });
       }));
       this._an(o.fx, 'flash', K.flash, 420); this._later(() => box.remove(), 780);
+    }
+    _arms(l) { // 전장 오른쪽 위: 지금 무기와 역할 한 줄씩
+      this.e.arms.textContent = '';
+      l.forEach(t => this.e.arms.appendChild(el('<div class="arm k-' + t.def.kind + '"><img alt="" src="' + this._art(t.id) + '"><b>' + t.def.name + (t.def.kind === 'wpn' && t.lv > 1 ? ' <i>' + t.lv + '</i>' : '') + '</b><span>' + t.def.role + '</span></div>')));
     }
     _patches(cards) {
       const c = this.c, e = this.e, had = c.cards; c.cards = cards.length;

@@ -267,3 +267,8 @@ html { font-size: min(5.208333vw, 9.259259vh); }
 .oc-help li { display: grid; grid-template-columns: .3rem .72rem 1fr; align-items: center; gap: .1rem; } .oc-help .sv { width: .28rem; height: .28rem; } .oc-help b { color: var(--tx); }
 .oc-help [data-oc=rapid_fire] .sv { color: var(--am); } .oc-help [data-oc=firewall] .sv { color: var(--cy); } .oc-help [data-oc=repair] .sv { color: var(--gr); } .oc-help [data-oc=cooling] .sv { color: #8AB4FF; }
 .c-h .pow { margin-top: .04rem; font-size: .23rem; color: #FFE9B8; } .c-h .pow b { color: var(--am2); margin-right: .1rem; }
+
+/* 무기 */
+.k-wpn { --k: #C4B5FD; } .k-evo { --k: #F0ABFC; } .syn { color: #F5D0FE; font-weight: 700; }
+.arms { position: absolute; right: calc(var(--arR, .3rem)); top: calc(var(--arT, .94rem)); display: grid; gap: .05rem; justify-items: end; pointer-events: none; }
+.arm { display: flex; align-items: center; gap: .08rem; padding: .02rem .12rem .02rem .04rem; background: rgba(11,18,32,.72); border-right: .04rem solid var(--k); white-space: nowrap; font-size: .18rem; } .arm img { width: .36rem; height: .36rem; display: block; } .arm b { font-weight: 800; color: var(--tx); } .arm b i { font-style: normal; color: var(--k); } .arm span { color: #CBD5E1; }

@@ -30,11 +30,13 @@
     var l = sim.enemies, boss = null;
     for (i = 0; i < l.length; i++) { if (l[i].type === 'ransom_boss') { boss = l[i]; continue; } if (l[i].type === 'ddos_tank') this.enemy(l[i], k, t); }
     this.zero = !!(sim.has && sim.has.zero_day);
+    if (this.armGround) this.armGround(sim, k, t);
     if (boss && boss.atk === 'dash') this.lane(boss, k, t);
     if (boss) this.boss(boss, k, t);
     var near = this.near; near.length = 0; // 코어에 다가온 적은 맨 위에 밝은 테두리로 그린다
     for (i = 0; i < l.length; i++) if (l[i].type !== 'ransom_boss' && l[i].type !== 'ddos_tank') { if (this.crowd > 0.05 && sim.state === 'fight' && l[i].b.x * l[i].b.x + l[i].b.y * l[i].b.y < NEAR * NEAR) near.push(l[i]); else this.enemy(l[i], k, t); }
     if (sim.state !== 'lost') this.core(sim, k, t, rdt);
+    if (this.arms && sim.state !== 'lost') this.arms(sim, k, t, rdt); // js/weapon-view.js
     this.shots(sim, k);
     fx.draw(R);
     for (i = 0; i < near.length; i++) this.enemy(near[i], k, t, this.crowd);
@@ -134,6 +136,7 @@
     if (e.stun > 0) for (var i = 0; i < 2; i++) { var a = Math.random() * TAU, q = b.r * 1.1; R.line(2, x + Math.cos(a) * q, y + Math.sin(a) * q, x + Math.cos(a + 0.7) * q, y + Math.sin(a + 0.7) * q, 2.4, 0.9, 1.6, 3, 0.8); }
     if (slow > 0.4 && this.coolA > 0.1) { var fz = this.coolA; R.flake(2, x, y, b.r * 1.25, v.seed, 0.7, 1.5, 2.2, 0.55 * fz); R.glow(2, x, y, b.r * 1.5, 0.15, 0.45, 0.8, 0.35 * fz); } // 얼어붙은 적
     if (e.elite) this.elite(e, x, y, t);
+    if (this.status) this.status(e, x, y, t);
     if (e.focus) this.reticle(x, y, b.r * 1.55, t);
   };
 
@@ -146,7 +149,7 @@
 
   // 정예 변종: 붉은 이중 고리와 뒤로 끌리는 불길로 보통 적과 구별한다
   View.prototype.elite = function (e, x, y, t) {
-    var R = this.R, b = e.b, i, a; for (i = 0; i < 3; i++) { a = t * 2.4 + i * TAU / 3; R.ring(2, x, y, b.r * 1.22, 4, 3, 0.5, 0.15, 0.95, a, a + 1.3); }
+    var R = this.R, b = e.b, i, a; if (e.elite !== 'fast') return; for (i = 0; i < 3; i++) { a = t * 2.4 + i * TAU / 3; R.ring(2, x, y, b.r * 1.22, 4, 3, 0.5, 0.15, 0.95, a, a + 1.3); }
     R.line(2, x, y, x - b.vx * 0.42, y - b.vy * 0.42, b.r * 0.9, 1.6, 0.4, 0.08, 0.55, 0); R.light(x, y, 190, 0.9, 0.2, 0.06);
   };
   // 그림 모양 그대로의 밝은 테두리: 한 가지 색으로 칠한 그림을 네 방향으로 조금씩 밀어 밑에 깐다
@@ -182,6 +185,7 @@
     for (var q = -2; q <= 2; q++) { var tx = x - ca * b.r * 0.98 - sa * q * b.r * 0.2, ty = y - sa * b.r * 0.98 + ca * q * b.r * 0.2, tl = b.r * (0.22 + Math.random() * 0.16) * (e.dash > 0 ? 3 : 1); R.line(2, tx, ty, tx - ca * tl, ty - sa * tl, 10, 2.2, 0.4, 0.9, 0.8, 0); }
     for (var i = 0; i < 3 + p; i++) { var a = t * (0.5 + p * 0.35) * (i % 2 ? -1 : 1) + i * 1.9; R.ring(2, x, y, b.r * 1.16 + i * 7, 2.6, 1.9, 0.25, 0.7, 0.55, a, a + 0.9); }
     if (this.zero) this.weak(hx, hy, b.r * 0.62, t);
+    if (this.status) this.status(e, x, y, t);
     if (e.focus) this.reticle(x, y, b.r * 1.4, t);
   };
   // 제로데이 패치: 약점을 겨눈 붉은 표시
@@ -259,13 +263,14 @@
   // 탄: 지나온 자리를 짧게 기억해 꺾인 자취까지 그린다. 사라진 탄의 자취는 fx.ghosts가 마저 흐린다
   var SHOT = { // 색, 폭, 머리 길이, 자취를 떨구는 간격
     packet: { r: 0.35, g: 1.9, b: 2.5, w: 6.5, L: 16, gap: 30, h: 16 }, rail: { r: 1.0, g: 1.5, b: 3.4, w: 9, L: 38, gap: 46, h: 20 }, drone: { r: 0.35, g: 2.1, b: 2.0, w: 4.4, L: 10, gap: 60, h: 9 },
+    plasma: { r: 2.5, g: 0.55, b: 2.9, w: 11, L: 12, gap: 34, h: 20 },
     crit: { r: 2.9, g: 1.5, b: 0.3, w: 8, L: 20, gap: 13, h: 22 }, foe: { r: 2.6, g: 0.45, b: 0.5, w: 8, L: 0, gap: 34, h: 0 }
   };
   View.prototype.shots = function (sim, k) {
     var R = this.R, fx = this.fx, l = sim.world.shots, nl = 0, i, j, p, u; if (!l) return; this.fr = (this.fr || 0) + 1;
     for (i = 0; i < l.length; i++) {
       p = l[i]; if (!p.alive) continue; u = p.ud || (p.ud = {});
-      var x = lerp(p.px, p.x, k), y = lerp(p.py, p.y, k), tr = u._tr, foe = u.side === 'foe', kind = foe ? 'foe' : u.crit ? 'crit' : SHOT[u.kind] ? u.kind : 'packet', S = SHOT[kind], a = Math.atan2(p.vy, p.vx), n;
+      var x = lerp(p.px, p.x, k), y = lerp(p.py, p.y, k), tr = u._tr, foe = u.side === 'foe', kind = foe ? 'foe' : u.kind === 'plasma' ? 'plasma' : u.crit ? 'crit' : SHOT[u.kind] ? u.kind : 'packet', S = SHOT[kind], a = Math.atan2(p.vy, p.vx), n;
       if (!tr) { tr = u._tr = [x, y]; u._d = 0; this.live.push(u); } u._seen = this.fr; u._S = S;
       var st = Math.abs(tr[0] - x) + Math.abs(tr[1] - y);
       if (st > 5) { tr.unshift(x, y); n = foe ? 14 : u.kind === 'rail' ? 26 : 20; if (tr.length > n) tr.length = n; for (u._d += st, n = 0; u._d > S.gap && n < 4; u._d -= S.gap, n++) if (fx.lite > 0.6 || n === 0) fx.trail(kind === 'crit' && u.kind === 'rail' ? 'rail' : kind, x - Math.cos(a) * n * S.gap, y - Math.sin(a) * n * S.gap, a); }
@@ -275,6 +280,8 @@
         // 머리는 빛을 받지 않는 맨 위층에 어두운 테두리와 함께 그린다. 밝은 떼 위를 지나도 묻히지 않는다
         R.disc(3, x, y, p.r * 1.45, 0.09, 0, 0.02, 0.88); R.disc(3, x, y, p.r * 1.08, 1, 0.2, 0.1, 1); R.disc(3, x, y, p.r * 0.56, 1, 0.95, 0.72, 1);
         if (u.kind === 'key') R.poly(2, x, y, this.t * 5, p.r * 1.5, 4, 2.6, 0.5, 1.4, 0.9, 0.3);
+      } else if (kind === 'plasma') { // 출렁이는 덩어리
+        R.puff(2, x, y, 21, 0.22 + 0.08 * Math.sin(this.t * 30 + i), (i * 0.37) % 1, 2.6, 0.6, 2.8, 0.95, 0.9); R.glow(2, x, y, 13, 3, 1.7, 3.1, 0.9);
       } else {
         var cx = Math.cos(a), cy = Math.sin(a), L = S.L;
         R.line(2, x + cx * L * 0.7, y + cy * L * 0.7, x - cx * L * 1.7, y - cy * L * 1.7, S.w * 1.25, S.r * 1.1 + 0.2, S.g * 1.1 + 0.2, S.b * 1.1 + 0.2, 0.95, 0.1);

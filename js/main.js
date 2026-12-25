@@ -57,7 +57,7 @@
   function bank() { if (sim) PG.Save.finish(save, sim); }
   function result() {
     bank(); mode = 'result';
-    ui.screen('result', { won: sim.state === 'won', wave: sim.wave + 1, kills: sim.kills, maxCombo: sim.maxCombo, gold: Math.floor(sim.gold), time: sim.time, cards: sim.cards, hurtBy: sim.hurt, lastHit: sim.lastHit, save: save,
+    ui.screen('result', { won: sim.state === 'won', wave: sim.wave + 1, kills: sim.kills, maxCombo: sim.maxCombo, gold: Math.floor(sim.gold), time: sim.time, cards: sim.arms.map(function (t) { return t.id; }).concat(sim.cards), hurtBy: sim.hurt, lastHit: sim.lastHit, save: save,
       left: sim.state === 'lost' ? PG.OVERCLOCKS.filter(function (o) { return usable(o.id); }).map(function (o) { return o.name; }) : null });
     audio.music(sim.state === 'won' ? 'title' : 'over'); audio.play(sim.state === 'won' ? 'win' : 'lose');
   }
@@ -88,7 +88,7 @@
   var PENT = [0, 3, 5, 7, 10];
   function comboPitch(n) { var i = Math.min(10, Math.floor(2.6 * Math.log2(1 + Math.max(0, n - 1) / 3))); return PENT[i % 5] + 12 * Math.floor(i / 5); }
   function sfx(ev) {
-    var x = ev.x ? Math.max(-1, Math.min(1, ev.x / 960)) : 0, A = audio;
+    var x = ev.x ? Math.max(-1, Math.min(1, ev.x / 960)) : 0, A = audio; if (PG.Audio.arm(A, ev, x)) return; // 무기 소리는 js/audio.js에
     switch (ev.t) {
       case 'shot': A.play(ev.kind === 'drone' ? 'shotDrone' : ev.kind === 'rail' ? 'shotRail' : 'shot', { x: x * 0.5 }); break;
       case 'hit': if (ev.kind === 'arc') { A.play('bounce', { x: x, gain: 0.7, pitch: -3 }); break; } A.play(ev.crit ? 'crit' : ev.armor ? 'armor' : 'hit', { x: x, pitch: ev.crit ? comboPitch(sim.combo) * 0.5 : 0 }); break;
@@ -126,7 +126,7 @@
     if (ev.t === 'wave') ui.banner({ title: '웨이브 ' + (ev.n + 1), sub: sim.power().say ? '화력 ' + PG.POWER.indexOf(sim.power()) + '단계 · ' + sim.power().say : PG.WAVES[ev.n].title, kind: 'wave' });
     else if (ev.t === 'bossSpawn') ui.banner({ title: '경고 · 랜섬웨어', sub: '암호 블록이 탄을 막습니다', kind: 'boss' });
     else if (ev.t === 'bossPhase') ui.banner(ev.phase === 1 ? { title: '버튼 암호화', sub: '잠긴 오버클럭은 잠시 쓸 수 없습니다', kind: 'boss' } : { title: '돌진', sub: '붉은 길이 보이면 방화벽을 켜세요', kind: 'boss' });
-    else if (ev.t === 'waveClear' && ev.n < PG.WAVES.length - 1) ui.banner({ title: '방어 성공', sub: '패치를 고르세요', kind: 'clear' });
+    else if (ev.t === 'waveClear' && ev.n < PG.WAVES.length - 1) ui.banner({ title: '방어 성공', sub: '무기나 패치를 고르세요', kind: 'clear' });
     else if (ev.t === 'lastStand') ui.banner({ title: '비상 차단', sub: '떼를 밀어내고 오버클럭을 모두 채웠습니다', kind: 'clear' });
     else if (ev.t === 'revive') ui.banner({ title: '백업 복구', sub: '코어를 되살렸습니다. 이번 판에 한 번뿐입니다', kind: 'clear' });
     else if (ev.t === 'overheat') ui.banner({ title: '과열', sub: '발사가 느려집니다. 냉각을 누르세요', kind: 'warn' });
@@ -172,7 +172,7 @@
   function usable(id) { var o = sim.oc[id]; return !(o.cd > 0) && !(o.locked > 0) && !(sim.overheat > 0 && id !== 'cooling'); }
   function drain(s, loud) {
     var l = s.events;
-    for (var i = 0; i < l.length; i++) { fx.event(l[i], s); if (loud) { watch(l[i]); sfx(l[i]); ui.event(l[i]); banner(l[i]); } }
+    for (var i = 0; i < l.length; i++) { fx.event(l[i], s); view.armEvent(l[i]); if (loud) { watch(l[i]); sfx(l[i]); ui.event(l[i]); banner(l[i]); } }
     l.length = 0;
   }
 
