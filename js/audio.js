@@ -707,7 +707,7 @@
       if (this.held) return; // 깨어날 때 들어간다
       if (this.cur === 'off') {
         setNow(this.gate.gain, 1, now, 0.12); setNow(this.wet.gain, 1, now, 0.12);
-        this.next = now + 0.08; this.lead = true; this.enter(s, this.next); return;
+        this.next = now + 0.08; this.headIn = true; this.enter(s, this.next); return;
       }
       var q = this.quant(), left = (q - this.step % q) % q, t1 = this.next + left * this.dur; // 바뀌는 순간
       if ((s === 'boss' || (s === 'fight' && this.cur !== 'boss')) && t1 - now > 0.35) this.riser(now + 0.03, t1 - now - 0.03, s === 'boss' ? 0.2 : 0.1);
@@ -770,7 +770,7 @@
       var mx = this.mx, s = this.want; if (now < this.heldAt + 0.24) return;
       this.held = this.wake = false; this.bin.forEach(function (b) { b[1].disconnect(); }); this.bin = []; this.pads = [];
       setNow(mx.hold.gain, 1, now, 0.06); setNow(mx.holdRev.gain, 1, now, 0.06);
-      if (this.fresh) { this.fresh = false; this.cur = this.want = 'off'; if (s !== 'off') this.request(s); } else if (this.cur !== 'off') { this.next = now + 0.05; this.lead = this.back = true; }
+      if (this.fresh) { this.fresh = false; this.cur = this.want = 'off'; if (s !== 'off') this.request(s); } else if (this.cur !== 'off') { this.next = now + 0.05; this.headIn = this.back = true; }
     },
     note: function () { // 지금 칸을 예약하기 바로 앞의 모습
       var s = {}; ['step', 'cur', 'th', 'ph', 'lv', 'was', 'tail', 'quiet', 'I', 'hurt', 'dur', 'pick', 'prev'].forEach(function (k) { s[k] = this[k]; }, this);
@@ -779,7 +779,7 @@
     tick: function (ahead) {
       var now = this.c.currentTime; this.sweep(now); if (this.held) { if (this.wake) this.rouse(now); if (this.held) return; }
       if (this.cur === 'off') return;
-      if (this.lead) { this.lead = false; if (this.next < now + 0.01) this.next = now + 0.05; } // 막 시작하거나 이어 한 첫 칸은 화면이 멈춰 늦었어도 버리지 않고 뒤로 민다(다시 시작하면 꼭 첫 칸부터)
+      if (this.headIn) { this.headIn = false; if (this.next < now + 0.01) this.next = now + 0.05; } // 막 시작하거나 이어 한 첫 칸은 화면이 멈춰 늦었어도 버리지 않고 뒤로 민다(다시 시작하면 꼭 첫 칸부터)
       while (this.next < now) { this.step++; this.next += this.dur; } // 늦었으면 지나간 음은 버린다
       while (this.next < now + ahead) {
         this.note();
