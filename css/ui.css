@@ -144,12 +144,12 @@ html { font-size: min(5.208333vw, 9.259259vh); }
 .pg-debug dl { display: grid; grid-template-columns: auto 1fr; gap: .02rem .14rem; font-size: .16rem; font-size: var(--small); } .pg-debug dt { color: var(--dim); white-space: nowrap; } .pg-debug dd { text-align: right; overflow-wrap: anywhere; } .pg-debug .d-f { color: var(--gr); }
 
 /* ---------- 배너 ---------- */
-.pg-banner { position: absolute; z-index: 1; left: 0; right: 0; top: 2.1rem; height: 1.7rem; visibility: hidden; --b: var(--cy); contain: layout style; }
+.pg-banner { position: absolute; z-index: 1; left: 50%; top: .7rem; height: .84rem; width: max-content; min-width: 4.4rem; translate: -50% 0; visibility: hidden; --b: var(--cy); contain: layout style; } /* 위 막대에 매단 판: 벽 자리에만 걸쳐 전장을 비운다 */
 .pg-banner.show { visibility: visible; } .pg-banner[data-kind=boss] { --b: var(--rd); } .pg-banner[data-kind=clear] { --b: var(--gr); }
-.bn-bg { position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(11,11,12,.86) 22% 78%, transparent); opacity: 0; }
-.bn-bg::before, .bn-bg::after { content: ""; position: absolute; left: 22%; right: 22%; height: .1rem; background: repeating-linear-gradient(115deg, var(--b) 0 .14rem, transparent .14rem .28rem); } .bn-bg::before { top: 0; } .bn-bg::after { bottom: 0; }
-.pg-banner .sl { position: absolute; inset: 0; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0; font-size: 1em; color: #fff; }
-.pg-banner .sl b { font-size: .78rem; line-height: 1.1; font-weight: 900; letter-spacing: -.02em; } .pg-banner .sl span { font-size: .26rem; font-weight: 600; color: var(--b); }
+.bn-bg { position: absolute; inset: 0; background: rgba(15,16,17,.94); clip-path: polygon(0 0, 100% 0, calc(100% - .2rem) 100%, .2rem 100%); transform-origin: 50% 0; opacity: 0; }
+.bn-bg::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: .06rem; background: repeating-linear-gradient(115deg, var(--b) 0 .14rem, transparent .14rem .28rem); }
+.pg-banner .sl { position: absolute; inset: 0; margin: 0; padding: 0 .5rem .06rem; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0; font-size: 1em; color: #fff; white-space: nowrap; } .pg-banner .s1 { position: relative; height: 100%; }
+.pg-banner .sl b { font-size: .4rem; line-height: 1.1; font-weight: 900; letter-spacing: -.02em; } .pg-banner .sl span { font-size: .22rem; line-height: 1.25; font-weight: 600; color: var(--b); }
 .pg-banner .s1 { clip-path: inset(0 0 60% 0); } .pg-banner .s2 { clip-path: inset(40% 0 38% 0); } .pg-banner .s3 { clip-path: inset(62% 0 0 0); }
 
 /* ---------- 덮는 화면 공통 ---------- */

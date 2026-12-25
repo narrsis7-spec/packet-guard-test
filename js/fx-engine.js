@@ -328,36 +328,38 @@
     }
   };
   E.drawUnder = function (R) {
-    var i, o, k, f, p, dim = this.dim, pd = 0.45 + 0.55 * dim; this.cn = 0; this.lum += (this.lumT / 2e5 - this.lum) * 0.35; this.lumT = 0; this.ease = 1 / (1 + 2.2 * Math.max(0, this.lum - 0.08)); // 2e5: 보통 폭발 하나쯤
+    var i, o, k, f, p, h, q, big = this.finale ? 0.1 : 1, dim = this.dim, pd = 0.45 + 0.55 * dim; this.cn = 0; this.lum += (this.lumT / 2e5 - this.lum) * 0.35; this.lumT = 0; this.ease = 1 / (1 + 2.2 * Math.max(0, this.lum - 0.08)); // 2e5: 보통 폭발 하나쯤
     this._drawScraps(R);
     var ez = 0.25 + 0.75 * this.ease; // 불길이 겹칠수록 빛을 낮춰 색이 남게 한다
     for (i = 0; i < this.images.length; i++) { o = this.images[i]; if (o.t < 0) continue; f = 1 - o.t / o.d; R.sprite(1, o.f, o.x, o.y, o.q, o.w, o.h, 1, 1, 1, o.a * f, 1, o.r, o.g, o.b); }
     for (p = 0; p < 3; p++) for (o = this.first[p]; o; o = o.next) {
       if (o.t < 0) continue;
-      if (o.k === PUFF) { k = o.t / o.m; R.puff(1, o.x, o.y, o.s + (o.e - o.s) * outCubic(k), k, (o.q * 0.159) % 1, o.r * ez, o.g * ez, o.b * ez, o.a * pd * (o.h < 0.5 ? Math.min(1, k * 6) * (1 - k) : 1 - k * k * k), o.h, 0.030, 0.034, 0.045); if (o.h > 0.3) this._cov(o.x, o.y, (o.s + (o.e - o.s) * k) * 1.5, o.a * pd * (1 - k) * 0.35); }
+      if (o.k === PUFF) { k = o.t / o.m; h = o.h > 0.3 ? Math.min(1, 1.8 * this.cover(o.x, o.y)) * big : 0; q = (1 - 0.42 * big) * ez / (1 + 1.8 * h); h = 1 - 0.3 * h; /* 겹친 불덩이는 흰빛으로 뭉치지 않고 짙은 주황으로 가라앉는다. 보스 격파의 큰 불덩이는 그대로 둔다 */ R.puff(1, o.x, o.y, o.s + (o.e - o.s) * outCubic(k), k, (o.q * 0.159) % 1, o.r * q, o.g * q * h, o.b * q * h * h, o.a * h * pd * (o.h < 0.5 ? Math.min(1, k * 6) * (1 - k) : 1 - k * k * k), o.h, 0.030, 0.034, 0.045); if (o.h > 0.3) this._cov(o.x, o.y, (o.s + (o.e - o.s) * k) * 1.5, o.a * pd * (1 - k) * 0.35); }
       else if (o.k === SMOKE) { k = o.t / o.m; R.glow(1, o.x, o.y, o.s + (o.e - o.s) * outCubic(k), o.r, o.g, o.b, o.a * (1 - k) * dim); }
     }
   };
   E.draw = function (R) {
     var i, j, o, k, s, a, f, p, q, m, n, dim = this.dim, K, ez = 0.5 + 0.5 * this.ease;
-    for (i = 0; i < this.flashes.length; i++) { o = this.flashes[i]; if (o.t < 0) continue; k = 1 - o.t / o.d; k *= k; if (o.up && o.t < o.up) k *= o.t / o.up; k *= ez; R.light(o.x, o.y, o.rad, o.r * k, o.g * k, o.b * k); this._cov(o.x, o.y, o.rad * 0.7, k * Math.max(o.r, o.g, o.b) * 0.22); }
+    for (i = 0; i < this.flashes.length; i++) { o = this.flashes[i]; if (o.t < 0) continue; k = 1 - o.t / o.d; k *= k; if (o.up && o.t < o.up) k *= o.t / o.up; k *= ez / (1 + 1.6 * this.cover(o.x, o.y)); R.light(o.x, o.y, o.rad, o.r * k, o.g * k, o.b * k); this._cov(o.x, o.y, o.rad * 0.7, k * Math.max(o.r, o.g, o.b) * 0.22); }
     for (p = 0; p < 3; p++) for (o = this.first[p]; o; o = o.next) {
       K = o.k; if (o.t < 0 || K === PUFF || K === SMOKE) continue;
       k = o.t / o.m; f = (1 - k) * dim; s = o.s + (o.e - o.s) * k; a = this.shade(o.x, o.y); if (a) f *= 1 - a * HUSH[K];
       if (K === SPARK) { a = 0.03 + 0.03 * f + o.l; R.line(2, o.x, o.y, o.x - o.vx * a, o.y - o.vy * a, s + 0.4, o.r, o.g, o.b, f * o.a, 0); }
       else if (K === PIXEL) R.quad(2, o.x, o.y, o.q, s, s, o.r, o.g, o.b, f * o.a);
       else if (K === EMBER) R.glow(2, o.x, o.y, s, o.r, o.g, o.b, o.a * f);
-      else if (K === FLARE) f *= s > 40 ? ez / (1 + 2 * this.cover(o.x, o.y)) : 1, R.flare(2, o.x, o.y, s, o.q, (o.q * 0.159) % 1, o.r, o.g, o.b, o.a * f, o.h), this._cov(o.x, o.y, s, o.a * f * Math.max(o.r, o.g, o.b) * 0.6);
+      else if (K === FLARE) f *= s > 40 ? 0.8 * ez / (1 + 6 * this.cover(o.x, o.y)) : 1, R.flare(2, o.x, o.y, s, o.q, (o.q * 0.159) % 1, o.r, o.g, o.b, o.a * f, o.h), this._cov(o.x, o.y, s, o.a * f * Math.max(o.r, o.g, o.b) * 0.6);
       else if (K === JET) R.jet(2, o.x, o.y, o.q, o.s * (0.75 + 0.25 * f), o.e, o.x * 0.013 + o.t * 3, k, o.r, o.g, o.b, o.a * f);
       else if (K === FLAKE) R.flake(2, o.x, o.y, s, o.q, o.r, o.g, o.b, o.a * Math.min(1, f * 1.8));
       else if (K === HOOP) R.ring(2, o.x, o.y, o.s + (o.e - o.s) * outCubic(k), Math.max(0.8, o.l * f), o.r, o.g, o.b, o.a * f);
-      else { s = o.s + (o.e - o.s) * outCubic(k); f *= (1 - k) * (s > 40 ? ez / (1 + 2 * this.cover(o.x, o.y)) : 1); R.glow(2, o.x, o.y, s, o.r, o.g, o.b, o.a * f); this._cov(o.x, o.y, s, o.a * f * Math.max(o.r, o.g, o.b) * 0.5); }
+      else { s = o.s + (o.e - o.s) * outCubic(k); f *= (1 - k) * (s > 40 ? ez / (1 + 5 * this.cover(o.x, o.y)) : 1); R.glow(2, o.x, o.y, s, o.r, o.g, o.b, o.a * f); this._cov(o.x, o.y, s, o.a * f * Math.max(o.r, o.g, o.b) * 0.5); }
     }
     // 고리. 굴절은 한 번에 여덟까지라 센 것부터 준다
     for (i = 0, n = 0; i < this.rings.length; i++) {
-      o = this.rings[i]; o.k = 0; if (o.t < 0) continue; k = outExpo(o.t / o.d); f = 1 - o.t / o.d; s = o.r0 + (o.r1 - o.r0) * k; a = o.a * ez;
+      o = this.rings[i]; o.k = 0; if (o.t < 0) continue; k = outExpo(o.t / o.d); f = 1 - o.t / o.d; s = o.r0 + (o.r1 - o.r0) * k;
+      for (j = 0, q = 0; j < i; j++) { m = this.rings[j]; if (m.t < 0) continue; a = Math.abs(m.x - o.x) + Math.abs(m.y - o.y); if (a < s) q += (1 - a / s) * (1 - m.t / m.d); } // 가까이서 먼저 난 고리들
+      a = 0.88 * o.a * ez / (1 + 1.1 * q); // 폭발이 겹치면 고리도 옅게: 안쪽 여운이 쌓여 흰 원판이 되지 않게
       R.ring(2, o.x, o.y, s, Math.max(1, o.th * (o.nz ? f * (0.4 + 0.6 * f) * 1.5 : f * f)), o.r, o.g, o.b, a * f, undefined, undefined, o.nz);
-      if (o.th > 9) R.ring(2, o.x, o.y, Math.max(1, s - Math.min(34, o.th * 1.6)), Math.min(64, o.th * 3.2) * f, o.r * 0.13, o.g * 0.13, o.b * 0.13, a * f * 0.7); // 안쪽 여운
+      if (o.th > 9 && q < 0.6) R.ring(2, o.x, o.y, Math.max(1, s - Math.min(34, o.th * 1.6)), Math.min(64, o.th * 3.2) * f, o.r * 0.13, o.g * 0.13, o.b * 0.13, a * f * 0.7); // 안쪽 여운
       if (o.sh) { o.k = o.sh * f; n++; }
     }
     for (j = 0; j < 8 && n > 0; j++, n--) { m = null; for (i = 0; i < this.rings.length; i++) if (this.rings[i].k > (m ? m.k : 0)) m = this.rings[i]; if (!m) break; R.shock(m.x, m.y, m.r0 + (m.r1 - m.r0) * outExpo(m.t / m.d), 60 + m.th * 2.5, m.k); m.k = 0; }

@@ -19,7 +19,7 @@
     foeEvent.call(this, ev, sim);
     switch (ev.t) {
       case 'exploit': o = this.ring(ev.x, ev.y, ev.r * 2.2, ev.r * 0.6, 0.2, 6, 3.2, 0.5, 0.9, 1); o.nz = 1; this.flare(ev.x, ev.y, ev.r * 3, 0.12, 3.2, 0.9, 1.2, 1, 0.8); this.sparks(ev.x, ev.y, 0, Math.PI, 10, 240, 760, 3.2, 0.8, 1.0, 0.3); break;
-      case 'shock': o = this.ring(ev.x, ev.y, 20, ev.r * 1.1, 0.36, 18, 0.7, 2.4, 3.0, 1); o.nz = 2; o.sh = 0.8; this.light(ev.x, ev.y, ev.r * 2, 0.3, 0.4, 1.6, 2.0); this.shake(0.16); break;
+      case 'shock': o = this.ring(ev.x, ev.y, 20, ev.r * 1.1, 0.36, 18, 1.0, 1.6, 1.7, 0.8); o.nz = 2; o.sh = 0.8; this.light(ev.x, ev.y, ev.r * 2, 0.3, 0.6, 0.95, 1.0); this.shake(0.16); break;
       case 'pit': o = this.ring(ev.x, ev.y, ev.r * 1.2, 30, 0.45, 12, 1.4, 1.0, 3.4, 0.9); o.nz = 2; break;
       case 'pitEnd': case 'honeyEnd': o = this.ring(ev.x, ev.y, 20, ev.r, 0.4, 20, ev.t === 'pitEnd' ? 1.6 : 3.0, 1.4, ev.t === 'pitEnd' ? 3.4 : 0.4, 1); o.nz = 2; o.sh = 0.9; this.shake(0.24); break;
       case 'spill': o = this.ring(0, 0, 60, 260, 0.5, 12, 0.6, 2.0, 3.0, 0.9); o.nz = 2; break;

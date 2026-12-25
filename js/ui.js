@@ -83,6 +83,7 @@
     jolt: [{ transform: 'translate(-.07rem,.03rem)' }, { transform: 'translate(.06rem,-.03rem)' }, { transform: 'translate(-.03rem,.02rem)' }, { transform: 'none' }],
     flash: [{ opacity: .95 }, { opacity: 0 }],
     pop: [{ transform: 'scale(1.32)' }, { transform: 'scale(.94)', offset: .55 }, { transform: 'none' }],
+    goldpop: [{ transform: 'scale(1.2)', color: '#fff' }, { transform: 'scale(.97)', offset: .5 }, { transform: 'none' }], // 위아래 글자를 덮지 않는 만큼만
     bigpop: [{ transform: 'scale(1.75) rotate(-5deg)' }, { transform: 'scale(.9) rotate(1deg)', offset: .5 }, { transform: 'scale(1.05)', offset: .75 }, { transform: 'none' }],
     gain: [{ transform: 'scale(1.14)' }, { transform: 'scale(.97)', offset: .55 }, { transform: 'none' }],
     float: [{ transform: 'translateY(.06rem) scale(.7)', opacity: 0 }, { transform: 'translateY(0) scale(1.15)', opacity: 1, offset: .2 }, { transform: 'translateY(.02rem) scale(1)', opacity: 1, offset: .6 }, { transform: 'translateY(-.14rem)', opacity: 0 }],
@@ -501,7 +502,7 @@
           if (n._done) return;
           const dur = n.hasAttribute('data-last') ? 700 : 420, k = clamp01((now - t0 - i * 170) / dur), to = +n.dataset.to;
           put(n, to * (1 - Math.pow(1 - k, 3)) + (k >= 1 ? .0001 : 0));
-          if (k >= 1) { n._done = true; this._an(n, 'pop', n.hasAttribute('data-last') ? K.bigpop : K.pop, 380); if (n.hasAttribute('data-last') && to > 0) this._sfx('gold'); } else left++;
+          if (k >= 1) { n._done = true; this._an(n, 'pop', n.hasAttribute('data-last') ? K.goldpop : K.pop, 380); if (n.hasAttribute('data-last') && to > 0) this._sfx('gold'); } else left++;
         });
         if (left) this._raf = requestAnimationFrame(step);
       };
@@ -699,7 +700,7 @@
       const a = 200 / ms, z = 1 - 190 / ms;
       this._an(e.bnBg, 'bn', [{ transform: 'scaleY(0)', opacity: 0 }, { transform: 'scaleY(1.12)', opacity: 1, offset: a * .7 }, { transform: 'none', opacity: 1, offset: a }, { transform: 'none', opacity: 1, offset: z }, { transform: 'scaleY(0)', opacity: 0 }], ms, 'linear');
       e.bnS.forEach((s, i) => {
-        const d = this.rm ? 0 : [-1.1, 1.5, -.7][i], T = x => 'translateX(' + x + 'rem)';
+        const d = this.rm ? 0 : [-.4, .5, -.25][i], T = x => 'translateX(' + x + 'rem)';
         this._an(s, 'bn', [{ transform: T(d * 2), opacity: 0 }, { transform: T(-d * .3), opacity: 1, offset: a * .45 }, { transform: T(d * .12), opacity: 1, offset: a * .75 }, { transform: T(0), opacity: 1, offset: a },
           { transform: T(0), opacity: 1, offset: .5 }, { transform: T(-d * .06), opacity: 1, offset: .515 }, { transform: T(0), opacity: 1, offset: .54 },
           { transform: T(0), opacity: 1, offset: z }, { transform: T(d * .25), opacity: 1, offset: z + (1 - z) * .4 }, { transform: T(-d * 2), opacity: 0 }], ms, 'linear');

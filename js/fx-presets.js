@@ -40,13 +40,15 @@
     this.sparks(x, y, 0, Math.PI, 6, 200, 520, c[0] + 0.2, c[1] + 0.3, c[2] + 0.1, 0.26);
     this.light(x, y, r * 1.8, 0.2, c[0] * 0.38 * z, c[1] * 0.38 * z, c[2] * 0.38 * z); this.shake(0.03 + 0.03 * k);
   };
+  // 폭발에서 튀는 달군 쇳조각 몇 개. 바닥에 떨어져 식는다
+  E.debrisRing = function (x, y, r) { for (var i = 0, n = Math.round(5 * this.lite), a, v; i < n; i++) { a = (i + rnd()) / n * TAU; v = rr(1.6, 2.8) * r; this.scrap(x + Math.cos(a) * r * 0.3, y + Math.sin(a) * r * 0.3, rr(6, 20), Math.cos(a) * v, Math.sin(a) * v, rr(240, 420), rr(5, 9), 0.7, i % 4, rr(1.6, 2.6)); } };
   // 플라즈마: 부풀었다 터지는 붉은 덩어리와 주황 덩어리
   var PL = [2.6, 0.95, 0.5], PH = [3.0, 1.5, 0.4];
   E.plasmaBurst = function (x, y, r) {
-    var z = this.dazzle(0.2), o = this.ring(x, y, 10, r * 1.15, 0.3, 16, 2.2, 1.0, 0.5, 0.85); o.nz = 1 + rnd() * 6; o.sh = 0.4;
+    var z = this.dazzle(0.2), o = this.ring(x, y, 10, r * 1.15, 0.3, 18, 2.2, 0.95, 0.4, 0.85); o.nz = 1 + rnd() * 6; o.sh = 0.4; // 무게는 밝기 대신 튀는 쇳조각과 밀리는 카메라로
     this.fire(x, y, 4, r * 0.42, 230, 0.36, PL, 1, 0.34 + 0.36 * z); this.fire(x, y, 2, r * 0.30, 120, 0.26, PH, 1, 0.3 + 0.35 * z); // 겹칠수록 옅게: 안에 든 적이 비쳐 보이게
     this.flare(x, y, r * 1.3, 0.13, 2.4, 1.4, 0.8, 0.2 + 0.35 * z, 0.7); this.sparks(x, y, 0, Math.PI, 16, 200, 620, 2.8, 1.4, 0.6, 0.32);
-    this.shove(x, y, r * 1.6, 320); this.light(x, y, r * 2.8, 0.26, 1.1 * z, 0.55 * z, 0.25 * z); this.shake(0.14);
+    this.shove(x, y, r * 1.6, 420); this.push(Math.atan2(y, x), 110); this.debrisRing(x, y, r); this.light(x, y, r * 2.8, 0.26, 1.1 * z, 0.55 * z, 0.25 * z); this.shake(0.14);
   };
 
   // ───────── 충격파 ─────────

@@ -122,12 +122,12 @@
     '  a=mix(a,v_ext.z,hl>0.?t/hl*.5+.5:0.)*f;',
     ' }else if(k==6){',
     '  a*=cov(box(v_loc,v_ext.xy,min(v_ext.z,min(v_ext.x,v_ext.y))));',
-    ' }else if(k==10){',                                                 // 불길 덩이: 하얗게 타올라 검은 연기로 식는다
+    ' }else if(k==10){',                                                 // 불길 덩이: 노랗게 타올라 검은 연기로 식는다. 겹쳐도 하얘지지 않게 뒤를 조금 가린다
     '  vec2 p=v_loc/v_ext.x;float r2=dot(p,p);if(r2>=1.)discard;float k1=v_ext.y,sd=v_ext.z,ra=sqrt(r2);',
     '  float n=texture(u_noise,p*.17+sd*7.31+vec2(0.,k1*.10)).r,n2=texture(u_noise,p*.42-sd*3.7-k1*.12).g;',
     '  float b=(1.-ra)*1.25+(n-.5)*1.9+(n2-.5)*.95-k1*k1*1.15-.02;float den=smoothstep(.0,.38,b)*(1.-smoothstep(.80,1.,ra));',
     '  float ht=clamp((b*.95+.72)*v_ext.w-k1*1.25,0.,1.);',
-    '  c=mix(c,max3(c)*vec3(1.,.30,.045),smoothstep(.15,.7,(c.r-c.b)/(max3(c)+.001))*.72);c=mix(v_ex2.rgb,c*mix(vec3(.9,.66,.6),vec3(1.),smoothstep(.15,.7,ht))*(.10+.86*ht*ht),smoothstep(.10,.62,ht));c=mix(c,vec3(max3(c)),ht*ht*ht*ht*.42);a*=den;cv*=mix(.9,.35,ht);',
+    '  c=mix(c,max3(c)*vec3(1.,.30,.045),smoothstep(.15,.7,(c.r-c.b)/(max3(c)+.001))*.72);c=mix(v_ex2.rgb,c*mix(vec3(.9,.66,.6),vec3(1.),smoothstep(.15,.7,ht))*(.10+.86*ht*ht),smoothstep(.10,.62,ht));c=mix(c,vec3(max3(c)),ht*ht*ht*ht*.12);a*=den;cv*=mix(.9,.62,ht);',
     ' }else if(k==11){',                                                 // 섬광: 별빛 줄기
     '  vec2 p=v_loc/v_ext.x;float r=length(p);if(r>=1.)discard;float fa=1.-r,an=atan(p.y,p.x);',
     '  float sp=smoothstep(.46,.86,textureLod(u_noise,vec2(an*.159155,v_ext.y),0.).g);float ax=exp(-abs(p.y)*30.)+exp(-abs(p.x)*30.)*.65;',
