@@ -35,7 +35,7 @@
   .pg-strip { width: auto; height: .32rem; } .pg-strip b { font-size: max(.19rem, 12px); } .pg-strip span { font-size: max(.17rem, 12px); }
   .pg-combo { --cs: .34rem; } .cb-in span { font-size: max(.17rem, 12px); } .cb-t { width: 1.2rem; }
   .pg-combo[data-tier="1"] { --cs: .38rem; } .pg-combo[data-tier="2"] { --cs: .44rem; } .pg-combo[data-tier="3"] { --cs: .5rem; } .pg-combo[data-tier="4"] { --cs: .56rem; } .pg-combo[data-tier="5"] { --cs: .64rem; }
-  .pg-banner { top: calc(var(--st) + var(--ct) + .1rem); height: max(.56rem, 34px); min-width: 0; } .pg-banner .sl { padding: 0 max(.2rem, 12px) .05rem; } .pg-banner .sl b { font-size: max(.25rem, 15px); line-height: 1.05; } .pg-banner .sl span { font-size: max(.19rem, 12px); } .bn-bg { clip-path: polygon(0 0, 100% 0, calc(100% - .12rem) 100%, .12rem 100%); }
+  .pg-banner { translate: none; width: auto; top: var(--st); height: calc(var(--ct) + .08rem); } .pg-banner .sl { inset: 0 .04rem .04rem; } .pg-banner .sl b { font-size: max(.24rem, 14px); line-height: 1.05; } .pg-banner .sl span { font-size: max(.18rem, 12px); line-height: 1.12; } .bn-bg { clip-path: none; } .bn-bg::after { height: .04rem; }
   .pg-debug { top: calc(var(--st) + .9rem); right: calc(var(--sr) + .1rem); width: 3.4rem; } .pg-tip { max-width: 3.6rem; }
   .scr { background: rgba(9,9,9,.9); } .s-title { background: rgba(9,9,9,.55); } .s-result.won { background: rgba(9,9,9,.62); }
   .btn { height: max(.72rem, 44px); } .btn.big { height: max(.86rem, 48px); } .btn.big .bl { font-size: .3rem; } .btn.sm { height: max(.6rem, 44px); }
@@ -65,7 +65,7 @@
   .pg-field { top: calc(var(--st) + var(--ct) + .12rem); bottom: var(--pan); }
   .pg-hud::before { height: calc(var(--st) + var(--ct) + .1rem); }
   .pg-hud::after { left: 0; right: 0; bottom: 0; height: var(--pan); border-top: .02rem solid var(--s7); }
-  .t-wave { left: .14rem; right: calc(var(--ct) * 3 + .4rem); top: calc(var(--st) + .06rem); }
+  .t-wave { left: .14rem; right: calc(var(--ct) * 3 + .4rem); top: calc(var(--st) + .06rem); } .pg-banner { left: .06rem; right: calc(var(--ct) * 3 + .32rem); }
   .w-row { flex-wrap: wrap; height: auto; column-gap: .1rem; row-gap: 0; line-height: 1.2; } .w-n { font-size: max(.17rem, 12px); } .w-n b { font-size: .24rem; } .w-t { font-size: max(.2rem, 12px); } .w-p { font-size: max(.17rem, 12px); } .w-r { font-size: max(.17rem, 12px); } .w-r b { font-size: max(.2rem, 12px); }
   .w-r { flex-basis: auto; } .wbar { margin: .04rem 0 0; } .bbar { margin: .02rem 0 0; height: .13rem; }
   .t-wave.boss .w-p { order: 3; } .t-wave.boss .w-r i { display: none; }
@@ -99,7 +99,7 @@
   .pg-field { left: calc(var(--sl) + var(--cw)); right: calc(var(--sr) + var(--cw)); top: calc(var(--st) + var(--ct) + .1rem); bottom: var(--sb); }
   .pg-hud::before { height: calc(var(--st) + var(--ct) + .1rem); } .pg-hud::after { inset: 0; background: linear-gradient(90deg, rgba(17,18,19,.8) calc(var(--sl) + var(--cw)), transparent 0 calc(100% - var(--sr) - var(--cw)), rgba(17,18,19,.8) 0); }
   .t-gold { left: calc(var(--sl) + .16rem); top: calc(var(--st) + .05rem); height: var(--ct); }
-  .t-wave { left: calc(var(--sl) + 2.3rem); right: calc(var(--sr) + var(--ct) * 3 + .5rem); top: calc(var(--st) + .05rem); }
+  .t-wave { left: calc(var(--sl) + 2.3rem); right: calc(var(--sr) + var(--ct) * 3 + .5rem); top: calc(var(--st) + .05rem); } .pg-banner { left: calc(var(--sl) + 2.2rem); right: calc(var(--sr) + var(--ct) * 3 + .42rem); }
   .wbar, .bbar { margin: .02rem 0 0; } .w-row { gap: .14rem; } .w-n { font-size: max(.17rem, 12px); } .w-t { font-size: max(.21rem, 12px); } .w-p { font-size: max(.17rem, 12px); }
   .b-hp { left: calc(var(--sl) + .1rem); width: calc(var(--cw) - .2rem); top: calc(var(--st) + var(--ct) + .22rem); } .hp-row { flex-wrap: wrap; height: auto; column-gap: .05rem; line-height: 1.15; } .hp-row .lab { display: none; } .hp-v { margin: 0; flex-basis: 100%; order: -1; } .hp-v b { font-size: .3rem; }
   .heat { right: calc(var(--sr) + .1rem); width: calc(var(--cw) - .2rem); top: calc(var(--st) + var(--ct) + .22rem); height: auto; flex-wrap: wrap; justify-content: space-between; gap: .03rem; } .tbar { flex: 0 0 100%; order: 3; height: .15rem; } .h-v { width: auto; }
