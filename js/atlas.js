@@ -60,7 +60,7 @@
 
   /* metas: { id: meta }. 자리는 처음에 모두 정해 두고, 그림은 오는 대로 put()으로 채운다. 그래서 그림이 늦게 와도 좌표가 바뀌지 않는다 */
   function Atlas(metas) {
-    this.sheets = {}; this._src = {}; this._icons = {}; this._cells = {}; this._dirty = [];
+    this.sheets = {}; this._src = {}; this._icons = {}; this._cuts = {}; this._cells = {}; this._dirty = [];
     var cells = [], id, i;
     for (id in metas) {
       var m = metas[id], n = frameCount(m), on = used(m, n), l = this._cells[id] = [];
@@ -99,7 +99,16 @@
     }
     s.source = source; this._src[id] = { meta: m, image: image }; this._dirty = this._dirty.concat(l);
     for (k in this._icons) if (k.indexOf(id + '/') === 0) delete this._icons[k];
+    // 버튼과 카드에 쓸 칸은 시트가 풀려 있는 지금 오려 둔다. 나중에 오리면 버려진 시트를 통째로 다시 푸느라 카드 화면이 0.3초 멈췄다(보스 시트 하나에 0.16초)
+    var cuts = this._cuts[id] = {}, a = this._anim(id, 'move');
+    if (m.icons) m.icons.forEach(function (n, i) { cuts[i] = cut(m, image, i); }); else if (a) cuts[a.frames[0]] = cut(m, image, a.frames[0]);
   };
+  // 시트의 i번 칸을 원래 크기로 오린다. 메모리에 두는 캔버스라야(willReadFrequently) PNG로 바꿀 때 그래픽에서 되읽지 않는다
+  function cut(m, image, i) {
+    var cv = document.createElement('canvas'), w = m.frameWidth, h = m.frameHeight; cv.width = w; cv.height = h;
+    cv.getContext('2d', { willReadFrequently: true }).drawImage(image, (i % m.columns) * w, Math.floor(i / m.columns) * h, w, h, 0, 0, w, h);
+    return cv;
+  }
   function artFrames(meta, art) { // 우리 칸 번호 → 임시 그림의 칸 번호
     var out = [], n = frameCount(meta), a, b, k; for (k = 0; k < n; k++) out[k] = meta.icons ? (art.icons ? art.icons.indexOf(meta.icons[k]) : -1) : meta.animations ? 0 : k < frameCount(art) ? k : -1;
     for (k in meta.animations || {}) { a = meta.animations[k]; b = art.animations && (art.animations[k] || art.animations.move || art.animations.idle); if (b) a.frames.forEach(function (f, i) { out[f] = b.frames[Math.min(b.frames.length - 1, Math.floor(i * b.frames.length / a.frames.length))]; }); }
@@ -144,9 +153,7 @@
     var s = this._src[sheetId]; if (!s) return '';
     var m = s.meta, i = m.icons ? m.icons.indexOf(name) : -1;
     if (i < 0) { var a = this._anim(sheetId, name); i = a ? a.frames[0] : 0; }
-    var cv = document.createElement('canvas'); cv.width = m.frameWidth; cv.height = m.frameHeight;
-    cv.getContext('2d').drawImage(s.image, (i % m.columns) * m.frameWidth, Math.floor(i / m.columns) * m.frameHeight,
-      m.frameWidth, m.frameHeight, 0, 0, m.frameWidth, m.frameHeight);
+    var c = this._cuts[sheetId], cv = c[i] || cut(m, s.image, i); delete c[i]; // 주소를 만들면 오린 것은 놓아준다
     return (this._icons[key] = cv.toDataURL('image/png'));
   };
 
