@@ -599,8 +599,8 @@
       c.hf = this._bar(e.hfl, hf, c.hf); this._ghost(c.g1, hf, dt); c.hg = this._bar(e.hgh, c.g1.v, c.hg);
       const sh = core.shield === true || core.shield > 0;
       if (sh !== c.shield) { c.shield = sh; e.hp.classList.toggle('shield', sh); }
-      const hs = sh ? '방화벽 가동' : hf < .3 ? '위험' : hf < .6 ? '손상' : '정상';
-      if (hs !== c.hs) { c.hs = hs; e.hpS.textContent = hs; e.hp.classList.toggle('low', hf < .3); e.hp.classList.toggle('mid', hf >= .3 && hf < .6); }
+      const lv = hf < .3 ? '위험' : hf < .6 ? '손상' : '정상', hs = sh ? lv + '·보호' : lv; // 방화벽이 켜진 동안은 「보호」. 막대 색은 그대로 체력을 따른다
+      if (hs !== c.hs) { c.hs = hs; e.hpS.textContent = sh ? '보호' : lv; e.hp.classList.toggle('low', hf < .3); e.hp.classList.toggle('mid', hf >= .3 && hf < .6); }
       // 발열
       const hot = sim.overheat > 0, h = Math.round(sim.heat);
       this._heat(sim.heat / PG.HEAT.max, hot);

@@ -104,3 +104,7 @@
 .pg-ui:is([data-lay=port], [data-lay=land]) { .blades { padding-bottom: .4rem; mask: linear-gradient(#000 calc(100% - .36rem), transparent); } .up-f { position: relative; border-top: .02rem solid #3A3E40; padding-top: .12rem; margin-top: 0; } }
 /* 낮은 가로: 패치는 최근 네 개만(다섯째부터는 아래 단추를 덮는다), 「지금!」은 아이콘 대신 「준비됨」 자리에 */
 .pg-ui[data-lay=land] { .pts .pt:nth-last-child(n+5) { display: none; } .oc .nowt { top: auto; right: auto; left: 50%; bottom: .17rem; translate: -50% 0; } .oc.now .tx small { visibility: hidden; } }
+/* 짧은 글은 두 줄이 되지 않는다. 방화벽이 켜진 동안은 「보호」를 방화벽 색 바탕으로 칠하고 체력 막대에 같은 색 테를 두른다 */
+.hp-row > *, .h-v { white-space: nowrap; }
+.pg-ui .b-hp.shield .hp-s { color: var(--ink); background: #8FB9BC; border-color: #8FB9BC; box-shadow: 0 0 0 max(2px, .03rem) #8FB9BC; animation: none; }
+.pg-ui .b-hp.shield .hbar { border-color: #8FB9BC; }
