@@ -119,7 +119,7 @@
 .pg-ui[data-lay=land] { .oc-b { padding-bottom: max(.15rem, 9px); } .sw { height: .46rem; } .oc .tx { line-height: 1.1; } .oc .tx small { line-height: 1.15; } } /* 상태 글이 아래 눈금에 가리지 않게 */
 
 /* 휴대폰의 큰 글자 설정: 칸이 정해진 글은 원래 크기로 되돌린다. 자리가 있는 글(갈림길, 안내, 첫 화면 설명)은 커진 대로 둔다 */
-.tz-probe { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; white-space: nowrap; font: 500 100px/1 sans-serif; letter-spacing: 0; }
+.tz-probe { position: fixed; left: 0; top: 0; visibility: hidden; pointer-events: none; white-space: nowrap; font: 500 100px/1 sans-serif; letter-spacing: 0; }
 .pg-ui.big-text:is([data-lay=port], [data-lay=land]) {
   :is(.t-gold > :not(.gi), .w-row > *, .hp-row > *, .heat .lab, .h-v, .oc .tx, .nowt, .pt-e, .cb-in, .arm, .pg-strip b, .pg-strip span, .pg-banner .sl > *, .ctl .ci b, .why, .bl, .bh, .btn.sm span, .vol > span, .vol-n, .ru-gold .lab, .ru-gold b, .ld-t, .ld-n, .ru-logo p, .ru-off span, .oc-help b, .oc-help span, .c-h > *, .c-top, .pcb > strong, .c-d, .c-s, .r-h > *, .r-l > h1, .r-l > p, .rs, .r-pt .lab, .r-r .lab, .r-gold div b, .r-lost, .up-h h1, .up-g b, .b-nm, .b-ef, .buy .pr, .buy small) { zoom: var(--tz); }
 }

@@ -4,7 +4,7 @@ html { font-size: min(5.208333vw, 9.259259vh); }
   --bg: #131415; --s9: #191B1C; --s8: #26292A; --s7: #3A3E40; --s6: #5A5F60; --dim: #B4B0A6; --tx: #ECE8DE;
   --cy: #9CC0C2; --am: #D9942B; --am2: #EDBE6A; --rd: #E0503C; --gr: #8FB56C;
   --hair: max(1px, .012rem); --small: max(.16rem, 12px);
-  position: absolute; inset: 0; overflow: hidden; pointer-events: none; user-select: none; -webkit-user-select: none;
+  position: absolute; inset: 0; overflow: hidden; overflow: clip; /* hidden만으로는 넘친 만큼 굴러가 화면이 옆으로 밀린 채 남을 수 있다 */ pointer-events: none; user-select: none; -webkit-user-select: none;
   color: var(--tx); font: 500 .2rem/1.35 "Pretendard", "Noto Sans KR", "Malgun Gothic", sans-serif; word-break: keep-all; letter-spacing: -.01em;
 }
 .pg-ui *, .pg-ui *::before, .pg-ui *::after { box-sizing: border-box; }
