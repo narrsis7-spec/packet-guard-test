@@ -11,11 +11,11 @@
   // ── 달기 ───────────────────────────────────────────────
   P.arm = function (id) { for (var i = 0; i < this.arms.length; i++) if (this.arms[i].id === id) return this.arms[i]; return null; };
   P._armSpots = function () { var i, n = this.arms.length, t; for (i = 0; i < n; i++) { t = this.arms[i]; t.m = Math.PI / 4 + i * TAU / Math.max(3, n); t.x = Math.cos(t.m) * A.r; t.y = Math.sin(t.m) * A.r; } };
-  // 고를 수 있는 무기인가: 새 무기는 자리가 있을 때, 있는 무기는 3단계까지, 진화는 짝이 모두 있을 때
+  // 고를 수 있는 무기인가: 새 무기는 자리가 있을 때, 있는 무기는 3단계까지, 진화는 짝이 모두 있을 때(2단부터는 진화한 무기도 두 번 더. t.up이 그 횟수이고 저마다 움직임이 달라진다)
   P.canArm = function (id) {
     var d = PG.weapon(id), own = this.arm(id), self = this;
     if (!d) return false;
-    if (d.kind === 'evo') return !own && d.from.every(function (f) { return self.arm(f); });
+    if (d.kind === 'evo') return own ? own.up < 2 && this.wave >= PG.STAGE_LEN - 1 : d.from.every(function (f) { return self.arm(f); });
     if (own) return own.lv < 3;
     if (this.arms.length >= PG.ARM_SLOTS) return false;
     return !this.arms.some(function (t) { return t.def.kind === 'evo' && t.def.from.indexOf(id) >= 0; }); // 진화에 들어간 무기는 다시 나오지 않는다
@@ -23,16 +23,17 @@
   P._addArm = function (id) {
     var d = PG.weapon(id), t = this.arm(id), lv = 1;
     if (!this.canArm(id)) return false;
+    if (t && d.kind === 'evo') { t.up++; t.fireT = 9; this._ev({ t: 'armUp', id: id, lv: t.up + 1 }); return true; }
     if (t) { t.lv++; t.fireT = 9; this._ev({ t: 'armUp', id: id, lv: t.lv }); return true; }
     if (d.kind === 'evo') {
       this.arms = this.arms.filter(function (q) { if (d.from.indexOf(q.id) < 0) return true; lv = Math.max(lv, q.lv); return false; });
       this._ev({ t: 'evolve', id: id, from: d.from.slice() });
     } else this._ev({ t: 'armUp', id: id, lv: 1 });
-    this.arms.push({ id: id, def: d, lv: lv, x: 0, y: 0, m: 0, a: 0, fireT: 9, cd: 0.6, charge: 0, tid: 0, heat: 0, tick: 0, on: false, queue: [] });
+    this.arms.push({ id: id, def: d, lv: lv, up: 0, x: 0, y: 0, m: 0, a: 0, fireT: 9, cd: 0.6, charge: 0, tid: 0, heat: 0, tick: 0, on: false, queue: [] });
     this._armSpots();
     return true;
   };
-  P._armDmg = function (t, k) { return this.damage() * k * (t.def.kind === 'evo' ? A.evo : 1) * PG.armMul(t.id, t.lv); };
+  P._armDmg = function (t, k) { return this.damage() * k * (1 + this._eff('gpu_parallel')) * (t.def.kind === 'evo' ? A.evo * A.evoUp[t.up] : 1) * PG.armMul(t.id, t.lv) * (this.rule.arm && this.rule.arm[t.id] || 1); };
 
   // 카드 세 장: 첫 무기는 셋 다 무기에서, 그 뒤로는 진화(있으면)나 무기 한 장, 패치 한 장, 나머지는 반반
   P._offerArms = function () {
@@ -77,8 +78,8 @@
 
   // ── 찾기 ───────────────────────────────────────────────
   // 가장 빽빽한 자리. shield: 보호막 두른 적을 더 친다
-  P._dense = function (x, y, range, r) {
-    var l = this.enemies.filter(function (e) { return shown(e) && hyp(e.b.x - x, e.b.y - y) < range; }), i, j, s, best = null, bs = 0, e, q;
+  P._dense = function (x, y, range, r, off) { // off: 이 자리에서 200 안쪽은 빼고 찾는다(장판 둘을 다른 곳에)
+    var l = this.enemies.filter(function (e) { return shown(e) && hyp(e.b.x - x, e.b.y - y) < range && !(off && hyp(e.b.x - off.x, e.b.y - off.y) < 200); }), i, j, s, best = null, bs = 0, e, q;
     for (i = 0; i < l.length; i++) {
       e = l[i]; s = e.focus ? 6 : 0;
       for (j = 0; j < l.length; j++) { q = l[j]; if (hyp(q.b.x - e.b.x, q.b.y - e.b.y) < r) s += (q.shield > 0 ? 4 : 1) * (q.stun > 0.3 || q.frozen > 0.3 ? 0.4 : 1); }
@@ -116,7 +117,7 @@
     sim._ev({ t: 'railCharge', x: t.x, y: t.y, a: best, dur: t.charge, id: t.id, w: w });
   };
   P._railFire = function (t, K, w, evo) {
-    var x = t.x, y = t.y, a = t.a, leg, legs = !evo && t.lv > 1 ? 2 : 1, hit, i, e, n = 0, dmg, r, cold;
+    var x = t.x, y = t.y, a = t.a, leg, legs = (evo ? t.up > 0 : t.lv > 1) ? 2 : 1, hit, i, e, n = 0, dmg, r, cold;
     t.fireT = 0;
     while (legs-- > 0) {
       leg = wallHit(x, y, a); hit = this._onLine(x, y, a, leg.len, w);
@@ -128,7 +129,7 @@
         this._hurt(e, dmg, { crit: r.crit, kind: 'railgun', nx: -Math.cos(a), ny: -Math.sin(a) });
         if (evo && !cold) this._freeze(e, K.freeze);
       }
-      if (evo) { r = this._onLine(x, y, a, leg.len, w + K.band); for (i = 0; i < r.length; i++) if (!r[i].e.dead && !(r[i].e.frozen > 0) && !hit.some(function (h) { return h.e === r[i].e; })) this._freeze(r[i].e, K.freeze); } // 광선 둘레가 얼어붙어 다음 발에 깨질 거리가 남는다
+      if (evo) { r = this._onLine(x, y, a, leg.len, w + (t.up > 1 ? K.band2 : K.band)); for (i = 0; i < r.length; i++) if (!r[i].e.dead && !(r[i].e.frozen > 0) && !hit.some(function (h) { return h.e === r[i].e; })) this._freeze(r[i].e, K.freeze); } // 광선 둘레가 얼어붙어 다음 발에 깨질 거리가 남는다
       this._ev({ t: 'rail', x: x, y: y, x2: leg.x, y2: leg.y, a: a, w: w, n: hit.length, id: t.id, evo: evo });
       x = leg.x; y = leg.y; a = leg.a;
     }
@@ -154,15 +155,15 @@
     t.fireT = 0; t.heat = Math.min(1, t.heat + dt / L.heat);
     if ((t.tick -= dt) > 0) return;
     t.tick += L.tick; beams = [e];
-    if (!evo && t.lv > 2) { for (i = 0, bs = -1, q = null; i < sim.enemies.length; i++) { s = sim.enemies[i]; if (s !== e && shown(s) && s.hp > bs && hyp(s.b.x - t.x, s.b.y - t.y) < L.range) { bs = s.hp; q = s; } } if (q) beams.push(q); }
+    if (evo ? t.up > 1 : t.lv > 2) { for (i = 0, bs = -1, q = null; i < sim.enemies.length; i++) { s = sim.enemies[i]; if (s !== e && shown(s) && s.hp > bs && hyp(s.b.x - t.x, s.b.y - t.y) < L.range) { bs = s.hp; q = s; } } if (q) beams.push(q); }
     t.also = beams[1] ? beams[1].id : 0;
     for (i = 0; i < beams.length; i++) {
       q = beams[i]; s = sim._armDmg(t, evo ? A.prism.dmg : L.dmg) * (1 + L.ramp * t.heat) * (i ? L.second : 1) * (q.crack > sim.time ? L.crack : 1);
       sim._hurt(q, q.shield > 0 ? s * L.shield : s, { kind: 'laser', melt: true, nx: -Math.cos(a), ny: -Math.sin(a) });
     }
     sim._ev({ t: 'laserTick', id: t.id, x: t.x, y: t.y, x2: e.b.x, y2: e.b.y, heat: t.heat, tid: e.id, also: t.also });
-    if (!evo && t.lv > 1 && e.jam > 0 && (t.arcN = (t.arcN || 0) + 1) % 3 === 0) sim._zap(e.b.x, e.b.y, 3, A.prism.jump, sim._armDmg(t, L.leak) * (1 + t.heat), 0.95, t.id, e);
-    if (evo && (t.arcN = (t.arcN || 0) + 1) % 3 === 0) sim._zap(e.b.x, e.b.y, A.prism.n, A.prism.jump, sim._armDmg(t, A.prism.arc) * (1 + t.heat), 0.95, t.id, e);
+    if (!evo && t.lv > 1 && e.jam > 0 && (t.arcN = (t.arcN || 0) + 1) % 3 === 0) sim._zap(e.b.x, e.b.y, 3, A.prism.jump, sim._armDmg(t, L.leak * (sim.rule.leak || 1)) * (1 + t.heat), 0.95, t.id, e);
+    if (evo && (t.arcN = (t.arcN || 0) + 1) % 3 === 0) sim._zap(e.b.x, e.b.y, t.up > 0 ? A.prism.n2 : A.prism.n, A.prism.jump, sim._armDmg(t, A.prism.arc) * (1 + t.heat), 0.95, t.id, e);
   };
 
   // ── 플라즈마 산탄: 가까운 떼에 부채꼴로 퍼붓고 민다 ──
@@ -220,7 +221,7 @@
     if (t.queue.length && (t.gap = (t.gap || 0) - DT) <= 0) { t.gap = A.missile.gap; sim._launch(t, t.queue.shift(), sim._armDmg(t, K.dmg), evo ? 'swarm' : t.lv > 2 ? 'split' : ''); }
     if (t.cd > 0) return;
     l = sim._prey(t.x, t.y); if (!l.length) return;
-    n = evo ? K.n : t.lv > 1 ? K.n2 : K.n; t.cd = K.every;
+    n = evo ? (t.up > 0 ? K.n2 : K.n) : t.lv > 1 ? K.n2 : K.n; t.cd = K.every;
     for (i = 0; i < n; i++) t.queue.push(l[i % l.length].id);
     t.a = Math.atan2(l[0].b.y - t.y, l[0].b.x - t.x);
   };
@@ -253,7 +254,7 @@
       this._ev({ t: 'missileHit', x: m.x, y: m.y, r: K.blast, id: hit.id, mode: m.mode, kid: m.kid });
       d = this._roll(m.dmg * (hit.chill > 25 || hit.frozen > 0 ? K.cold : 1)); this._hurt(hit, d.dmg, { x: m.x, y: m.y, crit: d.crit, kind: 'missile' });
       this._blasts.push({ x: m.x, y: m.y, r: K.blast, dmg: m.dmg * K.splash, push: 110, kind: 'missile', skip: hit });
-      if (m.mode === 'swarm') this._field('burn', m.x, m.y, A.swarm.burn, m.dmg / A.swarm.dmg * A.swarm.burn.dmg);
+      if (m.mode === 'swarm') this._field('burn', m.x, m.y, (this.arm('evo_plasma_swarm') || { up: 0 }).up > 1 ? A.swarm.burn2 : A.swarm.burn, m.dmg / A.swarm.dmg * A.swarm.burn.dmg);
       else if (m.mode === 'split' && !m.kid) { q = this._prey(m.x, m.y); for (j = 0; j < K.kids && q.length; j++) this._launch(null, q[j % q.length].id, m.dmg * K.kid, '', m.x, m.y, m.a + (j ? 1 : -1) * 1.3); }
     }
     this.missiles = l.length ? this.missiles.filter(function (m) { return m.life > 0; }) : l;
@@ -277,12 +278,12 @@
 
   // ── EMP 포·아크 폭풍: 떼 한가운데 장판을 깐다 ──
   STEP.weapon_emp_cannon = STEP.evo_arc_storm = function (t, dt, sim) {
-    var evo = t.def.kind === 'evo', K = evo ? A.storm : A.emp, d, i, n = !evo && t.lv > 2 ? 2 : 1;
+    var evo = t.def.kind === 'evo', K = evo ? A.storm : A.emp, d, i, n = evo ? (t.up > 1 ? 2 : 1) : t.lv > 2 ? K.n3 : 1;
     if ((t.cd -= dt) > 0) return;
     for (i = 0; i < n; i++) {
-      d = sim._dense(t.x, t.y, 900, 130); if (!d || i && t.last && hyp(d.x - t.last.x, d.y - t.last.y) < 200) { if (i) break; t.cd = 0.1; return; }
+      d = sim._dense(t.x, t.y, 900, 130, i ? t.last : null); if (!d) { if (i) break; t.cd = 0.1; return; }
       t.last = d; t.cd = !evo && t.lv > 2 ? K.every3 : K.every; t.fireT = 0; t.a = Math.atan2(d.y - t.y, d.x - t.x);
-      sim.shells.push({ x0: t.x, y0: t.y, x: t.x, y: t.y, x2: clamp(d.x + d.e.b.vx * A.emp.fly * 0.8, -C.WALL_X, C.WALL_X), y2: clamp(d.y + d.e.b.vy * A.emp.fly * 0.8, -C.WALL_Y, C.WALL_Y), t: 0, kind: evo ? 'storm' : 'emp', dmg: sim._armDmg(t, K.dmg), wide: !evo && t.lv > 1 });
+      sim.shells.push({ x0: t.x, y0: t.y, x: t.x, y: t.y, x2: clamp(d.x + d.e.b.vx * A.emp.fly * 0.8, -C.WALL_X, C.WALL_X), y2: clamp(d.y + d.e.b.vy * A.emp.fly * 0.8, -C.WALL_Y, C.WALL_Y), t: 0, kind: evo ? 'storm' : 'emp', dmg: sim._armDmg(t, K.dmg), wide: evo ? t.up > 0 : t.lv > 1 });
       sim._ev({ t: 'empShell', x: t.x, y: t.y, x2: d.x, y2: d.y, dur: A.emp.fly, evo: evo });
     }
   };
@@ -315,7 +316,7 @@
           e.muck = 0.1; // 장판 위에서는 느리다
           if (f.hit[e.id]) continue; f.hit[e.id] = 1;
           if (e.shield > 0) { e.shield = 0; this._ev({ t: 'shieldBreak', x: e.b.x, y: e.b.y, id: e.id, r: e.b.r }); }
-          if (!big(e)) { e.stun = Math.max(e.stun, A.emp.stun); e.aimT = 0; }
+          if (!big(e)) { e.stun = Math.max(e.stun, A.emp.stun * (this.rule.stun || 1)); e.aimT = 0; }
           e.jam = A.jam.sec; this._hurt(e, f.dmg, { kind: 'empfield' });
         }
       }
@@ -341,9 +342,9 @@
   };
   // 냉기와 교란이 키우는 피해. 어떤 무기로 때려도 커지므로 냉각포와 EMP는 다른 무기를 돕는다
   P._weakMul = function (e) {
-    var t = e.chill > A.chill.at || e.frozen > 0 ? this.arm('weapon_cryo_cannon') : null, k = t ? A.chill.hurt[t.lv - 1] : (e.chill > A.chill.at || e.frozen > 0) ? A.chill.hurt[0] : 1;
-    t = e.jam > 0 ? this.arm('weapon_emp_cannon') : null;
-    return e.jam > 0 ? k * A.jam.hurt[t ? t.lv - 1 : 0] : k;
+    var t = e.chill > A.chill.at || e.frozen > 0 ? this.arm('weapon_cryo_cannon') || this.arm('evo_shatter_rail') : null, k = t ? A.chill.hurt[t.def.kind === 'evo' ? t.up : t.lv - 1] : (e.chill > A.chill.at || e.frozen > 0) ? A.chill.hurt[0] : 1;
+    t = e.jam > 0 ? this.arm('weapon_emp_cannon') || this.arm('evo_arc_storm') : null;
+    return e.jam > 0 ? k * (1 + (A.jam.hurt[t ? (t.def.kind === 'evo' ? t.up : t.lv - 1) : 0] - 1) * (this.rule.jam || 1)) : k;
   };
   // 죽을 때: 냉각포 3단계는 언 적이 냉기를 퍼뜨린다
   P._coldDeath = function (e) {

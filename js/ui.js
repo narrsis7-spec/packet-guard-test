@@ -10,8 +10,10 @@
   for (let i = 0; i <= 90; i++) ROT.push('rotate(' + (45 + i * 2) + 'deg)');
   const sec = v => { const i = Math.max(0, Math.ceil(v * 10 - 0.001)); return SEC[i] || (SEC[i] = (i / 10).toFixed(1) + '초'); };
   const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
+  const eul = w => w + ((w.charCodeAt(w.length - 1) - 0xAC00) % 28 > 0 ? '을' : '를'); // 받침에 맞는 조사
   // 졌을 때 가장 아팠던 적에 맞춘 조언 한 줄
-  const ADVICE = { spam_bot: '떼가 붙기 전에 방화벽으로 밀어내 보세요.', bug_worm: '갈라진 조각까지 연사로 정리해 보세요.', crawler: '멀리서 쏩니다. 눌러서 먼저 잡으세요.', ddos_tank: '멀리 있을 때 눌러서 먼저 깎으세요.', ransom_boss: '암호 블록을 부수면 코어로 오는 탄이 줄어듭니다.' };
+  const ADVICE = { spam_bot: '떼가 붙기 전에 방화벽으로 밀어내 보세요.', bug_worm: '갈라진 조각까지 연사로 정리해 보세요.', crawler: '멀리서 쏩니다. 눌러서 먼저 잡으세요.', ddos_tank: '멀리 있을 때 눌러서 먼저 깎으세요.', ransom_boss: '암호 블록을 부수면 코어로 오는 탄이 줄어듭니다.',
+    trojan: '부수면 나눠 준 보호막이 모두 꺼집니다. 눌러서 먼저 잡으세요.', fork_bomb: '터지면 조각이 달려듭니다. 멀리 있을 때 터뜨리세요.', fork_shard: '흩어진 조각은 방화벽으로 밀어내세요.', cryptojacker: '탄을 끌어당깁니다. 둘레의 적을 먼저 정리하세요.', rootkit_boss: '숨으면 바닥의 초록 신호를 누르세요. 끌려 나와 약해집니다.' };
   const num = n => String(Math.floor(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   const mmss = t => { t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
   const el = html => { const t = D.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -70,7 +72,7 @@
   };
   const GLYPH = '█▓▒░#%&$@!?0123456789ABCDEF';
   const TIER = [5, 10, 20, 40, 80];
-  const PHASE = ['핑 살포', '버튼 암호화', '돌진'];
+  const PHASE = { ransom_boss: ['핑 살포', '버튼 암호화', '돌진'], rootkit_boss: ['은신', '뿌리', '중력 우물'] };
   const MAIN_SFX = { pause: 1, resume: 1, speed: 1, upgrades: 1 }; // 딸깍 소리를 main이 내는 것(겹치지 않게)
   const CTL_KEY = { speed: 'F', pause: 'Space', mute: 'M', debug: 'F3' };
 
@@ -138,7 +140,7 @@
 
     /* ---------- 뼈대 ---------- */
     _build() {
-      const waves = PG.WAVES.length;
+      const waves = PG.STAGE_LEN;
       const oc = PG.OVERCLOCKS.map(o =>
         '<div class="oc" data-st="ready" data-oc="' + o.id + '"><i class="beat"></i>' +
         '<button type="button" class="plate oc-b" data-act="oc" data-id="' + o.id + '" data-tip="oc:' + o.id + '">' +
@@ -170,7 +172,7 @@
       this.lay = 'wide'; this.layer = q('.pg-layer'); this.field = q('.pg-field'); this.hudEl = q('.pg-hud'); this.ctl = q('.pg-ctl'); this.tip = q('.pg-tip'); this.dbg = q('.pg-debug'); this.strip = q('.pg-strip'); this.hintEl = q('.pg-hint'); this.foot = q('.pg-bot');
       this.e = {
         gold: q('.g-n'), goldI: q('.gi'), float: q('.floats i'),
-        wn: q('.w-n b'), wt: q('.w-t'), wp: q('.w-p'), wr: q('.w-r b'), wl: q('.w-r i'), wbar: q('.wbar .fl'), wave: q('.t-wave'),
+        wn: q('.w-n b'), wnl: q('.w-n .sl'), wt: q('.w-t'), wp: q('.w-p'), wr: q('.w-r b'), wl: q('.w-r i'), wbar: q('.wbar .fl'), wave: q('.t-wave'),
         bfl: q('.bbar .fl'), bgh: q('.bbar .gh'), bfx: q('.bbar .fx'), bbar: q('.bbar'),
         combo: q('.pg-combo'), cbIn: q('.cb-in'), cbN: q('.cb-in b'), cbG: q('.cb-in em'), cbT: q('.cb-t i'),
         hp: q('.b-hp'), hpN: q('.hp-v b'), hpM: q('.hp-v .sl'), hpS: q('.hp-s'), hfl: q('.hbar .fl'), hgh: q('.hbar .gh'), hsh: q('.hbar .sh'), hfx: q('.hbar .fx'),
@@ -256,6 +258,8 @@
           e.preventDefault(); const i = Array.prototype.indexOf.call(cs, D.activeElement), n = cs.length;
           if (n) cs[i < 0 ? 0 : (i + (c === 'ArrowRight' ? 1 : n - 1)) % n].focus();
         }
+      } else if (s === 'choice') {
+        if (d === 1 || d === 2) { e.preventDefault(); return this._act(d === 1 ? 'advance' : 'retreat'); }
       } else if (s === 'pause') {
         if (c === 'Space' && onBtn) return; // 초점이 있는 단추를 누르는 것
         if (c === 'Space' || c === 'Escape' || c === 'KeyP') { e.preventDefault(); return this._act('resume'); }
@@ -276,6 +280,7 @@
       if (act === 'mute') { const r = this._on('mute'); this._setMuted(typeof r === 'boolean' ? r : !this.muted); this._sfx('click'); return; }
       if (act === 'debug') { const r = this._on('debug'); this._setDebug(typeof r === 'boolean' ? r : !this.debug); this._sfx('click'); return; }
       if (act === 'volume') return;
+      if (act === 'flash') { const m = this._on('flash', id); this.cur.querySelectorAll('[data-act=flash]').forEach(x => { const on = x.dataset.id === m; x.classList.toggle('pri', on); x.setAttribute('aria-pressed', on); }); this._sfx('click'); return; }
       if (!MAIN_SFX[act]) this._sfx('click');
       this._on(act);
     }
@@ -327,12 +332,12 @@
         old.classList.add('out'); this._later(() => old.remove(), picked ? 560 : 200);
       }
       this.cur = null;
-      const hud = name === 'fight' || name === 'cards' || name === 'pause';
+      const hud = name === 'fight' || name === 'cards' || name === 'choice' || name === 'pause';
       this.hudEl.hidden = !hud; this.e.ocs.inert = name !== 'fight';
       this.e.bSpeed.hidden = this.e.bPause.hidden = !hud; this.e.bSpeed.disabled = this.e.bPause.disabled = name !== 'fight';
       if (name !== 'fight') this._bannerOff();
       if (name === 'fight') { if (D.activeElement && D.activeElement !== D.body) D.activeElement.blur(); return; }
-      const make = { title: this._title, cards: this._cards, pause: this._pause, result: this._result, upgrades: this._upgrades }[name];
+      const make = { title: this._title, cards: this._cards, pause: this._pause, choice: this._choice, result: this._result, upgrades: this._upgrades }[name];
       if (!make) return;
       this.cur = make.call(this, data); this.layer.appendChild(this.cur);
       if (name === 'upgrades') this._upFill(true);
@@ -348,11 +353,12 @@
       const u = byId(PG.UPGRADES, id); return u.unit.replace('{v}', Math.round(u.per * lv * 100)).replace('{g}', (u.per * lv).toFixed(1));
     }
     _lv(id) { return (this.save && this.save.up && this.save.up[id]) || 0; }
-    _canBuy() { let n = 0; const g = this.save ? this.save.gold : 0; for (const u of PG.UPGRADES) { const lv = this._lv(u.id); if (lv < u.max && this._cost(u.id, lv) <= g) n++; } return n; }
+    _open(u) { return !this.save || !PG.Save || !PG.Save.isOpen || PG.Save.isOpen(this.save, u.id); }
+    _canBuy() { let n = 0; const g = this.save ? this.save.gold : 0; for (const u of PG.UPGRADES) { const lv = this._lv(u.id); if (lv < u.max && this._open(u) && this._cost(u.id, lv) <= g) n++; } return n; }
     _shopHint() { // 살 수 있으면 몇 종인지, 없으면 가장 싼 것까지 모자란 골드
       const n = this._canBuy(); if (n) return '지금 ' + n + '종 살 수 있음';
       let best = null, need = Infinity;
-      for (const u of PG.UPGRADES) { const lv = this._lv(u.id); if (lv >= u.max) continue; const c = this._cost(u.id, lv) - (this.save ? this.save.gold : 0); if (c < need) { need = c; best = u; } }
+      for (const u of PG.UPGRADES) { const lv = this._lv(u.id); if (lv >= u.max || !this._open(u)) continue; const c = this._cost(u.id, lv) - (this.save ? this.save.gold : 0); if (c < need) { need = c; best = u; } }
       return best ? best.name + '까지 ' + num(Math.ceil(need)) + '골드' : '모두 최대 단계';
     }
 
@@ -361,7 +367,7 @@
       const key = (k, t) => '<li><kbd>' + k + '</kbd><span>' + t + '</span></li>';
       return el('<div class="scr s-title"><div class="rack">' +
         '<div class="ru ru-logo">' + LOGO + '<p>몰려드는 악성 트래픽을 막고 AI 코어를 지키세요.</p><p class="how">포탑은 스스로 쏩니다. <kbd>1~4</kbd> 오버클럭으로 도와주세요.<span class="t-only"> 적을 누르면 먼저 쏩니다.</span></p></div>' +
-        this._btn('start', '방어 시작', '다섯 웨이브 · 끝에 랜섬웨어', 'big pri', true) +
+        this._btn('start', '방어 시작', '다섯 웨이브마다 보스 · 더 갈지 고릅니다', 'big pri', true) +
         this._btn('upgrades', '하드웨어 증설', this._shopHint(), 'big') +
         '<div class="ru ru-gold"><span class="gi">' + I.gold + '</span><span class="lab">보유 골드</span><b class="num">' + num(s.gold) + '</b>' +
         (best > 0 ? '<span class="lab rec">최고 기록 웨이브 <b class="num">' + Math.min(best, PG.WAVES.length) + '</b></span>' : '') + '</div>' +
@@ -369,13 +375,24 @@
         '</div><ul class="keys">' + key('1~4', '오버클럭') + key('클릭', '먼저 쏠 적 고르기') + key('Space', '일시정지') + key('F', '배속') + key('M', '음소거') + key('F3', '디버그') + '</ul></div>');
     }
 
-    _pause() {
+    _pause(d) {
       return el('<div class="scr s-pause"><div class="rack slim"><h1>일시정지</h1>' +
         this._btn('resume', '이어하기', '<kbd>Space</kbd>', 'pri', true) + this._btn('restart', '다시 시작', '<kbd>R</kbd>') +
-        this._btn('quit', '그만두기', '얻은 골드는 챙깁니다') +
+        this._btn('quit', '그만두기', d && d.sim && d.sim.payout() < d.sim.gold - 1 ? '골드 ' + num(d.sim.gold) + ' 가운데 ' + num(d.sim.payout()) + '을 챙깁니다' : '얻은 골드는 챙깁니다') +
         '<div class="ru vol"><span>볼륨</span><input type="range" aria-label="볼륨" min="0" max="100" step="1" data-act="volume" value="' + Math.round(this.vol * 100) + '" style="--v:' + this.vol + '"><b class="num vol-n">' + Math.round(this.vol * 100) + '</b>' +
         '<button type="button" class="plate btn sm" data-act="mute"><span class="p-mute">' + (this.muted ? '소리 켜기' : '소리 끄기') + '</span></button></div>' +
+        '<div class="ru vol" role="group" aria-label="번쩍임"><span style="margin-right:auto">번쩍임</span>' + [['full', '보통'], ['low', '줄임'], ['off', '끔']].map(f => { const on = this._on('flash') === f[0]; return '<button type="button" class="plate btn sm' + (on ? ' pri' : '') + '" style="min-width:52px;justify-content:center" data-act="flash" data-id="' + f[0] + '" aria-pressed="' + on + '"><span>' + f[1] + '</span></button>'; }).join('') + '</div>' +
         '<ul class="oc-help">' + PG.OVERCLOCKS.map(o => '<li data-oc="' + o.id + '">' + I[o.id] + '<b>' + o.name + '</b><span>' + o.desc + '</span></li>').join('') + '</ul></div></div>');
+    }
+
+    _end(wave) { return Math.min(PG.WAVES.length, (Math.floor(wave / PG.STAGE_LEN) + 1) * PG.STAGE_LEN); } // 이 웨이브가 든 스테이지의 마지막 웨이브
+    /* 갈림길: 더 갈지, 챙겨 돌아갈지. 잃을 수 있는 골드를 고르기 전에 숫자로 보여 준다 */
+    _choice(d) {
+      const c = d.sim.choice, st = PG.stage(c.from - 1), g = v => '<b class="num">' + num(v) + '</b>', li = (k, v, cls) => '<li' + (cls ? ' class="' + cls + '"' : '') + '><span>' + k + '</span><em>' + v + '</em></li>';
+      return el('<div class="scr s-choice"><div class="rack"><h1>스테이지 ' + (c.stage - 1) + ' 돌파</h1><p class="ch-g"><span class="gi">' + I.gold + '</span><span>지금까지 번 골드 ' + g(c.gold) + '. 어느 쪽을 골라도 지킵니다.</span></p><div class="ch">' +
+        '<button type="button" class="plate ch-b go" data-act="advance" data-focus><kbd>1</kbd><strong>계속 돌파</strong><span class="ch-s">스테이지 ' + c.stage + ' · ' + st.name + ' · ' + c.from + '~' + c.to + '웨이브</span><span class="ch-r">' + st.say + '</span><ul>' +
+          li('더 벌 수 있는 골드', '약 ' + g(c.more), 'up') + li('코어 체력', '절반 회복') + li('도중에 지면', '새로 번 골드의 ' + Math.round((1 - c.keep) * 100) + '%를 잃음 (최대 약 ' + g(c.risk) + ')', 'down') + '</ul></button>' +
+        '<button type="button" class="plate ch-b" data-act="retreat"><kbd>2</kbd><strong>안전 귀환</strong><span class="ch-s">여기서 마칩니다</span><ul>' + li('가져가는 골드', g(c.gold) + ' 모두') + li('기록', '방어 성공') + '</ul></button></div></div></div>');
     }
 
     /* 카드 3택: 확장 카드(기판) 모양 */
@@ -396,16 +413,17 @@
       }).join('');
       return el('<div class="scr s-cards"><div class="c-h"><h1>' + (offer.every(id => PG.weapon(id)) ? '무기를 하나 고르세요' : offer.some(id => PG.weapon(id)) ? '무기나 패치를 하나 고르세요' : '패치를 하나 고르세요') + '</h1>' + sub + pow + this._foes(w + 1) + '</div><div class="deck">' + html + '</div><p class="c-help k-only"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 또는 클릭</p></div>');
     }
-    _art(id) { const w = PG.weapon(id); return w ? this._icon('icons_weapons', w.sheet || id) : this._icon('icons_cards', id); }
+    _art(id) { const w = PG.weapon(id); return w ? this._icon('icons_weapons', w.sheet || id) : this._icon(PG.card(id) && PG.card(id).from ? 'icons_cards2' : 'icons_cards', id); }
     // 카드 앞면의 글. 무기는 역할과 약점(또는 이번에 달라지는 것), 짝이 있으면 진화를 알린다
     _face(id, sim) {
       const c = PG.card(id) || { id, kind: 'eco', name: id, desc: '', stat: '' }, own = sim && sim.arm ? sim.arm(id) : null, nm = w => PG.weapon(w).name;
-      const f = { kind: c.kind, name: c.name, desc: c.desc, stat: c.stat, top: PG.CARD_KIND[c.kind], line: c.stat.length > 18 ? c.stat.replace(' · ', '<br>') : c.stat };
-      if (c.kind === 'evo') { f.top = '진화'; f.stat = nm(c.from[0]) + '와(과) ' + nm(c.from[1]) + '를 하나로'; f.line = nm(c.from[0]) + ' + ' + nm(c.from[1]) + '<br>' + c.stat; }
+      const f = { kind: c.kind, name: c.name, desc: c.desc, stat: c.stat, top: PG.CARD_KIND[c.kind] + (c.tier && c.tier !== 'common' ? ' · ' + PG.CARD_TIER[c.tier].name : ''), line: c.stat.length > 18 ? c.stat.replace(' · ', '<br>') : c.stat };
+      if (c.kind === 'evo' && own) { f.top = '진화 ' + (own.up + 2) + '단계'; f.desc = c.up[own.up]; f.line = f.stat = '피해 +' + Math.round((PG.ARM.evoUp[own.up + 1] / PG.ARM.evoUp[own.up] - 1) * 100) + '%'; }
+      else if (c.kind === 'evo') { f.top = '진화'; f.stat = nm(c.from[0]) + ' + ' + eul(nm(c.from[1])) + ' 하나로'; f.line = nm(c.from[0]) + ' + ' + nm(c.from[1]) + '<br>' + c.stat; }
       else if (c.kind === 'wpn') {
         const evo = PG.WEAPONS.find(v => v.kind === 'evo' && v.from.includes(id) && sim && sim.arm && v.from.some(w => w !== id && sim.arm(w)));
         f.top = own ? '무기 ' + (own.lv + 1) + '단계' : '새 무기 · ' + c.role;
-        if (own) { f.desc = c.up[own.lv - 1]; f.line = '피해 +' + Math.round((PG.armMul(id, own.lv + 1) / PG.armMul(id, own.lv) - 1) * 100) + '%'; f.stat = f.line; }
+        if (own) { f.desc = c.up[own.lv - 1]; f.line = '피해 +' + PG.armGain(id, own.lv) + '%'; f.stat = f.line; }
         else if (evo) { f.stat = nm(evo.from.find(w => w !== id)) + '와 합치면 ' + evo.name; f.line = '<b class="syn">짝 ' + nm(evo.from.find(w => w !== id)) + '<br>→ ' + evo.name + '</b>'; }
         else { f.stat = c.stat + ' · 약점 ' + c.weak; f.line = c.stat + '<br>약점: ' + c.weak; }
       }
@@ -415,7 +433,7 @@
       const W = PG.WAVES, first = {}, name = t => PG.ENEMIES[t].name;
       W.forEach((w, i) => w.groups.forEach(g => { if (first[g.type] === undefined) first[g.type] = i; }));
       if (!W[n]) return '';
-      const now = Array.from(new Set(W[n].groups.map(g => g.type))).sort((a, b) => first[b] - first[a]), later = Object.keys(first).filter(t => first[t] > n);
+      const now = Array.from(new Set(W[n].groups.map(g => g.type))).sort((a, b) => first[b] - first[a]), later = Object.keys(first).filter(t => first[t] > n && first[t] < this._end(n) && t !== 'root_node');
       return '<div class="c-next"><span class="lab">다음 적</span>' + now.map(t => '<span class="foe' + (first[t] === n ? ' new' : '') + '"><img alt="" draggable="false" src="' + this._icon(PG.ENEMIES[t].sheet || t, 'move') + '">' + name(t) + (first[t] === n ? '<em>처음</em>' : '') + '</span>').join('') +
         (later.length ? '<span class="later">' + later.map(t => (first[t] + 1) + '웨이브 ' + name(t)).join(' · ') + '</span>' : '') + '</div>';
     }
@@ -430,17 +448,17 @@
     }
 
     _result(d) {
-      const w = Math.max(1, Math.min(PG.WAVES.length, d.wave || 1)), total = PG.WAVES.length;
+      const w = Math.max(1, Math.min(PG.WAVES.length, d.wave || 1)), total = this._end(w - 1), stage = Math.floor((w - 1) / PG.STAGE_LEN) + 1, passed = !d.won && d.clears > 0; // passed: 앞 스테이지를 깨고 다음 스테이지에서 졌다
       const row = (k, v, f, after) => '<div class="rs"><dt>' + k + '</dt><i></i><dd><b class="num" data-to="' + v + '" data-f="' + (f || 'n') + '">0</b>' + (after ? '<span class="num sl">' + after + '</span>' : '') + '</dd></div>';
       const buy = this._canBuy() > 0, first = d.won && this.save && this.save.wins === 1;
       const head = '<h1>' + (d.won ? '방어 성공' : '코어 정지') + '</h1>' + (first ? '<b class="first">첫 방어 성공</b>' : '') +
-        '<p>' + (d.won ? '랜섬웨어를 막아 내고 서버실을 지켰습니다.' : '웨이브 ' + w + ' 「' + PG.WAVES[w - 1].title + '」에서 코어가 멈췄습니다.') + '</p>' + (d.won ? '' : this._worst(d.hurtBy, d.lastHit, d.left));
+        '<p>' + (d.won ? PG.ENEMIES[PG.WAVES[w - 1].boss || 'ransom_boss'].name + ' 격파. ' + eul(PG.STAGES[Math.min(PG.STAGES.length, stage) - 1].name) + ' 지켰습니다.' : '웨이브 ' + w + ' 「' + PG.WAVES[w - 1].title + '」에서 코어가 멈췄습니다.' + (passed ? ' 스테이지 ' + (stage - 1) + '은 막아 냈으니 이긴 판입니다.' : '')) + '</p>' + (d.won ? '' : this._worst(d.hurtBy, d.lastHit, d.left));
       const shop = this._btn('upgrades', '하드웨어 증설', this._shopHint(), buy ? 'big gold' : '', buy), again = this._btn('restart', '다시 시작', '<kbd>R</kbd>', buy ? '' : 'big pri', !buy);
       const n = el('<div class="scr s-result ' + (d.won ? 'won' : 'lost') + '">' + (d.won ? '<div class="rays"></div><div class="r-h">' + head + '</div>' : '') + '<div class="res"><div class="r-l">' + (d.won ? '' : head) + '<dl>' +
         row(d.won ? '막아 낸 웨이브' : '도달한 웨이브', w, 'n', '/ ' + total) + row('처치한 적', d.kills || 0) + row('최대 연속 처치', d.maxCombo || 0) + row('버틴 시간', d.time || 0, 't') + '</dl>' + this._used(d.cards) + '</div>' +
         '<div class="r-r"><div class="ru r-gold"><span class="lab">이번 판에서 얻은 골드</span><div><span class="gi">' + I.gold + '</span><b class="num" data-to="' + Math.floor(d.gold || 0) + '" data-f="n" data-last>0</b></div>' +
         '<span class="lab">보유 골드 <b class="num">' + num(this.save ? this.save.gold : 0) + '</b></span></div>' +
-        (buy ? shop + again : again + shop) + this._btn('home', '처음으로', '', '') + '</div></div></div>');
+        (d.lostGold > 0 ? '<p class="r-lost">스테이지 ' + stage + '에서 지며 잃은 골드 <b class="num">' + num(d.lostGold) + '</b></p>' : '') + (buy ? shop + again : again + shop) + this._btn('home', '처음으로', '', '') + '</div></div></div>');
       if (d.won) n.firstChild.append(rays(), rays());
       return n;
     }
@@ -471,10 +489,10 @@
     }
 
     _upgrades() {
-      const again = this.from === 'result', ladder = '<i></i>'.repeat(10);
+      const again = this.from === 'result', ladder = n => '<i></i>'.repeat(n);
       return el('<div class="scr s-up"><div class="up-h"><h1>하드웨어 증설</h1><p>한 번 단 부품은 다음 판에도 남습니다.</p><div class="up-g"><span class="lab">보유 골드</span><span class="gi">' + I.gold + '</span><b class="num">0</b></div></div><div class="blades">' +
-        PG.UPGRADES.map((u, i) => '<div class="plate blade" data-up="' + u.id + '" style="--i:' + i + '"><span class="b-ic">' + I[u.id] + '</span><div class="b-nm"><strong>' + u.name + '</strong><span>' + u.desc + '</span></div>' +
-          '<div class="b-lv"><div class="lad" role="img">' + ladder + '</div><div class="b-ef"><span class="now"></span>' + I.arrow + '<span class="nxt"></span></div></div>' +
+        PG.UPGRADES.map((u, i) => '<div class="plate blade" data-up="' + u.id + '" style="--i:' + i + '"><span class="b-ic">' + (I[u.id] || '<img alt="" draggable="false" src="' + this._icon('icons_hardware', u.id) + '">') + '</span><div class="b-nm"><strong>' + u.name + '</strong><span>' + u.desc + '</span></div>' +
+          '<div class="b-lv"><div class="lad" role="img">' + ladder(u.max) + '</div><div class="b-ef"><span class="now"></span>' + I.arrow + '<span class="nxt"></span></div></div>' +
           '<button type="button" class="plate buy" data-act="buy" data-id="' + u.id + '"><span class="pr"></span><small></small></button><i class="fx"></i></div>').join('') +
         '</div><div class="up-f">' + this._btn('home', '처음으로', '<kbd>Esc</kbd>', '') + (again ? this._btn('restart', '다시 시작', '', 'pri', true) : this._btn('start', '방어 시작', '', 'pri', true)) + '</div></div>');
     }
@@ -489,10 +507,10 @@
         r.querySelector('.now').textContent = this._effect(u.id, lv);
         r.querySelector('.nxt').textContent = max ? '' : this._effect(u.id, lv + 1);
         r.classList.toggle('max', max);
-        const st = max ? 'max' : cost > g ? 'poor' : 'ok';
+        const shut = !this._open(u), st = shut ? 'shut' : max ? 'max' : cost > g ? 'poor' : 'ok'; r.classList.toggle('shut', shut);
         b.dataset.st = st;
-        b.querySelector('.pr').innerHTML = max ? '최대 단계' : I.gold + '<b class="num">' + num(cost) + '</b>';
-        b.querySelector('small').textContent = max ? '더 올릴 수 없습니다' : st === 'poor' ? '골드 ' + num(cost - g) + ' 부족' : '증설하기';
+        b.querySelector('.pr').innerHTML = shut ? '웨이브 ' + u.open : max ? '최대 단계' : I.gold + '<b class="num">' + num(cost) + '</b>';
+        b.querySelector('small').textContent = shut ? '닿으면 열립니다' : max ? '더 올릴 수 없습니다' : st === 'poor' ? '골드 ' + num(cost - g) + ' 부족' : '증설하기';
       }
     }
     _buy(id, b) {
@@ -518,7 +536,7 @@
         c.gold = g; e.gold.textContent = num(g);
       }
       // 웨이브
-      if (sim.wave !== c.wave) { c.wave = sim.wave; c.bmode = -1; c.dead = false; const w = PG.WAVES[sim.wave]; e.wn.textContent = sim.wave + 1; e.wt.textContent = w ? w.title : ''; }
+      if (sim.wave !== c.wave) { c.wave = sim.wave; c.bmode = -1; c.dead = false; const w = PG.WAVES[sim.wave]; e.wn.textContent = sim.wave + 1; e.wnl.textContent = '/' + this._end(sim.wave); e.wt.textContent = w ? w.title : ''; }
       if (sim.outroT > 0) c.dead = true;
       const boss = c.dead ? null : sim.boss, bm = c.dead ? 2 : boss ? 1 : 0; // 0 보통, 1 보스전, 2 보스를 부순 뒤
       if (bm !== c.bmode) {
@@ -526,14 +544,14 @@
         e.wave.classList.toggle('boss', bm > 0); e.wave.classList.toggle('down', bm === 2);
         e.wl.textContent = bm ? '보스 체력' : '남은 적'; e.wp.textContent = '';
         const w = PG.WAVES[sim.wave];
-        e.wt.textContent = bm === 2 ? '랜섬웨어 제거' : bm ? (PG.ENEMIES[boss.type] || PG.ENEMIES.ransom_boss).name : w ? w.title : '';
+        e.wt.textContent = bm === 2 ? (w && w.boss ? PG.ENEMIES[w.boss].name : '보스') + ' 제거' : bm ? (PG.ENEMIES[boss.type] || PG.ENEMIES.ransom_boss).name : w ? w.title : '';
         if (bm === 1) { c.g2.v = clamp01(boss.hp / boss.maxHp); this._an(e.bbar, 'in', [{ transform: 'scaleX(.02)' }, { transform: 'none' }], 520, 'cubic-bezier(.2,1,.3,1)'); }
         else if (bm === 2 && was === 1) { this._an(e.wt, 'pop', K.pop, 420); this._stripOff(); this.hint(null); }
       }
       if (bm) {
         const f = boss ? clamp01(boss.hp / boss.maxHp) : 0; c.bf = this._bar(e.bfl, f, c.bf); this._ghost(c.g2, f, dt); c.bg = this._bar(e.bgh, c.g2.v, c.bg);
         const pc = Math.ceil(f * 100); if (pc !== c.bp) { c.bp = pc; e.wr.textContent = pc + '%'; }
-        const ph = boss ? boss.phase || 0 : -1; if (ph !== c.bphase) { c.bphase = ph; e.wp.textContent = '국면 ' + (ph + 1) + '/3 ' + (PHASE[ph] || ''); }
+        const ph = boss ? boss.phase || 0 : -1; if (ph !== c.bphase) { c.bphase = ph; e.wp.textContent = '국면 ' + (ph + 1) + '/3 ' + (boss && (PHASE[boss.type] || [])[ph] || ''); }
       } else {
         if (sim.remaining !== c.rem) { c.rem = sim.remaining; e.wr.textContent = sim.remaining; }
         c.wb = this._bar(e.wbar, sim.waveTotal ? 1 - sim.remaining / sim.waveTotal : 0, c.wb);
@@ -553,7 +571,7 @@
       }
       if (cb >= 2) c.ct = this._bar(e.cbT, clamp01(sim.comboT), c.ct);
       // 코어 체력
-      const core = sim.core, hp = Math.max(0, Math.ceil(core.hp)), max = Math.round(core.maxHp), hf = clamp01(core.hp / core.maxHp);
+      const core = sim.core, hp = Math.max(0, Math.ceil(core.hp - 1e-6)), max = Math.round(core.maxHp), hf = clamp01(core.hp / core.maxHp);
       if (hp !== c.hp) { c.hp = hp; e.hpN.textContent = hp; }
       if (max !== c.max) { c.max = max; e.hpM.textContent = '/ ' + max; }
       if (c.hf < 0) c.g1.v = hf;
@@ -636,7 +654,7 @@
       e.pts.textContent = '';
       cards.forEach((id, i) => {
         const k = byId(PG.CARDS, id) || { kind: 'eco', name: id };
-        const n = el('<span class="pt k-' + k.kind + '" data-tip="card:' + id + '" data-id="' + id + '" tabindex="0" role="img" aria-label="' + k.name + '"><img alt="" draggable="false" src="' + this._icon('icons_cards', id) + '"></span>');
+        const n = el('<span class="pt k-' + k.kind + '" data-tip="card:' + id + '" data-id="' + id + '" tabindex="0" role="img" aria-label="' + k.name + '"><img alt="" draggable="false" src="' + this._art(id) + '"></span>');
         if (id === 'backup_bot' && this.sim && this.sim.revived) n.classList.add('used');
         e.pts.appendChild(n); if (had >= 0 && i >= had) this._an(n, 'drop', K.drop, 420, 'ease-out', { delay: 180, fill: 'backwards' });
       });

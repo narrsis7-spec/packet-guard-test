@@ -19,7 +19,7 @@
   .pg-top::after, .pg-bot::before, .b-oc::before, .b-oc::after { display: none; }
   .pg-hud::before, .pg-hud::after { content: ""; position: absolute; z-index: -1; background: var(--bg); }
   .pg-hud::before { left: 0; right: 0; top: 0; border-bottom: .02rem solid var(--s7); }
-  &:is([data-screen=cards], [data-screen=pause]) :is(.pg-hud, .pg-ctl) { visibility: hidden; }
+  &:is([data-screen=cards], [data-screen=choice], [data-screen=pause]) :is(.pg-hud, .pg-ctl) { visibility: hidden; }
   .pg-ctl { right: calc(var(--sr) + .1rem); top: calc(var(--st) + .05rem); gap: .06rem; }
   .ctl { width: var(--ct); height: var(--ct); } .ctl[data-act=debug] { display: none; }
   .ctl small { font-size: max(.14rem, 12px); letter-spacing: -.02em; }
@@ -129,7 +129,13 @@
 }
 .pg-ui:is([data-lay=port], [data-lay=land]) :is(.w-n, .hp-v) :is(i, em, small, span) { font-size: max(.16rem, 12px); }
 .pg-ui:is([data-lay=port], [data-lay=land]) { .c-next { font-size: max(.2rem, 12px); margin-top: .02rem; } .foe img { width: .44rem; height: .44rem; } .foe em { font-size: max(.15rem, 12px); } .c-next .later { font-size: max(.17rem, 12px); } .worst .last { font-size: max(.2rem, 12px); } }
-.pg-ui[data-lay=port] { .c-h { top: calc(var(--st) + .3rem); } .deck { top: calc(var(--st) + 2.68rem); } .card { height: min(3rem, calc((100vh - var(--st) - var(--sb) - 3.32rem) / 3)); } .c-next { padding: 0 .2rem; } .c-next .later { border: 0; padding: 0; flex-basis: 100%; } }
+.pg-ui:is([data-lay=port], [data-lay=land]) { .oc .tx strong { font-size: max(.23rem, 13px); } .w-n b { font-size: max(.24rem, 13px); } }
+.pg-ui[data-lay=port] { .c-h { top: calc(var(--st) + .3rem); } .deck { top: calc(var(--st) + 2.68rem); } .card { width: min(6.6rem, calc(100vw - .5rem)); height: min(3.1rem, calc((100vh - var(--st) - var(--sb) - 3.2rem) / 3)); } .c-next { padding: 0 .2rem; } .c-next .later { border: 0; padding: 0; flex-basis: 100%; } }
 .pg-ui[data-lay=land] { .c-h { top: calc(var(--st) + .08rem); } .deck { top: calc(var(--st) + 1.42rem); } .c-next { flex-wrap: nowrap; } }
+@media (max-height: 375px) { .pg-ui[data-lay=land] { .c-h { top: calc(var(--st) + .02rem); } .c-h h1 { font-size: .34rem; line-height: 1.1; } .card { height: 4.75rem; } } } /* 낮은 가로 화면: 아래 빈 자리만큼 카드를 늘린다 */
 /* 좁은 화면에서는 어떤 글자도 12px 아래로 줄지 않는다(카드 설명은 14px) */
 .pg-ui:is([data-lay=port], [data-lay=land]) { .lab, .w-r, .h-v, .btn .bh, .btn.sm, .r-gold .lab, .cb-in em { font-size: max(.18rem, 12px); } .sl { font-size: max(.72em, 12px); } .pg-banner .sl { font-size: 1em; } .vol, .oc-help { font-size: max(.2rem, 12px); } .oc .tx small, .oc.weak .tx small { font-size: max(.18rem, 12px) !important; } }
+
+.pg-ui:is([data-lay=port], [data-lay=land]) { .ch-g, .ch-s, .ch-r, .ch-b li, .r-lost { font-size: max(.2rem, 13px); } .ch-g { flex-wrap: wrap; } .ch-b strong { font-size: .36rem; } .ch-b kbd { display: none; } }
+.pg-ui[data-lay=port] { .s-choice .rack { left: .2rem; right: .2rem; width: auto; top: 50%; transform: translateY(-50%); padding: .26rem .26rem .3rem; } .ch { grid-template-columns: 1fr; gap: .18rem; } .ch-b li { flex-wrap: wrap; justify-content: space-between; gap: 0 .2rem; } }
+.pg-ui[data-lay=land] { .s-choice .rack { top: 50%; width: min(13rem, calc(100vw - var(--sl) - var(--sr) - .3rem)); padding: .14rem .3rem .2rem; } .s-choice h1 { font-size: .4rem; } .ch-g { margin: 0 0 .1rem; } .ch-b { padding: .14rem .22rem .16rem; gap: .02rem; } .ch-b ul { margin-top: .04rem; } .ch-b li { padding-top: .03rem; } }

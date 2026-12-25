@@ -3,7 +3,7 @@
   'use strict';
   var C = PG.C, DT = C.DT, $ = function (id) { return document.getElementById(id); };
   var canvas = $('gl'), save = PG.Save.load(), R, atlas, fx, view, audio, ui, sim, demo;
-  var mode = 'boot';            // boot | title | fight | cards | pause | result | upgrades
+  var mode = 'boot';            // boot | title | fight | cards | choice | pause | result | upgrades
   var speed = 1, fast = 1, debug = false, acc = 0, last = 0, wait = 0, back = 'title', rookie = false, comboBase = 0; // rookie: 처음 두 판(안내를 띄운다)
   var fps = 60, frameMs = 16.7, simMs = 0, drawMs = 0, noStop = false, hudState = {}, raf = 0;
 
@@ -15,6 +15,7 @@
     R.weak = !!(window.matchMedia && matchMedia('(hover: none) and (pointer: coarse)').matches); // 휴대폰은 약한 그래픽으로 보고 시작한다
     fx = new PG.Fx(); audio = new PG.Audio();
     if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) fx.calm = true;
+    fx.setFlash(save.flash || (fx.calm ? 'low' : 'full'));
     PG.Atlas.load().then(function (a) {
       atlas = a; R.setAtlas(a); fx.at = a; view = new PG.View(R, a, fx);
       ui = new PG.UI($('ui'), { icon: function (s, n) { return a.icon(s, n); }, on: handlers });
@@ -57,9 +58,9 @@
   function bank() { if (sim) PG.Save.finish(save, sim); }
   function result() {
     bank(); mode = 'result';
-    ui.screen('result', { won: sim.state === 'won', wave: sim.wave + 1, kills: sim.kills, maxCombo: sim.maxCombo, gold: Math.floor(sim.gold), time: sim.time, cards: sim.arms.map(function (t) { return t.id; }).concat(sim.cards), hurtBy: sim.hurt, lastHit: sim.lastHit, save: save,
+    ui.screen('result', { won: sim.state === 'won', clears: sim.clears, lostGold: Math.floor(sim.gold - sim.payout()), wave: sim.wave + 1, kills: sim.kills, maxCombo: sim.maxCombo, gold: Math.floor(sim.payout()), time: sim.time, cards: sim.arms.map(function (t) { return t.id; }).concat(sim.cards), hurtBy: sim.hurt, lastHit: sim.lastHit, save: save,
       left: sim.state === 'lost' ? PG.OVERCLOCKS.filter(function (o) { return usable(o.id); }).map(function (o) { return o.name; }) : null });
-    audio.music(sim.state === 'won' ? 'title' : 'over'); audio.play(sim.state === 'won' ? 'win' : 'lose');
+    audio.music(sim.state === 'won' ? 'title' : 'over'); if (sim.state !== 'won' || !sim.choice) audio.play(sim.state === 'won' ? 'win' : 'lose'); // 갈림길에서 돌아왔으면 팡파르는 이미 났다
   }
 
   var handlers = {
@@ -70,7 +71,9 @@
     },
     oc: function (id) { audio.unlock(); if (mode === 'fight' && sim.state === 'fight') sim.overclock(id); },
     speed: function () { if (mode === 'fight' || mode === 'cards') { speed = speed === 1 ? 2 : 1; audio.play('click'); } },
-    pause: function () { if (mode === 'fight') { mode = 'pause'; ui.screen('pause', { save: save }); audio.play('click'); audio.duck(0.6, 0.4); } },
+    advance: function () { if (mode !== 'choice' || !sim.advance()) return; mode = 'fight'; wait = -1.5; ui.screen('fight', {}); }, // 카드 화면은 내려가는 장면을 보여 준 뒤에 띄운다
+    retreat: function () { if (mode !== 'choice' || !sim.retreat()) return; mode = 'fight'; ui.screen('fight', {}); },
+    pause: function () { if (mode === 'fight' && sim.state === 'fight') { mode = 'pause'; ui.screen('pause', { save: save, sim: sim }); audio.play('click'); audio.duck(0.6, 0.4); } },
     resume: function () { if (mode === 'pause') { mode = 'fight'; ui.screen('fight', {}); say.on = false; if (say.left > 0 && !say.mark) show(); audio.play('click'); last = performance.now(); } },
     restart: function () { audio.unlock(); start(); },
     quit: function () { home(); },
@@ -79,6 +82,7 @@
     buy: function (id) { var ok = PG.Save.buy(save, id); audio.play(ok ? 'buy' : 'deny'); if (ok) ui.screen('upgrades', { save: save, bought: id }); return ok; },
     mute: function () { save.mute = !save.mute; audio.setMute(save.mute); PG.Save.store(save); },
     volume: function (v) { save.vol = v; audio.setVolume(v); PG.Save.store(save); },
+    flash: function (v) { if (v) { save.flash = fx.setFlash(v); PG.Save.store(save); } return fx.flashMode; }, // 번쩍임 보통·줄임·끔. 값 없이 부르면 지금 값
     debug: function () { debug = !debug; },
     sfx: function (n) { audio.play(n); }
   };
@@ -92,12 +96,24 @@
     switch (ev.t) {
       case 'shot': A.play(ev.kind === 'drone' ? 'shotDrone' : ev.kind === 'rail' ? 'shotRail' : 'shot', { x: x * 0.5 }); break;
       case 'hit': if (ev.kind === 'arc') { A.play('bounce', { x: x, gain: 0.7, pitch: -3 }); break; } A.play(ev.crit ? 'crit' : ev.armor ? 'armor' : 'hit', { x: x, pitch: ev.crit ? comboPitch(sim.combo) * 0.5 : 0 }); break;
-      case 'kill': if (ev.type !== 'ransom_boss') { A.play('kill', { x: x, pitch: comboPitch(ev.combo), gain: ev.type === 'ddos_tank' ? 1.2 : 0.9 }); if (ev.type === 'ddos_tank') { A.play('blast', { x: x }); A.duck(0.4, 0.5); } } break;
+      case 'kill': if (!PG.isBoss(ev.type)) { A.play('kill', { x: x, pitch: comboPitch(ev.combo), gain: ev.type === 'ddos_tank' ? 1.2 : 0.9 }); if (ev.type === 'ddos_tank') { A.play('blast', { x: x }); A.duck(0.4, 0.5); } } break;
       case 'split': A.play('split', { x: x }); break;
       case 'bounce': A.play('bounce', { x: x, gain: ev.arc ? 1 : 0.6 }); break;
       case 'chain': A.play('emp', { x: x }); break;
       case 'pulse': A.play('pulse', { x: x }); break;
-      case 'blast': A.play('blast', ev.kind === 'boom' ? { x: x, gain: 0.32, pitch: 5 } : { x: x, gain: 0.6 }); break;
+      case 'chainBoom': A.play('blast', { x: x, gain: 0.3 + 0.05 * ev.n, pitch: 6 - ev.n * 2 }); break; // 연쇄가 깊어질수록 낮고 크게
+      case 'chainEnd': if (ev.n >= 10) A.play('combo', { pitch: Math.min(12, ev.n / 4) }); break;
+      case 'shield': A.play('ocFirewall', { x: x, gain: 0.35, pitch: 7 }); break;
+      case 'shieldOff': A.play('split', { x: x, pitch: 5 }); break;
+      case 'fork': A.play('split', { x: x, pitch: -3 }); break;
+      case 'pull': A.play('pulse', { x: x, pitch: ev.boss ? -9 : -5, gain: ev.boss ? 1 : 0.5 }); break;
+      case 'swallow': A.play('bounce', { x: x, gain: 0.3, pitch: -8 }); break;
+      case 'bossHide': A.play('lock', { x: x, pitch: -7 }); break;
+      case 'signal': A.play('ping', { x: x, pitch: 9, gain: 0.7 }); break;
+      case 'trace': A.play('unlock', { x: x }); A.duck(0.5, 0.5); break;
+      case 'bossEmerge': A.play('bossPhase', { x: x, gain: ev.traced ? 0.5 : 0.9 }); break;
+      case 'advance': A.play('wave', { pitch: -5 }); A.music('fight'); break;
+      case 'blast': if (ev.kind === 'chain') break; A.play('blast', ev.kind === 'boom' ? { x: x, gain: 0.32, pitch: 5 } : { x: x, gain: 0.6 }); break;
       case 'lastStand': A.play('ocFirewall'); A.play('unlock'); A.duck(0.6, 0.7); break;
       case 'ping': A.play('ping', { x: x }); break;
       case 'coreHit': A.play(ev.blocked ? 'block' : 'coreHit', { x: x, gain: ev.blocked ? 0.8 : Math.min(1.2, 0.6 + ev.dmg / 20) }); if (!ev.blocked && ev.dmg > 10) A.duck(0.35, 0.35); break;
@@ -107,7 +123,7 @@
       case 'ocDeny': A.play('deny'); break;
       case 'overheat': A.play('overheat'); break;
       case 'wave': A.play('wave'); if (ev.boss) A.music('boss'); break;
-      case 'waveClear': if (ev.n < PG.WAVES.length - 1) A.play('win', { gain: 0.5 }); break; // 마지막은 결과 화면에서 한 번만
+      case 'waveClear': if (!PG.WAVES[ev.n].boss) A.play('win', { gain: 0.5 }); break; // 마지막은 결과 화면에서 한 번만
       case 'cards': A.music('cards'); A.play('cardShow'); break;
       case 'bossSpawn': A.play('bossWarn'); A.duck(0.7, 1.2); break;
       case 'bossPhase': A.play('bossPhase'); A.duck(0.6, 0.8); break;
@@ -116,17 +132,23 @@
       case 'unlock': A.play('unlock'); break;
       case 'ocReady': A.play('ocReady'); break;
       case 'gold': A.play('gold', { gain: 0.5 }); break;
-      case 'bossStrike': if (ev.kind === 'dash' || ev.kind === 'summon') A.play('pulse', { x: x, pitch: -4 }); break;
+      case 'bossStrike': if (ev.kind === 'dash' || ev.kind === 'summon' || ev.kind === 'release') A.play('pulse', { x: x, pitch: -4 }); break;
       case 'bossDie': A.play('bossDie', { x: x }); A.duck(0.9, 2); break;
       case 'combo': A.play('combo', { pitch: Math.min(12, Math.log2(ev.n / 5 + 1) * 3) }); break;
       case 'lost': A.play('bossDie', { gain: 0.8 }); A.duck(1, 2); break;
     }
   }
   function banner(ev) {
-    if (ev.t === 'wave') ui.banner({ title: '웨이브 ' + (ev.n + 1), sub: sim.power().say ? '화력 ' + PG.POWER.indexOf(sim.power()) + '단계 · ' + sim.power().say : PG.WAVES[ev.n].title, kind: 'wave' });
+    var root = sim.boss && sim.boss.type === 'rootkit_boss';
+    if (ev.t === 'wave' && ev.n && ev.n % PG.STAGE_LEN === 0) ui.banner({ title: '스테이지 ' + (ev.n / PG.STAGE_LEN + 1) + ' · ' + PG.stage(ev.n).name, sub: PG.stage(ev.n).say, kind: 'wave' });
+    else if (ev.t === 'wave') ui.banner({ title: '웨이브 ' + (ev.n + 1), sub: sim.power().say ? '화력 ' + PG.POWER.indexOf(sim.power()) + '단계 · ' + sim.power().say : PG.WAVES[ev.n].title, kind: 'wave' });
+    else if (ev.t === 'bossSpawn' && root) ui.banner({ title: '경고 · 루트킷', sub: '바닥으로 숨으면 초록 신호를 누르세요', kind: 'boss' });
+    else if (ev.t === 'bossHide' && (told.hide = (told.hide || 0) + 1) < 3) ui.banner({ title: '은신', sub: '바닥의 초록 신호를 누르면 끌려 나와 약해집니다', kind: 'boss' });
+    else if (ev.t === 'trace') ui.banner({ title: '추적 성공', sub: '드러난 동안 피해를 더 받습니다', kind: 'clear' });
+    else if (ev.t === 'bossPhase' && root) ui.banner(ev.phase === 1 ? { title: '뿌리 내리기', sub: '마디를 부수면 그 바깥이 끊어집니다', kind: 'boss' } : { title: '중력 우물', sub: '탄을 삼켰다가 되쏩니다. 되쏠 때 방화벽을 켜세요', kind: 'boss' });
     else if (ev.t === 'bossSpawn') ui.banner({ title: '경고 · 랜섬웨어', sub: '암호 블록이 탄을 막습니다', kind: 'boss' });
     else if (ev.t === 'bossPhase') ui.banner(ev.phase === 1 ? { title: '버튼 암호화', sub: '잠긴 오버클럭은 잠시 쓸 수 없습니다', kind: 'boss' } : { title: '돌진', sub: '붉은 길이 보이면 방화벽을 켜세요', kind: 'boss' });
-    else if (ev.t === 'waveClear' && ev.n < PG.WAVES.length - 1) ui.banner({ title: '방어 성공', sub: '무기나 패치를 고르세요', kind: 'clear' });
+    else if (ev.t === 'waveClear' && !PG.WAVES[ev.n].boss) ui.banner({ title: '방어 성공', sub: '무기나 패치를 고르세요', kind: 'clear' });
     else if (ev.t === 'lastStand') ui.banner({ title: '비상 차단', sub: '떼를 밀어내고 오버클럭을 모두 채웠습니다', kind: 'clear' });
     else if (ev.t === 'revive') ui.banner({ title: '백업 복구', sub: '코어를 되살렸습니다. 이번 판에 한 번뿐입니다', kind: 'clear' });
     else if (ev.t === 'overheat') ui.banner({ title: '과열', sub: '발사가 느려집니다. 냉각을 누르세요', kind: 'warn' });
@@ -146,7 +168,7 @@
   // 까닭마다의 안내 글. 무엇을 언제 권할지는 규칙 쪽의 sim.advise()가 정한다
   function advice(a) {
     var k = { rapid_fire: 1, firewall: 2, repair: 3, cooling: 4 }[a.id];
-    return { hp: ui.key(k) + '수리로 체력을 되돌리세요', near: ui.key(k) + '방화벽으로 밀어내세요', rush: '몰려옵니다! ' + ui.key(k) + '연사', many: '적이 많습니다! ' + ui.key(k) + '연사', boss: '보스를 깎으세요! ' + ui.key(k) + '연사', heat: ui.key(k) + '냉각으로 발열을 비우세요' }[a.why];
+    return { release: '되쏩니다! ' + ui.key(k) + '방화벽', exposed: '지금 약합니다! ' + ui.key(k) + '연사', hp: ui.key(k) + '수리로 체력을 되돌리세요', near: ui.key(k) + '방화벽으로 밀어내세요', rush: '몰려옵니다! ' + ui.key(k) + '연사', many: '적이 많습니다! ' + ui.key(k) + '연사', boss: '보스를 깎으세요! ' + ui.key(k) + '연사', heat: ui.key(k) + '냉각으로 발열을 비우세요' }[a.why];
   }
   // 사건이 아니라 때를 보고 띄우는 안내: 적 누르기(1웨이브), 지금 눌러야 할 오버클럭(처음 두 판의 모든 웨이브)
   function guide(s, rdt) {
@@ -167,12 +189,12 @@
     }
     mark = 0;
     var a = s.advise(); // 같은 단추는 9초에 한 번만 권한다
-    if (a && a.why !== 'dash' && !(s.time - told[a.id] < 9) && tell({ id: a.id, text: advice(a), sec: 4 }, a.id === 'repair' || a.id === 'firewall' ? 3 : 2)) told[a.id] = s.time;
+    if (a && a.why !== 'dash' && a.id !== 'trace' && !(s.time - told[a.id] < 9) && tell({ id: a.id, text: advice(a), sec: 4 }, a.id === 'repair' || a.id === 'firewall' ? 3 : 2)) told[a.id] = s.time;
   }
   function usable(id) { var o = sim.oc[id]; return !(o.cd > 0) && !(o.locked > 0) && !(sim.overheat > 0 && id !== 'cooling'); }
   function drain(s, loud) {
     var l = s.events;
-    for (var i = 0; i < l.length; i++) { fx.event(l[i], s); view.armEvent(l[i]); if (loud) { watch(l[i]); sfx(l[i]); ui.event(l[i]); banner(l[i]); } }
+    for (var i = 0; i < l.length; i++) { fx.event(l[i], s); fx.foeEvent(l[i], s); view.armEvent(l[i]); if (loud) { watch(l[i]); sfx(l[i]); ui.event(l[i]); banner(l[i]); } }
     l.length = 0;
   }
 
@@ -204,11 +226,11 @@
         if (fx.stop > 0) { fx.stop -= rdt; gdt = 0; } else { gdt = rdt * (fx.slowmo > 0 ? fx.slowRate : 1); fx.slowmo -= rdt; }
         acc = DT; settle(s, gdt); drain(s, true);
       }
-      else if (mode === 'title' || mode === 'upgrades' && !sim) { feedDemo(); gdt = advance(s, rdt, 1, false); if (s.state !== 'fight') { if (s.state === 'cards') s.pick(s.offer[0]); else newDemo(); } }
-      else if (mode === 'cards' || mode === 'result' || mode === 'upgrades') { gdt = rdt * (mode === 'cards' ? 0.5 : 0.6); settle(s, gdt); drain(s, mode === 'cards'); }
+      else if (mode === 'title' || mode === 'upgrades' && !sim) { feedDemo(); gdt = advance(s, rdt, 1, false); if (s.state !== 'fight') { if (s.state === 'cards') s.pick(s.offer[0]); else if (s.state === 'choice') s.advance(); else newDemo(); } }
+      else if (mode === 'cards' || mode === 'choice' || mode === 'result' || mode === 'upgrades') { gdt = rdt * (mode === 'cards' ? 0.5 : 0.6); settle(s, gdt); drain(s, mode === 'cards' || mode === 'choice'); }
       if (mode === 'fight') flow(s, rdt);
       var t1 = performance.now();
-      var fgdt = fx.stop > 0 && !noStop ? rdt * 0.06 : gdt;
+      var fgdt = fx.stop > 0 && !noStop ? Math.max(gdt, rdt * 0.06) : gdt; // 멈춤이 막 걸린 화면에서도 이미 돈 규칙만큼은 이펙트가 늙는다
       fx.update(mode === 'pause' ? 0 : fgdt, mode === 'pause' ? 0 : rdt, s);
       view.mark = sim && (mode === 'fight' || mode === 'pause') ? mark : 0;
       view.draw(s, mode === 'fight' || mode === 'title' || mode === 'upgrades' && !sim || mode === 'pause' ? Math.min(1, acc / DT) : 1, mode === 'pause' ? 0 : fgdt, rdt);
@@ -227,6 +249,7 @@
     if (s.state === 'fight') { wait = 0; if (ui.hint) guide(s, rdt); return; }
     wait += rdt * (noStop ? 6 : 1);
     if (s.state === 'cards' && wait > 0.12) { mode = 'cards'; wait = 0; ui.screen('cards', { offer: s.offer, sim: s }); }
+    else if (s.state === 'choice' && wait > 0.9) { mode = 'choice'; wait = 0; bank(); ui.screen('choice', { sim: s, save: save }); audio.music('cards'); audio.play('win'); }
     else if (s.state === 'won' && wait > 1.1 || s.state === 'lost' && wait > 1.9) { wait = 0; result(); }
   }
 
@@ -245,9 +268,9 @@
     var n; try { n = JSON.parse(e.newValue); } catch (x) { return; }
     if (!n || !n.up || typeof n.gold !== 'number') return;
     // 여기서 다시 저장하면 두 탭이 서로를 끝없이 깨우므로 값만 옮긴다
-    ['gold', 'best', 'runs', 'wins', 'mute', 'vol', 'lastSeen'].forEach(function (k) { if (n[k] !== undefined) save[k] = n[k]; });
+    ['gold', 'best', 'runs', 'wins', 'mute', 'vol', 'flash', 'lastSeen'].forEach(function (k) { if (n[k] !== undefined) save[k] = n[k]; });
     PG.UPGRADES.forEach(function (u) { save.up[u.id] = n.up[u.id] || 0; });
-    if (audio) { audio.setMute(!!save.mute); audio.setVolume(save.vol); }
+    if (audio) { audio.setMute(!!save.mute); audio.setVolume(save.vol); } if (save.flash) fx.setFlash(save.flash);
     if (ui && (mode === 'title' || mode === 'upgrades')) ui.screen(mode, { save: save });
   });
   canvas.addEventListener('pointerdown', function (e) {

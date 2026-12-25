@@ -250,7 +250,7 @@
   Stage.prototype.want = function (sim) {
     var i = Stage.of(sim.wave);
     if (sim.boss) return Stage.key(i, true);
-    if (this.downWave === sim.wave) return this.downT > 2.1 ? Stage.key(i + 1, false) : Stage.key(i, true);
+    if (this.downWave === sim.wave) return this.downT > 2.1 && sim.state === 'cards' ? Stage.key(i + 1, false) : Stage.key(i, true);
     return Stage.key(i, false);
   };
   // 곧 쓸 방을 미리 구워 둔다
