@@ -94,7 +94,7 @@
     { id: 'gpu_mining',       kind: 'eco', name: 'GPU 마이닝',      desc: '처치 골드가 늘고, 남는 연산으로 더 빨리 쏩니다', stat: '골드 +25% · 발사 속도 +40%' },
     { id: 'proxy_drone',      kind: 'eco', name: '프록시 드론',     desc: '드론이 코어를 돌며 따로 사격합니다', stat: '보조 포탑 +1' },
     { id: 'hotfix',           kind: 'eco', name: '핫픽스',          desc: '즉시 식히고, 이번 판 동안 오버클럭을 써도 발열이 없습니다. 냉각은 적을 늦추는 데 쓰세요', stat: '발열 0 · 공격력 +20% · 재사용 -30%' },
-    { id: 'zero_day',         kind: 'eco', name: '제로데이 패치',   desc: '장갑과 암호를 뚫고, 큰 적에게 처음 맞힌 탄은 반드시 치명타가 됩니다', stat: '보스·탱커 피해 +30% · 장갑 무시 · 블록 체력 절반' },
+    { id: 'zero_day',         kind: 'eco', name: '제로데이 패치',   desc: '장갑과 암호를 뚫고, 큰 적에게 처음 맞힌 탄은 반드시 치명타가 됩니다', stat: '보스·무거운 적 피해 +40% · 장갑 무시 · 블록 체력 절반' },
     // 스테이지 2부터(from) 나오는 것. need: 이 가운데 하나를 가져야 나온다, tier: 희귀도, pair: 함께면 좋은 것
     { id: 'swarm_drone',   kind: 'eco', from: 2, tier: 'rare', need: ['proxy_drone'], name: '드론 편대', desc: '드론이 셋으로 늘어 서로 다른 적을 맡습니다', stat: '드론 3대 · 발당 +30%' },
     { id: 'plasma_turret', kind: 'atk', from: 2, tier: 'rare', need: ['weapon_plasma_shotgun', 'evo_plasma_swarm'], name: '플라즈마 포탑', desc: '주포 탄이 맞은 자리에 불길을 남겨 뒤따르는 떼를 태웁니다', stat: '네 발마다 불길 2초' },
@@ -197,7 +197,7 @@
     mining: { gold: 1.25, fire: 1.4 },
     drone: { fireRate: 2.6, dmgMul: 0.65, orbit: 135, speed: 0.9 },
     hotfix: { dmg: 1.2, cd: 0.7 },
-    zeroDay: { boss: 1.3, cipher: 0.5, firstHp: 20 }
+    zeroDay: { boss: 1.4, cipher: 0.5, firstHp: 20 }
   };
 
   // 오버클럭 4개 (순서 = icons_overclock 순서). heat: 쓸 때 오르는 발열(0~100)
