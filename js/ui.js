@@ -11,9 +11,9 @@
   const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
   const tail = (w, a, b) => w + ((w.charCodeAt(w.length - 1) - 0xAC00) % 28 > 0 ? a : b), eul = w => tail(w, '을', '를'), gwa = w => tail(w, '과', '와'); // 받침에 맞는 조사
   // 졌을 때 가장 아팠던 적에 맞춘 조언 한 줄
-  const ADVICE = { spam_bot: '떼가 붙기 전에 방화벽으로 밀어내 보세요.', bug_worm: '갈라진 조각까지 연사로 정리해 보세요.', crawler: '멀리서 쏩니다. 눌러서 먼저 잡으세요.', ddos_tank: '멀리 있을 때 눌러서 먼저 깎으세요.', ransom_boss: '암호 블록을 부수면 코어로 오는 탄이 줄어듭니다.',
-    trojan: '부수면 나눠 준 보호막이 모두 꺼집니다. 눌러서 먼저 잡으세요.', fork_bomb: '터지면 조각이 달려듭니다. 멀리 있을 때 터뜨리세요.', fork_shard: '흩어진 조각은 방화벽으로 밀어내세요.', cryptojacker: '탄을 끌어당깁니다. 둘레의 적을 먼저 정리하세요.', rootkit_boss: '숨으면 바닥의 초록 신호를 누르세요. 끌려 나와 약해집니다.',
-    logic_bomb: '코어에 닿기 전에 떼 가운데서 부수세요.', mitm_phantom: '앞에서 쏜 탄은 되돌아옵니다. 레이저나 체인, EMP로 잡으세요.', worm_hive: '웜을 계속 낳습니다. 눌러서 먼저 잡으세요.', zero_day_boss: '장갑의 틈이 초록일 때 연사하세요. 창은 방화벽으로 막습니다.' };
+  const ADVICE = { spam_bot: '떼가 붙기 전에 방화벽으로 밀어내자.', bug_worm: '갈라진 조각은 연사로 정리하자.', crawler: '멀리서 쏘는 크롤러를 먼저 노리자.', ddos_tank: '가까워지기 전에 집중 사격하자.', ransom_boss: '암호 블록을 깨면 적 탄이 줄어든다.',
+    trojan: '트로이를 잡으면 주변 보호막도 꺼진다.', fork_bomb: '파편이 닿지 않게 멀리서 터뜨리자.', fork_shard: '흩어진 파편은 방화벽으로 밀어내자.', cryptojacker: '탄을 끌어당기니 주변 적부터 잡자.', rootkit_boss: '초록 신호를 누르면 숨은 보스가 드러나 약해진다.',
+    logic_bomb: '적이 뭉쳤을 때 한가운데서 터뜨리자.', mitm_phantom: '정면에서 탄을 반사하니 레이저나 번개, EMP를 쓰자.', worm_hive: '웜이 불어나기 전에 둥지부터 잡자.', zero_day_boss: '초록 틈에 연사하고 창은 방화벽으로 막자.' };
   const num = n => String(Math.floor(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   const mmss = t => { t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
   const el = html => { const t = D.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -22,12 +22,10 @@
   /* ---------- 직접 그린 아이콘 ---------- */
   const svg = (box, body, cls) => '<svg class="' + (cls || 'sv') + '" viewBox="0 0 ' + box + ' ' + box + '" aria-hidden="true">' + body + '</svg>';
   const I = {
+    chip: svg(32, '<path stroke="#8be2e7" stroke-width="3" d="M10 1v30M16 1v30M22 1v30M1 10h30M1 16h30M1 22h30"/><rect x="5" y="5" width="22" height="22" rx="3" fill="#28636e" stroke="#9be8ea" stroke-width="2"/><path d="M11 11h10v10H11z" fill="#acf8ed"/>'),
     gold: svg(32, '<path d="M10 2h12l8 8v12l-8 8H10l-8-8V10z" fill="#7A4B05"/><path d="M11 4.5h10l6.500 6.500v10L21 27.500H11L4.500 21V11z" fill="#D9942B"/><path d="M11 4.500h10l6.500 6.500H4.500z" fill="#FFD27A"/><path d="M12 11h8v3h-5v4h5v3h-8z" fill="#5A3503"/>'),
     pause: svg(24, '<path d="M6 4h4v16H6zM14 4h4v16h-4z" fill="currentColor"/>'),
     play: svg(24, '<path d="M6 3l14 9-14 9z" fill="currentColor"/>'),
-    sound: svg(24, '<path d="M3 9h4l6-5v16l-6-5H3z" fill="currentColor"/><path d="M16 8.500c2 2 2 5 0 7M18.500 5.500c4 3.600 4 9.400 0 13" fill="none" stroke="currentColor" stroke-width="2"/>'),
-    mute: svg(24, '<path d="M3 9h4l6-5v16l-6-5H3z" fill="currentColor"/><path d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2.200"/>'),
-    debug: svg(24, '<path d="M3 4v16h18" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 15l4-5 3 3 3-7 4 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="bevel"/>'),
     arrow: svg(24, '<path d="M3 12h15M12 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.600"/>'),
     cpu: svg(64, '<path d="M20 8v8M32 8v8M44 8v8M20 48v8M32 48v8M44 48v8M8 20h8M8 32h8M8 44h8M48 20h8M48 32h8M48 44h8" stroke="#6D6F6E" stroke-width="3"/><path d="M20 15h29v29l-5 5H15V20z" fill="#191B1C" stroke="currentColor" stroke-width="3"/><path d="M26 25h13v10l-4 4H25V26z" fill="currentColor"/>'),
     ram: svg(64, '<path d="M5 18h54v22H35v4h-6v-4H5z" fill="#191B1C" stroke="currentColor" stroke-width="3"/><path d="M12 24h9v10h-9zM27 24h9v10h-9zM43 24h9v10h-9z" fill="currentColor"/><path d="M10 45v6M17 45v6M24 45v6M40 45v6M47 45v6M54 45v6" stroke="#D9942B" stroke-width="3"/>'),
@@ -74,7 +72,9 @@
   const TIER = [5, 10, 20, 40, 80];
   const PHASE = { ransom_boss: ['핑 살포', '버튼 암호화', '돌진'], rootkit_boss: ['은신', '뿌리', '중력 우물'], zero_day_boss: ['결정 장갑', '능력 탈취', '태양풍'] };
   const MAIN_SFX = { pause: 1, resume: 1, speed: 1, upgrades: 1 }; // 딸깍 소리를 main이 내는 것(겹치지 않게)
-  const CTL_KEY = { speed: 'F', pause: 'Space', mute: 'M', debug: 'F3' };
+  const dev = new URLSearchParams(location.search).get('debug') === '1';
+  const rank = c => PG.CARD_TIER[c.tier].name;
+  const badge = c => '<span class="grade" data-grade="' + c.tier + '">' + rank(c) + '</span>';
 
   /* ---------- 움직임 틀 ---------- */
   const SPRING = 'cubic-bezier(.2,1.7,.4,1)';
@@ -124,11 +124,17 @@
     }
     // 키보드가 있는지. 손가락으로 누르면 단축키 글자를 숨기고, 글쇠를 누르면 다시 보인다
     _setKeys(v) { if (v === this.keys && this.root.dataset.keys) return; this.keys = v; this.root.dataset.keys = v ? '1' : '0'; }
-    key(k) { return this.keys ? k + ' ' : ''; } // 안내 글 앞에 붙일 단축키
 
     /* ---------- 도우미 ---------- */
     _on(name, a) { const f = this.o.on && this.o.on[name]; return f ? f(a) : undefined; }
     _sfx(n) { this._on('sfx', n); }
+    saveError(message) {
+      const old = this.root.querySelector('.save-error');
+      if (old) old.remove();
+      const note = el('<p class="save-error" role="alert"></p>');
+      note.textContent = message; this.root.appendChild(note);
+      this._later(() => note.remove(), 3600);
+    }
     _icon(sheet, name) { let u = null; try { u = this.o.icon && this.o.icon(sheet, name); } catch (e) { u = null; } return u || I.blank; }
     // 그림 주소와, 그림이 늦게 오면 갈아 끼울 표시
     _pic(sheet, name) { return 'src="' + this._icon(sheet, name) + '" data-ic="' + sheet + '|' + name + '"'; }
@@ -152,30 +158,31 @@
     /* ---------- 뼈대 ---------- */
     _build() {
       const waves = PG.STAGE_LEN;
-      const oc = PG.OVERCLOCKS.map(o =>
+      const oc = PG.OVERCLOCKS.map((o, i) =>
         '<div class="oc" data-st="ready" data-oc="' + o.id + '"><i class="beat"></i>' +
         '<button type="button" class="plate oc-b" data-act="oc" data-id="' + o.id + '" data-tip="oc:' + o.id + '">' +
         '<span class="sw"><span class="ic">' + (I[o.id] || '') + '</span></span>' +
-        '<span class="tx"><strong>' + o.name + '</strong><small>준비됨</small></span><b class="nowt">지금!</b><kbd>' + o.key + '</kbd>' + CHAIN + '<i class="gz"><i></i></i><i class="fx"></i></button>' +
+        '<span class="tx"><strong>' + o.name + '</strong><small>준비됨</small></span><b class="nowt">지금!</b><kbd>' + (i + 1) + '</kbd>' + CHAIN + '<i class="gz"><i></i></i><i class="fx"></i></button>' +
         '<div class="why" role="status"></div></div>').join('');
-      const ctl = (act, label, ic) => '<button type="button" class="plate ctl" data-act="' + act + '" aria-label="' + label + '"><span class="ci">' + ic + '</span><small>' + CTL_KEY[act] + '</small></button>';
+      const shop = ['repair', 'main_up'].map(id => '<button class="plate trade" data-act="trade" data-id="' + id + '"><strong></strong><span></span></button>').join('');
+      const ctl = (act, label, ic) => '<button type="button" class="plate ctl" data-act="' + act + '" aria-label="' + label + '"><span class="ci">' + ic + '</span></button>';
       this.root.innerHTML =
         '<div class="pg-field" aria-hidden="true"></div><div class="pg-layer"></div>' +
         '<div class="pg-hud" hidden>' +
-          '<header class="pg-top"><div class="t-gold"><span class="gi">' + I.gold + '</span><b class="num g-n">0</b><span class="lab">이번 판 골드</span><div class="floats"><i></i></div></div>' +
+          '<header class="pg-top"><div class="t-gold"><span class="gi">' + I.gold + '</span><b class="num g-n">0</b><span class="lab">골드</span><b class="gun-level"></b><div class="floats"><i></i></div></div>' +
           '<div class="t-wave"><div class="w-row"><span class="w-n">웨이브 <b class="num">1</b><span class="num sl">/' + waves + '</span></span><span class="w-t"></span><span class="w-p"></span><span class="w-r"><i>남은 적</i> <b class="num">0</b></span></div>' +
           '<div class="bar wbar"><i class="fl"></i></div>' +
           '<div class="bar bbar"><i class="gh"></i><i class="fl"></i>' + PG.BOSS.phases.slice(1).map(p => '<u style="left:' + p.at * 100 + '%"></u>').join('') + '<i class="fx"></i></div></div></header>' +
           '<div class="pg-combo" data-tier="0"><div class="cb-in"><b class="num">0</b><span>연속 처치</span><em></em></div><div class="cb-t"><i></i></div></div>' +
-          '<div class="arms"></div>' +
+          '<div class="arms"></div><div class="run-shop">' + shop + '</div>' +
           '<div class="pg-strip" role="status"><b></b><span></span></div>' +
           '<div class="pg-hint" role="status"><span></span></div>' +
           '<footer class="pg-bot"><section class="b-hp"><div class="hp-row"><span class="lab">코어 체력</span><span class="hp-s">정상</span><span class="hp-v"><b class="num">0</b><span class="num sl">/ 0</span></span></div>' +
           '<div class="bar hbar"><i class="gh"></i><i class="fl"></i><i class="sh"></i><i class="fx"></i></div></section>' +
           '<section class="b-oc"><div class="heat"><span class="lab">발열</span><div class="bar tbar"><i class="fl"></i><i class="ho"></i></div><span class="num h-v">0%</span></div><div class="ocs">' + oc + '</div></section>' +
-          '<section class="b-pt"><span class="lab">적용한 패치 <b class="num">0</b></span><div class="pts"></div><span class="pt-e">웨이브를 넘기면 하나씩 고릅니다</span></section></footer>' +
+          '<section class="b-pt"><span class="lab">적용한 패치 <b class="num">0</b></span><div class="pts"></div><span class="pt-e">웨이브 후 선택</span></section></footer>' +
         '</div>' +
-        '<nav class="pg-ctl">' + ctl('speed', '배속 바꾸기', '<b class="num">1×</b>') + ctl('pause', '일시정지', I.pause) + ctl('mute', '음소거', I.sound) + ctl('debug', '디버그 정보', I.debug) + '</nav>' +
+        '<nav class="pg-ctl">' + ctl('speed', '배속 바꾸기', '<b class="num">1×</b>') + ctl('pause', '일시정지', I.pause) + ctl('settings', '설정', '⚙') + '</nav>' +
         '<div class="pg-banner" aria-live="polite"><i class="bn-bg"></i><div class="sl s1"><b></b><span></span></div><div class="sl s2" aria-hidden="true"><b></b><span></span></div><div class="sl s3" aria-hidden="true"><b></b><span></span></div></div>' +
         '<aside class="pg-debug plate" hidden><dl><dt>초당 프레임</dt><dd class="num d-f">-</dd><dt>물리 오브젝트</dt><dd class="num d-o">-</dd><dt>해상도</dt><dd class="num d-r">-</dd><dt>그래픽 장치</dt><dd class="d-g">-</dd></dl></aside>' +
         '<div class="pg-load" role="status" hidden><span class="ld-t"></span><b class="num ld-n"></b><div class="bar ldbar"><i class="fl"></i></div></div>' +
@@ -191,7 +198,7 @@
         heat: q('.heat'), heatF: q('.tbar .fl'), heatV: q('.h-v'), ocs: q('.ocs'),
         pts: q('.pts'), arms: q('.arms'), ptN: q('.b-pt .lab b'), ptE: q('.pt-e'),
         dF: q('.d-f'), dO: q('.d-o'), dR: q('.d-r'), dG: q('.d-g'),
-        bSpeed: q('.ctl[data-act=speed]'), bPause: q('.ctl[data-act=pause]'), bMute: q('.ctl[data-act=mute]'), bDebug: q('.ctl[data-act=debug]'),
+        level: q('.gun-level'), bSpeed: q('.ctl[data-act=speed]'), bPause: q('.ctl[data-act=pause]'), shop: q('.run-shop'),
         banner: q('.pg-banner'), bnBg: q('.bn-bg'), bnS: Array.from(this.root.querySelectorAll('.pg-banner .sl'))
       };
       this.oc = PG.OVERCLOCKS.map(o => {
@@ -256,10 +263,12 @@
       if (c) this._setKeys(true);
       const onBtn = !!(t && t.closest && t.closest('button'));
       if (e.repeat) { if (c === 'Space' || c === 'Enter' || c === 'F3') e.preventDefault(); return; }
-      if (c === 'F3') { e.preventDefault(); this._press(this.e.bDebug); return this._act('debug'); }
-      if (c === 'KeyM') { this._press(this.e.bMute); return this._act('mute'); }
+      if (dev && c === 'F3') { e.preventDefault(); return this._act('debug'); }
+      if (c === 'KeyM') return this._act('mute');
+      if (this.dialog) return;
       const d = /^(Digit|Numpad)[1-9]$/.test(c) ? +c.slice(-1) : 0;
       if (s === 'fight') {
+        if (c === 'Space' && onBtn) return;
         if (d >= 1 && d <= this.oc.length) { e.preventDefault(); return this._act('oc', this.oc[d - 1].id); }
         if (c === 'Space' || c === 'Escape' || c === 'KeyP') { e.preventDefault(); this._press(this.e.bPause); return this._act('pause'); }
         if (c === 'KeyF') { this._press(this.e.bSpeed); return this._act('speed'); }
@@ -281,33 +290,57 @@
       } else if (s === 'upgrades') {
         if (c === 'Escape') { e.preventDefault(); return this._act('home'); }
       } else if (s === 'title') {
-        if ((c === 'Enter' || c === 'Space') && !onBtn) { e.preventDefault(); return this._act('start'); }
+        if ((c === 'Enter' || c === 'Space') && !onBtn) { e.preventDefault(); return this._act(this.cur.querySelector('[data-act=continueRun]') ? 'continueRun' : 'start'); }
       }
     }
     _act(act, id, b) {
       if (act === 'oc') { if (this.name !== 'fight') return; const o = byId(this.oc, id); this._press(o.b); this._on('oc', id); return; }
       if (act === 'pick') return this._pick(id, b);
+      if (act === 'start' && PG.RunSave && PG.RunSave.peek()) {
+        if (confirm('진행 중인 판을 끝내고 새 게임을 시작할까요?')) this._on('start', true);
+        return;
+      }
+      if (act === 'trade') {
+        const s = this.sim;
+        if (id === 'reroll' ? !this._cardsReady() : this.name !== 'fight') return;
+        const ok = this._on('trade', id);
+        if (ok === null) return this.saveError('저장 실패 · 구매 취소');
+        if (ok !== true) return this._sfx('deny');
+        this.root.querySelector('.save-error')?.remove();
+        this._sfx('buy');
+        if (id === 'reroll') this.screen('cards', { sim: s, offer: s.offer });
+        else this._shop(s);
+        return;
+      }
       if (act === 'buy') return this._buy(id, b);
       if (b) this._press(b);
       if (act === 'mute') { const r = this._on('mute'); this._setMuted(typeof r === 'boolean' ? r : !this.muted); this._sfx('click'); return; }
+      if (act === 'settings') return this._settings();
+      if (act === 'close') return this.dialog.close();
+      if (act === 'reset') {
+        if (confirm('진행 중인 판과 기록, 데이터 칩, 영구 강화를 모두 지울까요?')) {
+          this._on('reset'); this.dialog.close();
+        }
+        return;
+      }
+      if (act === 'debug' && !dev) return;
       if (act === 'debug') { const r = this._on('debug'); this._setDebug(typeof r === 'boolean' ? r : !this.debug); this._sfx('click'); return; }
       if (act === 'volume') return;
-      if (act === 'flash') { const m = this._on('flash', id); this.cur.querySelectorAll('[data-act=flash]').forEach(x => { const on = x.dataset.id === m; x.classList.toggle('pri', on); x.setAttribute('aria-pressed', on); }); this._sfx('click'); return; }
+      if (act === 'flash') { const m = this._on('flash', id); this.dialog.querySelectorAll('[data-act=flash]').forEach(x => { const on = x.dataset.id === m; x.classList.toggle('pri', on); x.setAttribute('aria-pressed', on); }); this._sfx('click'); return; }
       if (!MAIN_SFX[act]) this._sfx('click');
       this._on(act);
     }
     _volume(v, inp) {
       this.vol = clamp01(v); inp.style.setProperty('--v', this.vol);
-      const o = this.cur && this.cur.querySelector('.vol-n'); if (o) o.textContent = Math.round(this.vol * 100);
+      const o = this.dialog && this.dialog.querySelector('.vol-n'); if (o) o.textContent = Math.round(this.vol * 100);
       this._on('volume', this.vol);
     }
     _setMuted(m) {
       if (m === this.muted) return;
-      this.muted = m; this.e.bMute.querySelector('.ci').innerHTML = m ? I.mute : I.sound;
-      this.e.bMute.classList.toggle('off', m); this.e.bMute.setAttribute('aria-pressed', m);
-      const p = this.cur && this.cur.querySelector('.p-mute'); if (p) p.textContent = m ? '소리 켜기' : '소리 끄기';
+      this.muted = m;
+      const p = this.dialog && this.dialog.querySelector('.p-mute'); if (p) p.textContent = m ? '소리 켜기' : '소리 끄기';
     }
-    _setDebug(v) { if (v === this.debug) return; this.debug = v; this._dAt = 0; this.dbg.hidden = !v; this.e.bDebug.classList.toggle('on', v); this.e.bDebug.setAttribute('aria-pressed', v); }
+    _setDebug(v) { if (v === this.debug) return; this.debug = v; this._dAt = 0; this.dbg.hidden = !v; const b = this.dialog && this.dialog.querySelector('[data-act=debug]'); if (b) b.setAttribute('aria-pressed', v); }
 
     /* ---------- 설명 풍선 ---------- */
     _tip(t) {
@@ -315,7 +348,7 @@
       this.root.classList.toggle('tipping', !!t);
       if (!t) { this.tip.classList.remove('show'); return; }
       const [k, id] = t.dataset.tip.split(':');
-      if (k === 'card') { const c = PG.card(id); if (!c) return; this.tip.innerHTML = '<b>' + c.name + '</b><p>' + c.desc + '</p><em>' + (c.role ? c.role + ' · ' : '') + c.stat + '</em>'; }
+      if (k === 'card') { const c = PG.card(id); if (!c) return; this.tip.innerHTML = badge(c) + '<b>' + (c.main ? ' 주포 강화 · ' : ' ') + c.name + '</b><p>' + c.desc + '</p><em>' + (c.role ? c.role + ' · ' : '') + c.stat + '</em>'; }
       else {
         const o = byId(PG.OVERCLOCKS, id), s = this.sim && this.sim.oc && this.sim.oc[id];
         const cd = Math.round((s && s.cdMax || o.cd) * 10) / 10;
@@ -351,6 +384,8 @@
       this.cur = null; this.loadEl.hidden = true;
       const hud = name === 'fight' || name === 'cards' || name === 'choice' || name === 'pause';
       this.hudEl.hidden = !hud; this.e.ocs.inert = name !== 'fight'; this._veil();
+      this.e.shop.hidden = name !== 'fight';
+      this.ctl.hidden = name !== 'title' && name !== 'fight';
       this.e.bSpeed.hidden = this.e.bPause.hidden = !hud; this.e.bSpeed.disabled = this.e.bPause.disabled = name !== 'fight';
       if (name !== 'fight') this._bannerOff();
       if (name === 'fight') { if (D.activeElement && D.activeElement !== D.body) D.activeElement.blur(); return; }
@@ -371,95 +406,125 @@
     }
     _lv(id) { return (this.save && this.save.up && this.save.up[id]) || 0; }
     _open(u) { return !this.save || !PG.Save || !PG.Save.isOpen || PG.Save.isOpen(this.save, u.id); }
-    _canBuy() { let n = 0; const g = this.save ? this.save.gold : 0; for (const u of PG.UPGRADES) { const lv = this._lv(u.id); if (lv < u.max && this._open(u) && this._cost(u.id, lv) <= g) n++; } return n; }
-    _shopHint() { // 살 수 있으면 몇 종인지, 없으면 가장 싼 것까지 모자란 골드
-      const n = this._canBuy(); if (n) return n + '종 살 수 있음';
+    _canBuy() { let n = 0; const g = this.save ? this.save.chips : 0; for (const u of PG.UPGRADES) { const lv = this._lv(u.id); if (lv < u.max && this._open(u) && this._cost(u.id, lv) <= g) n++; } return n; }
+    _shopHint() { // 살 수 있으면 몇 종인지, 없으면 가장 싼 것까지 모자란 데이터 칩
+      const n = this._canBuy(); if (n) return n + '종 강화 가능';
       let best = null, need = Infinity;
-      for (const u of PG.UPGRADES) { const lv = this._lv(u.id); if (lv >= u.max || !this._open(u)) continue; const c = this._cost(u.id, lv) - (this.save ? this.save.gold : 0); if (c < need) { need = c; best = u; } }
-      return best ? best.name + '까지 ' + num(Math.ceil(need)) + '골드' : '모두 최대 단계';
+      for (const u of PG.UPGRADES) { const lv = this._lv(u.id); if (lv >= u.max || !this._open(u)) continue; const c = this._cost(u.id, lv) - (this.save ? this.save.chips : 0); if (c < need) { need = c; best = u; } }
+      return best ? best.name + '까지 ' + num(Math.ceil(need)) + ' 데이터 칩' : '모두 최대 단계';
     }
 
     _title(d) {
-      const s = this.save || {}, off = Math.floor(s.offlineGold || 0), best = typeof s.best === 'number' ? s.best : 0;
-      const key = (k, t) => '<li><kbd>' + k + '</kbd><span>' + t + '</span></li>';
+      const run = PG.RunSave && PG.RunSave.peek();
+      const s = this.save || {}, off = Math.floor(s.offlineChips || 0), best = typeof s.best === 'number' ? s.best : 0;
       return el('<div class="scr s-title"><div class="rack">' +
-        '<div class="ru ru-logo">' + LOGO + '<p>몰려드는 악성 트래픽을 막고 AI 코어를 지키세요.</p><p class="how">포탑은 스스로 쏩니다. <kbd>1~4</kbd> 오버클럭으로 도와주세요.<span class="t-only"> 적을 누르면 먼저 쏩니다.</span></p></div>' +
-        this._btn('start', '방어 시작', this._startHint = '다섯 웨이브마다 보스 · 더 갈지 고릅니다', 'big pri', true) +
+        '<div class="ru ru-logo">' + LOGO + '<p>코어를 지켜라</p><p class="how">자동 사격 · 적을 누르면 집중 사격</p><p class="how money">골드는 이번 판만 · 데이터 칩은 영구 강화</p></div>' +
+        (run ? this._btn('continueRun', '이어하기', run.stage + '단 · 웨이브 ' + run.wave + ' · ' + num(run.gold) + ' 골드', 'big pri', true) : '') +
+        this._btn('start', '새 게임', this._startHint = '5웨이브마다 보스', run ? '' : 'big pri', !run) +
         '<div class="ru ru-load" hidden role="status"><span class="ld-t"></span><b class="num ld-n"></b><div class="bar ldbar"><i class="fl"></i></div></div>' +
-        this._btn('upgrades', '하드웨어 증설', this._shopHint(), 'big') +
-        '<div class="ru ru-gold"><span class="gi">' + I.gold + '</span><span class="lab">보유 골드</span><b class="num">' + num(s.gold) + '</b>' +
-        (best > 0 ? '<span class="lab rec">최고 기록 웨이브 <b class="num">' + best + '</b>' + (s.score > 0 ? ' · 점수 <b class="num">' + num(s.score) + '</b>' : '') + '</span>' : '') + '</div>' +
-        (off > 0 ? '<div class="ru ru-off"><i></i><span>자리를 비운 동안 채굴기가 골드 <b class="num">' + num(off) + '</b>개를 캤습니다.</span></div>' : '') +
-        '</div><ul class="keys">' + key('1~4', '오버클럭') + key('클릭', '먼저 쏠 적 고르기') + key('Space', '일시정지') + key('F', '배속') + key('M', '음소거') + key('F3', '디버그') + '</ul></div>');
+        this._btn('upgrades', '영구 강화', this._shopHint(), 'big') +
+        '<div class="ru ru-gold"><span class="gi">' + I.chip + '</span><span class="lab">보유 데이터 칩</span><b class="num">' + num(s.chips) + '</b>' +
+        (best > 0 ? '<span class="lab rec">최고 웨이브 <b class="num">' + best + '</b>' + (s.score > 0 ? ' · 점수 <b class="num">' + num(s.score) + '</b>' : '') + '</span>' : '') + '</div>' +
+        this._record() +
+        (off > 0 ? '<div class="ru ru-off"><i></i><span>오프라인 채굴 · 데이터 칩 + <b class="num">' + num(off) + '</b></span></div>' : '') +
+        '</div></div>');
+    }
+
+    _record() {
+      const s = this.save, title = s && PG.endlessTitle && PG.endlessTitle(s.best);
+      return (title ? '<p class="record-title">' + title + '</p>' : '') +
+        (PG.Save.temporary ? '<p class="save-warning" role="alert">임시 플레이 · 새로고침하거나 창을 닫으면 기록 삭제</p>' : '') +
+        (s && s.backupFailed ? '<p class="save-warning" role="alert">기존 기록 백업 실패 · 저장 불가</p>' : '');
     }
 
     /* 그림 받는 진행률. 첫 화면: { ready, first, all, queued }, 전투 사이: { next }, null이면 지움. stat = { got, total, k, trouble } */
     load(o) {
-      const mb = s => (s.got / 1048576).toFixed(1) + ' / ' + (s.total / 1048576).toFixed(1) + 'MB', pc = s => Math.floor(s.k * 100) + '%', cut = '연결이 끊겨 다시 받는 중';
+      const mb = s => (s.got / 1048576).toFixed(1) + ' / ' + (s.total / 1048576).toFixed(1) + 'MB', pc = s => Math.floor(s.k * 100) + '%', cut = '재연결 중';
       if (!o || o.next) {
         this.loadEl.hidden = !o; if (!o) return; const s = o.next;
-        this.loadEl.querySelector('.ld-t').textContent = s.trouble ? cut : '다음 웨이브 그림 받는 중'; this.loadEl.querySelector('.ld-n').textContent = pc(s); this.loadEl.querySelector('.fl').style.transform = SX[Math.round(clamp01(s.k) * BAR_N)]; return;
+        this.loadEl.querySelector('.ld-t').textContent = s.trouble ? cut : '다음 웨이브 준비 중'; this.loadEl.querySelector('.ld-n').textContent = pc(s); this.loadEl.querySelector('.fl').style.transform = SX[Math.round(clamp01(s.k) * BAR_N)]; return;
       }
       const row = this.cur && this.cur.querySelector('.ru-load'), b = this.cur && this.cur.querySelector('[data-act=start]'); if (!row || !b) return;
       const s = o.ready ? o.all : o.first, done = o.ready && o.all.left === 0;
       if (row.hidden !== done) row.hidden = done; b.classList.toggle('wait', !o.ready);
-      const h = b.querySelector('.bh'), t = o.ready ? this._startHint : o.queued ? '그림이 오면 바로 시작합니다' : '그림 받는 중 ' + pc(o.first); if (h.textContent !== t) h.textContent = t;
+      const h = b.querySelector('.bh'), t = o.ready ? this._startHint : o.queued ? '로딩 후 시작' : '그림 받는 중 ' + pc(o.first); if (h.textContent !== t) h.textContent = t;
       if (done) return;
-      row.querySelector('.ld-t').textContent = s.trouble ? cut : o.ready ? '뒤 웨이브의 그림을 받는 중. 시작해도 됩니다' : '전투 그림 받는 중'; row.querySelector('.ld-n').textContent = o.ready ? pc(s) : mb(s);
+      row.querySelector('.ld-t').textContent = s.trouble ? cut : o.ready ? '추가 로딩 중 · 시작 가능' : '전투 준비 중'; row.querySelector('.ld-n').textContent = o.ready ? pc(s) : mb(s);
       row.querySelector('.fl').style.transform = SX[Math.round(clamp01(s.k) * BAR_N)];
     }
 
     _pause(d) {
       return el('<div class="scr s-pause"><div class="rack slim"><h1>일시정지</h1>' +
-        this._btn('resume', '이어하기', '<kbd>Space</kbd>', 'pri', true) + this._btn('restart', '다시 시작', '<kbd>R</kbd>') +
-        this._btn('quit', '그만두기', d && d.sim && d.sim.payout() < d.sim.gold - 1 ? num(d.sim.gold) + '골드 중 ' + num(d.sim.payout()) + ' 챙김' : '얻은 골드는 챙깁니다') +
-        '<div class="ru vol"><span>볼륨</span><input type="range" aria-label="볼륨" min="0" max="100" step="1" data-act="volume" value="' + Math.round(this.vol * 100) + '" style="--v:' + this.vol + '"><b class="num vol-n">' + Math.round(this.vol * 100) + '</b>' +
-        '<button type="button" class="plate btn sm" data-act="mute"><span class="p-mute">' + (this.muted ? '소리 켜기' : '소리 끄기') + '</span></button></div>' +
-        '<div class="ru vol" role="group" aria-label="번쩍임"><span style="margin-right:auto">번쩍임</span>' + [['full', '보통'], ['low', '줄임'], ['off', '끔']].map(f => { const on = this._on('flash') === f[0]; return '<button type="button" class="plate btn sm' + (on ? ' pri' : '') + '" style="min-width:52px;justify-content:center" data-act="flash" data-id="' + f[0] + '" aria-pressed="' + on + '"><span>' + f[1] + '</span></button>'; }).join('') + '</div>' +
+        this._btn('resume', '계속하기', '', 'pri', true) + this._btn('restart', '재시작', '') +
+        this._btn('quit', '그만두기', PG.Save.temporary ? '이 창에서만 사용' : '데이터 칩 전부 보관') +
+        this._btn('settings', '설정') +
         '<ul class="oc-help">' + PG.OVERCLOCKS.map(o => '<li data-oc="' + o.id + '">' + I[o.id] + '<b>' + o.name + '</b><span>' + o.desc + '</span></li>').join('') + '</ul></div></div>');
     }
 
+    _settings() {
+      const running = this.name === 'fight';
+      if (running) { this._on('pause'); if (this.name !== 'pause') return; }
+      const box = this.dialog = el('<dialog class="settings plate" aria-label="설정"><header><h1>설정</h1>' + this._btn('close', '닫기', '', 'sm') + '</header>' +
+        '<div class="ru vol"><span>볼륨</span><input type="range" aria-label="볼륨" min="0" max="100" step="1" data-act="volume" value="' + Math.round(this.vol * 100) + '" style="--v:' + this.vol + '"><b class="num vol-n">' + Math.round(this.vol * 100) + '</b>' +
+        '<button type="button" class="plate btn sm" data-act="mute"><span class="p-mute">' + (this.muted ? '소리 켜기' : '소리 끄기') + '</span></button></div>' +
+        '<div class="ru vol" role="group" aria-label="번쩍임"><span style="margin-right:auto">번쩍임</span>' + [['full', '보통'], ['low', '줄임'], ['off', '끔']].map(f => { const on = this._on('flash') === f[0]; return '<button type="button" class="plate btn sm' + (on ? ' pri' : '') + '" style="min-width:52px;justify-content:center" data-act="flash" data-id="' + f[0] + '" aria-pressed="' + on + '"><span>' + f[1] + '</span></button>'; }).join('') + '</div>' +
+        '<p>1~4 오버클럭 · 1~3 카드 · 1~2 갈림길<br>F 배속 · M 음소거<br>Space / P / Esc 일시정지 · R 재시작(일시정지·결과)</p>' +
+        (dev ? '<button class="plate btn sm" data-act="debug" aria-pressed="' + this.debug + '"><span>디버그 F3</span></button>' : '') +
+        '<footer><p>진행 중인 판 · 기록 · 데이터 칩 · 영구 강화 삭제</p>' + this._btn('reset', '기록 초기화', '', 'sm') + '</footer></dialog>');
+      this.root.appendChild(box);
+      box.onclose = () => {
+        this.dialog = null; box.remove();
+        if (running && this.name === 'pause') this._on('resume');
+      };
+      box.showModal();
+    }
+
     _end(wave) { return Math.min(PG.WAVES.length, (Math.floor(wave / PG.STAGE_LEN) + 1) * PG.STAGE_LEN); } // 이 웨이브가 든 스테이지의 마지막 웨이브
-    /* 갈림길: 더 갈지, 챙겨 돌아갈지. 잃을 수 있는 골드를 고르기 전에 숫자로 보여 준다 */
     _choice(d) {
       const c = d.sim.choice, st = PG.stage(c.from - 1), g = v => '<b class="num">' + num(v) + '</b>', li = (k, v, cls) => '<li' + (cls ? ' class="' + cls + '"' : '') + '><span>' + k + '</span><em>' + v + '</em></li>';
-      return el('<div class="scr s-choice"><div class="rack"><h1>' + (c.from - 1 > PG.MAIN_WAVES ? '웨이브 ' + (c.from - 1) : '스테이지 ' + (c.stage - 1)) + ' 돌파</h1><p class="ch-g"><span class="gi">' + I.gold + '</span><span>지금까지 번 골드 ' + g(c.gold) + '. 어느 쪽을 골라도 지킵니다.</span></p><div class="ch">' +
-        '<button type="button" class="plate ch-b go" data-act="advance" data-focus><kbd>1</kbd><strong>계속 돌파</strong><span class="ch-s">' + (c.endless ? '무한 ' : '스테이지 ' + c.stage + ' · ') + st.name + ' · ' + c.from + '~' + c.to + '웨이브</span><span class="ch-r">' + st.say + '</span><ul>' +
-          li('더 벌 수 있는 골드', '약 ' + g(c.more), 'up') + li('코어 체력', '절반 회복') + li('도중에 지면', '새로 번 골드의 ' + Math.round((1 - c.keep) * 100) + '%를 잃음 (최대 약 ' + g(c.risk) + ')', 'down') + '</ul></button>' +
-        '<button type="button" class="plate ch-b" data-act="retreat"><kbd>2</kbd><strong>안전 귀환</strong><span class="ch-s">여기서 마칩니다</span><ul>' + li('가져가는 골드', g(c.gold) + ' 모두') + li('기록', '방어 성공') + '</ul></button></div></div></div>');
+      const skin = c.skin && PG.CORE_SKINS[c.skin.level];
+      const reward = skin ? '<i class="skin-color" style="background:' + skin.color + '"></i>코어 색 해금' : '이번 판 종료';
+      return el('<div class="scr s-choice"><div class="rack"><h1>' + (c.from - 1 > PG.MAIN_WAVES ? '웨이브 ' + (c.from - 1) : '스테이지 ' + (c.stage - 1)) + ' 돌파</h1><p class="ch-g"><span class="gi">' + I.chip + '</span><span>데이터 칩 ' + g(c.chips) + (PG.Save.temporary ? ' · 이 창에서만 사용' : ' · 계속해도 전부 보관') + '</span></p><div class="ch">' +
+        '<button type="button" class="plate ch-b go" data-act="advance" data-focus><kbd>1</kbd><strong>계속하기</strong><span class="ch-s">' + (c.endless ? '무한 ' : '스테이지 ' + c.stage + ' · ') + st.name + ' · ' + c.from + '~' + c.to + '웨이브</span><span class="ch-r">' + st.say + '</span><ul>' +
+          li('돌파 시 데이터 칩', '+' + g(c.moreChips), 'up') + li('코어 회복', Math.round(c.heal * 100) + '%') + '</ul></button>' +
+        '<button type="button" class="plate ch-b" data-act="retreat"><kbd>2</kbd><strong>귀환하기</strong><span class="ch-s">' + reward + '</span><ul>' + li('데이터 칩', g(c.chips) + (PG.Save.temporary ? ' 임시' : ' 보관')) + li('기록', '방어 성공') + '</ul></button></div></div></div>');
     }
 
     /* 카드 3택: 확장 카드(기판) 모양 */
     _cards(d) {
       this._cardAt = performance.now(); this._picked = false;
+      const row = d.sim && d.sim.shop && d.sim.shop().find(r => r.id === 'reroll');
+      const none = row && row.why === 'none';
+      const reroll = row ? '<div class="reroll"><span>' + num(d.sim.gold) + ' 골드</span><button class="plate trade" data-act="trade" data-id="reroll"' + (row.ok ? '' : ' disabled') + '><strong>' + (none ? '바꿀 카드 없음' : row.name + ' · ' + num(row.cost) + ' 골드') + '</strong></button></div>' : '';
       const offer = d.offer || [], w = d.sim ? d.sim.wave : -1, next = PG.WAVES[w + 1];
       const pw = PG.POWER[Math.min((d.sim ? d.sim.picks : 0) + 1, PG.POWER.length - 1)], pn = PG.POWER.indexOf(pw); // 고르면 오를 화력 단계
-      const pow = '<p class="pow"><b>화력 ' + pn + '단계</b> 공격력 +' + Math.round((pw.dmg - 1) * 100) + '% · ' + pw.say + '</p>';
-      const sub = next ? '<p>웨이브 ' + (w + 1) + ' 방어 성공 · 다음은 「' + next.title + '」</p>' : '';
+      const level = Math.min(d.sim ? d.sim.picks : 0, PG.POWER.length - 1);
+      const pow = '<p class="pow"><b>주포 ' + level + (pn === level ? '단계 (최대)' : ' → ' + pn + '단계') + '</b> 공격력 +' + Math.round((pw.dmg - 1) * 100) + '% · ' + pw.say + '</p>';
+      const sub = next ? '<p>웨이브 ' + (w + 1) + ' 돌파 · 다음 「' + next.title + '」</p>' : '';
       const html = offer.map((id, i) => {
-        const c = this._face(id, d.sim);
+        const c = this._face(id, d.sim), def = PG.card(id);
         if (i) this._later(() => { if (this.name === 'cards') this._sfx('cardShow'); }, 60 + i * 90); // 첫 장 소리는 'cards' 사건 때 난다
-        return '<button type="button" class="card k-' + c.kind + '" data-act="pick" data-id="' + id + '" style="--i:' + i + '" aria-label="' + c.name + '. ' + c.desc + '. ' + c.stat + '"><span class="tilt"><span class="flip">' +
-          '<span class="face front"><span class="pcb"><span class="c-top"><kbd>' + (i + 1) + '</kbd><span>' + c.top + '</span></span>' +
+        return '<button type="button" class="card k-' + c.kind + '" data-grade="' + def.tier + '" data-act="pick" data-id="' + id + '" style="--i:' + i + '" aria-label="' + rank(def) + (def.main ? ' 주포 강화 ' : ' ') + c.name + '. ' + c.desc + '. ' + c.stat + '"><span class="tilt"><span class="flip">' +
+          '<span class="face front"><span class="pcb"><span class="c-top">' + badge(def) + '<span>' + c.top + '</span><kbd>' + (i + 1) + '</kbd></span>' +
           '<span class="c-ic"><img alt="" draggable="false" ' + this._art(id) + '></span>' +
           '<strong>' + c.name + '</strong><span class="c-d">' + c.desc + '</span><span class="c-s">' + c.line + '</span></span><i class="pins"></i><i class="fx"></i></span>' +
           '<span class="face back"><span class="pcb"></span><i class="pins"></i></span></span></span></button>';
       }).join('');
-      return el('<div class="scr s-cards"><div class="c-h"><h1>' + (offer.every(id => PG.weapon(id)) ? '무기를 하나 고르세요' : offer.some(id => PG.weapon(id)) ? '무기나 패치를 하나 고르세요' : '패치를 하나 고르세요') + '</h1>' + sub + pow + this._foes(w + 1) + '</div><div class="deck">' + html + '</div><p class="c-help k-only"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 또는 클릭</p></div>');
+      return el('<div class="scr s-cards"><div class="c-h"><h1>' + (offer.every(id => PG.weapon(id)) ? '무기 선택' : offer.some(id => PG.weapon(id)) ? '무기 · 패치 선택' : '패치 선택') + '</h1>' + sub + pow + this._foes(w + 1) + '</div><div class="deck">' + html + '</div>' + reroll + '</div>');
     }
     _art(id) { const w = PG.weapon(id); return w ? this._pic('icons_weapons', w.sheet || id) : this._pic(PG.card(id) && PG.card(id).from ? 'icons_cards2' : 'icons_cards', id); }
     // 카드 앞면의 글. 무기는 역할과 약점(또는 이번에 달라지는 것), 짝이 있으면 진화를 알린다
     _face(id, sim) {
       const c = PG.card(id) || { id, kind: 'eco', name: id, desc: '', stat: '' }, own = sim && sim.arm ? sim.arm(id) : null, nm = w => PG.weapon(w).name;
-      const f = { kind: c.kind, name: c.name, desc: c.desc, stat: c.stat, top: PG.CARD_KIND[c.kind] + (c.tier && c.tier !== 'common' ? ' · ' + PG.CARD_TIER[c.tier].name : ''), line: c.stat.length > 18 ? c.stat.replace(' · ', '<br>') : c.stat };
+      const f = { kind: c.kind, name: c.name, desc: c.desc, stat: c.stat, top: c.main ? '주포 강화' : PG.CARD_KIND[c.kind], line: c.stat.length > 18 ? c.stat.replace(' · ', '<br>') : c.stat };
       if (c.kind === 'evo' && own) { f.top = '진화 ' + (own.up + 2) + '단계'; f.desc = c.up[own.up]; f.line = f.stat = '피해 +' + Math.round((PG.ARM.evoUp[own.up + 1] / PG.ARM.evoUp[own.up] - 1) * 100) + '%'; }
-      else if (c.kind === 'evo') { f.top = '진화'; f.stat = nm(c.from[0]) + ' + ' + eul(nm(c.from[1])) + ' 하나로'; f.line = nm(c.from[0]) + ' + ' + nm(c.from[1]) + '<br>' + c.stat; }
+      else if (c.kind === 'evo') { f.top = '무기 합체'; f.stat = nm(c.from[0]) + ' + ' + eul(nm(c.from[1])) + ' 하나로'; f.line = nm(c.from[0]) + ' + ' + nm(c.from[1]) + '<br>' + c.stat; }
       else if (c.kind === 'wpn') {
         const evo = PG.WEAPONS.find(v => v.kind === 'evo' && v.from.includes(id) && sim && sim.arm && v.from.some(w => w !== id && sim.arm(w)));
-        f.top = own ? '무기 ' + (own.lv + 1) + '단계' : '새 무기 · ' + c.role;
+        f.top = own ? '무기 ' + (own.lv + 1) + '단계' : c.role;
         if (own) { f.desc = c.up[own.lv - 1]; f.line = '피해 +' + PG.armGain(id, own.lv) + '%'; f.stat = f.line; }
         else if (evo) { f.stat = gwa(nm(evo.from.find(w => w !== id))) + ' 합치면 ' + evo.name; f.line = '<b class="syn">짝 ' + nm(evo.from.find(w => w !== id)) + '<br>→ ' + evo.name + '</b>'; }
-        else { f.stat = c.stat + ' · 약점 ' + c.weak; f.line = c.stat + '<br>약점: ' + c.weak; }
+        else { f.stat = c.stat + ' · 약점 ' + c.weak; f.line = c.stat + '<br>약점 · ' + c.weak; }
       }
       return f;
     }
@@ -485,26 +550,26 @@
     _result(d) {
       const w = Math.max(1, Math.min(PG.WAVES.length, d.wave || 1)), total = this._end(w - 1), stage = Math.floor((w - 1) / PG.STAGE_LEN) + 1, passed = !d.won && d.clears > 0; // passed: 앞 스테이지를 깨고 다음 스테이지에서 졌다
       const row = (k, v, f, after) => '<div class="rs"><dt>' + k + '</dt><i></i><dd><b class="num" data-to="' + v + '" data-f="' + (f || 'n') + '">0</b>' + (after ? '<span class="num sl">' + after + '</span>' : '') + '</dd></div>';
-      const buy = this._canBuy() > 0, first = d.won && this.save && this.save.wins === 1;
+      const buy = this._canBuy() > 0, first = d.won && !d.saveFailed && this.save && this.save.wins === 1;
       const head = '<h1>' + (d.won ? '방어 성공' : '코어 정지') + '</h1>' + (first ? '<b class="first">첫 방어 성공</b>' : '') +
-        '<p>' + (d.won ? PG.ENEMIES[PG.WAVES[w - 1].boss || 'ransom_boss'].name + ' 격파. ' + eul(PG.STAGES[Math.min(PG.STAGES.length, stage) - 1].name) + ' 지켰습니다.' : '웨이브 ' + w + ' 「' + PG.WAVES[w - 1].title + '」에서 코어가 멈췄습니다.' + (passed ? ' 스테이지 ' + Math.min(stage - 1, PG.MAIN_WAVES / PG.STAGE_LEN) + '까지 막아 냈으니 이긴 판입니다.' : '')) + '</p>' + (d.won ? '' : this._worst(d.hurtBy, d.lastHit, d.left));
-      const shop = this._btn('upgrades', '하드웨어 증설', this._shopHint(), buy ? 'big gold' : '', buy), again = this._btn('restart', '다시 시작', '<kbd>R</kbd>', buy ? '' : 'big pri', !buy);
+        '<p>' + (d.won ? PG.ENEMIES[PG.WAVES[w - 1].boss || 'ransom_boss'].name + ' 격파 · ' + PG.STAGES[Math.min(PG.STAGES.length, stage) - 1].name + ' 방어 성공' : '웨이브 ' + w + ' 「' + PG.WAVES[w - 1].title + '」에서 정지' + (passed ? '<br>스테이지 ' + Math.min(stage - 1, PG.MAIN_WAVES / PG.STAGE_LEN) + ' 돌파 · 승리로 기록' : '')) + '</p>' + (d.won ? '' : this._worst(d.hurtBy, d.lastHit, d.left));
+      const shop = this._btn('upgrades', '영구 강화', this._shopHint(), buy ? 'big gold' : '', buy), again = this._btn('restart', '재시작', '', buy ? '' : 'big pri', !buy);
       const n = el('<div class="scr s-result ' + (d.won ? 'won' : 'lost') + '">' + (d.won ? '<div class="rays"></div><div class="r-h">' + head + '</div>' : '') + '<div class="res"><div class="r-l">' + (d.won ? '' : head) + '<dl>' +
-        row(d.won ? '막아 낸 웨이브' : '도달한 웨이브', w, 'n', '/ ' + total) + row('처치한 적', d.kills || 0) + row('최대 연속 처치', d.maxCombo || 0) + row('버틴 시간', d.time || 0, 't') + row('점수', d.score || 0, 'n', d.newScore ? '최고 기록' : '최고 ' + num(d.bestScore || 0)) + '</dl>' + this._used(d.cards) + '</div>' +
-        '<div class="r-r"><div class="ru r-gold"><span class="lab">이번 판에서 얻은 골드</span><div><span class="gi">' + I.gold + '</span><b class="num" data-to="' + Math.floor(d.gold || 0) + '" data-f="n" data-last>0</b></div>' +
-        '<span class="lab">보유 골드 <b class="num">' + num(this.save ? this.save.gold : 0) + '</b></span></div>' +
-        (d.lostGold > 0 ? '<p class="r-lost">' + (w > PG.MAIN_WAVES ? '무한' : '스테이지 ' + stage) + '에서 지며 잃은 골드 <b class="num">' + num(d.lostGold) + '</b></p>' : '') + (buy ? shop + again : again + shop) + this._btn('home', '처음으로', '', '') + '</div></div></div>');
+        row(d.won ? '방어 웨이브' : '도달 웨이브', w, 'n', '/ ' + total) + row('처치', d.kills || 0) + row('최대 연속 처치', d.maxCombo || 0) + row('생존 시간', d.time || 0, 't') + row('점수', d.score || 0, 'n', d.newScore ? '최고 기록' : '최고 ' + num(d.bestScore || 0)) + '</dl>' + this._used(d.cards) + '</div>' +
+        '<div class="r-r"><div class="ru r-gold"><span class="lab">' + (d.saveFailed ? '데이터 칩 정산 실패' : '획득 데이터 칩') + '</span><div><span class="gi">' + I.chip + '</span><b class="num" data-to="' + Math.floor(d.saveFailed ? 0 : d.chips || 0) + '" data-f="n" data-last>0</b></div>' +
+        '<span class="lab">보유 데이터 칩 <b class="num">' + num(this.save ? this.save.chips : 0) + '</b></span></div>' +
+        this._record() + (buy ? shop + again : again + shop) + this._btn('home', '처음으로', '', '') + '</div></div></div>');
       if (d.won) n.firstChild.append(rays(), rays());
       return n;
     }
     _worst(by, last, left) { // 코어를 가장 많이 깎은 적과 마지막으로 때린 적, 쓸 수 있었는데 남긴 오버클럭
       let id = '', v = 0; if (!PG.ENEMIES[last]) last = PG.HURT_SRC[last]; // 핑·충격파는 쏜 적으로
       for (const k in by || {}) if (PG.ENEMIES[k] && by[k] > v) { id = k; v = by[k]; }
-      return Math.round(v) > 0 ? '<p class="worst">가장 큰 피해: ' + PG.ENEMIES[id].name + ' <b class="num">' + num(Math.round(v)) + '</b>' + (PG.ENEMIES[last] ? '<span class="last">마지막 공격: ' + PG.ENEMIES[last].name + '</span>' : '') + (left && left.length ? '<span class="last left">쓰지 않고 남긴 오버클럭 ' + left.length + '개<em>' + left.join(' · ') + '</em></span>' : '') + '<i>' + (ADVICE[id] || '') + '</i></p>' : '';
+      return Math.round(v) > 0 ? '<p class="worst">가장 큰 피해: ' + PG.ENEMIES[id].name + ' <b class="num">' + num(Math.round(v)) + '</b>' + (PG.ENEMIES[last] ? '<span class="last">마지막 공격: ' + PG.ENEMIES[last].name + '</span>' : '') + (left && left.length ? '<span class="last left">미사용 오버클럭 ' + left.length + '개<em>' + left.join(' · ') + '</em></span>' : '') + '<i>' + (ADVICE[id] || '') + '</i></p>' : '';
     }
     _used(cards) { // 이번 판에 쓴 무기와 패치
       if (!cards || !cards.length) return '';
-      return '<div class="r-pt"><span class="lab">이번 판의 구성</span>' + cards.map(id => { const k = PG.card(id); return k ? '<span class="pt k-' + k.kind + '" data-tip="card:' + id + '" role="img" aria-label="' + k.name + '"><img alt="" ' + this._art(id) + '></span>' : ''; }).join('') + '</div>';
+      return '<div class="r-pt"><span class="lab">사용 장비</span>' + cards.map(id => { const k = PG.card(id); return k ? '<span class="pt k-' + k.kind + '" data-grade="' + k.tier + '" data-tip="card:' + id + '" role="img" aria-label="' + rank(k) + ' ' + k.name + '"><img alt="" ' + this._art(id) + '></span>' : ''; }).join('') + '</div>';
     }
     _count() { // 통계 숫자가 차례로 차오른다
       const list = Array.from(this.cur.querySelectorAll('[data-to]')), t0 = performance.now() + 260;
@@ -525,14 +590,14 @@
 
     _upgrades() {
       const again = this.from === 'result', ladder = n => '<i></i>'.repeat(n);
-      return el('<div class="scr s-up"><div class="up-h"><h1>하드웨어 증설</h1><p>한 번 단 부품은 다음 판에도 남습니다.</p><div class="up-g"><span class="lab">보유 골드</span><span class="gi">' + I.gold + '</span><b class="num">0</b></div></div><div class="blades">' +
+      return el('<div class="scr s-up"><div class="up-h"><h1>영구 강화</h1><p>' + (PG.Save.temporary ? '이 창에서만 적용' : '새 게임에도 유지') + '</p><div class="up-g"><span class="lab">보유 데이터 칩</span><span class="gi">' + I.chip + '</span><b class="num">0</b></div></div><div class="blades">' +
         PG.UPGRADES.map((u, i) => '<div class="plate blade" data-up="' + u.id + '" style="--i:' + i + '"><span class="b-ic">' + (I[u.id] || '<img alt="" draggable="false" ' + this._pic('icons_hardware', u.id) + '>') + '</span><div class="b-nm"><strong>' + u.name + '</strong><span>' + u.desc + '</span></div>' +
           '<div class="b-lv"><div class="lad" role="img">' + ladder(u.max) + '</div><div class="b-ef"><span class="now"></span>' + I.arrow + '<span class="nxt"></span></div></div>' +
           '<button type="button" class="plate buy" data-act="buy" data-id="' + u.id + '"><span class="pr"></span><small></small></button><i class="fx"></i></div>').join('') +
-        '</div><div class="up-f">' + this._btn('home', '처음으로', '<kbd>Esc</kbd>', '') + (again ? this._btn('restart', '다시 시작', '', 'pri', true) : this._btn('start', '방어 시작', '', 'pri', true)) + '</div></div>');
+        '</div><div class="up-f">' + this._btn('home', '처음으로', '', '') + (again ? this._btn('restart', '재시작', '', 'pri', true) : this._btn('start', '새 게임', '', 'pri', true)) + '</div></div>');
     }
     _upFill(first) {
-      const g = this.save ? Math.floor(this.save.gold) : 0, gn = this.cur.querySelector('.up-g b');
+      const g = this.save ? Math.floor(this.save.chips) : 0, gn = this.cur.querySelector('.up-g b');
       if (gn.textContent !== num(g)) { gn.textContent = num(g); if (!first) this._an(gn, 'pop', K.pop, 320); }
       for (const u of PG.UPGRADES) {
         const r = this.cur.querySelector('[data-up=' + u.id + ']'), lv = this._lv(u.id), max = lv >= u.max, cost = max ? 0 : this._cost(u.id, lv), b = r.querySelector('.buy');
@@ -544,16 +609,18 @@
         r.classList.toggle('max', max);
         const shut = !this._open(u), st = shut ? 'shut' : max ? 'max' : cost > g ? 'poor' : 'ok'; r.classList.toggle('shut', shut);
         b.dataset.st = st;
-        b.querySelector('.pr').innerHTML = shut ? '웨이브 ' + u.open : max ? '최대 단계' : I.gold + '<b class="num">' + num(cost) + '</b>';
-        b.querySelector('small').textContent = shut ? '닿으면 열립니다' : max ? '더 올릴 수 없습니다' : st === 'poor' ? num(cost - g) + ' 부족' : '증설하기';
+        b.querySelector('.pr').innerHTML = shut ? '웨이브 ' + u.open : max ? '최대 단계' : I.chip + '<b class="num">' + num(cost) + '</b>';
+        b.querySelector('small').textContent = shut ? '도달 시 해금' : max ? '강화 완료' : st === 'poor' ? num(cost - g) + ' 부족' : '강화';
       }
     }
     _buy(id, b) {
       if (b.dataset.st !== 'ok') { this._an(b, 'deny', K.deny, 340, 'linear'); this._an(b.querySelector('small'), 'pop', K.pop, 340); this._sfx('deny'); return; }
-      const was = this._lv(id); this._press(b);
+      this._press(b);
       const ok = this._on('buy', id);
       if (this.name !== 'upgrades') return;
-      if (ok === true || this._lv(id) > was) this._an(this.cur.querySelector('[data-up=' + id + '] > .fx'), 'flash', K.flash, 420);
+      if (ok === false) return this.saveError('저장 실패 · 강화 취소');
+      this.root.querySelector('.save-error')?.remove();
+      if (ok) this._an(this.cur.querySelector('[data-up=' + id + '] > .fx'), 'flash', K.flash, 420);
       this._upFill();
     }
 
@@ -564,8 +631,16 @@
       if (!sim || this.hudEl.hidden) return;
       if (sim !== this.sim) { this.sim = sim; this._reset(); }
       const c = this.c, e = this.e;
-      // 골드
-      const g = Math.floor(sim.gold);
+      const level = Math.min(sim.picks, PG.POWER.length - 1);
+      const bought = sim.bought ? sim.bought.main_up : 0;
+      if (level !== c.level || bought !== c.mainUp) {
+        c.level = level; c.mainUp = bought;
+        e.level.textContent = '주포 ' + level + '단계' + (bought ? ' +' + Math.round(bought * PG.SHOP.damage * 100) + '%' : '');
+      }
+      const g = Math.floor(sim.gold), full = sim.core.hp >= sim.core.maxHp;
+      if (sim.shop && (sim.wave !== c.shopWave || g !== c.gold || full !== c.full || c.closed !== !!sim.outroT || c.state !== sim.state)) {
+        c.shopWave = sim.wave; c.full = full; c.closed = !!sim.outroT; c.state = sim.state; this._shop(sim);
+      }
       if (g !== c.gold) {
         if (c.gold >= 0 && g > c.gold) { this._gain(g - c.gold, now); this._an(e.gold, 'pop', K.gain, 240); }
         c.gold = g; e.gold.textContent = num(g);
@@ -628,6 +703,19 @@
       if (sim.cards.length !== c.cards) this._patches(sim.cards);
       const ak = (sim.arms || []).map(t => t.id + t.lv).join(); if (ak !== c.arms) { c.arms = ak; this._arms(sim.arms || []); }
     }
+    _shop(sim) {
+      const buttons = this.e.shop.children, rows = sim.shop();
+      for (const b of buttons) {
+        const r = rows.find(x => x.id === b.dataset.id);
+        const rate = r.id === 'repair' ? PG.SHOP.heal : PG.SHOP.damage;
+        const label = r.name + ' +' + Math.round(rate * 100) + '%';
+        const cost = r.why === 'wait' ? (sim.shopAt[r.id] + 1) + '웨이브부터' : num(r.cost) + ' 골드';
+        if (b.firstChild.textContent !== label) b.firstChild.textContent = label;
+        if (b.lastChild.textContent !== cost) b.lastChild.textContent = cost;
+        b.title = ({ full: '체력 최대', gold: '골드 부족', closed: '구매 불가', wait: cost })[r.why] || label;
+        b.disabled = !r.ok;
+      }
+    }
     _gain(n, now) { // 0.3초 안에 얻은 골드는 떠 있는 「+N」 하나에 더한다
       const c = this.c, e = this.e, join = now - c.floatAt < 300, was = join ? c.floatSum : 0;
       c.floatSum = was + n; e.float.textContent = '+' + num(c.floatSum);
@@ -679,7 +767,7 @@
     }
     _arms(l) { // 전장 오른쪽 위: 지금 무기와 역할 한 줄씩
       this.e.arms.textContent = '';
-      l.forEach(t => this.e.arms.appendChild(el('<div class="arm k-' + t.def.kind + '"><img alt="" ' + this._art(t.id) + '><b>' + t.def.name + (t.def.kind === 'wpn' && t.lv > 1 ? ' <i>' + t.lv + '</i>' : '') + '</b><span>' + t.def.role + '</span></div>')));
+      l.forEach(t => this.e.arms.appendChild(el('<div class="arm k-' + t.def.kind + '" data-grade="' + t.def.tier + '">' + badge(t.def) + '<img alt="" ' + this._art(t.id) + '><b>' + t.def.name + (t.def.kind === 'wpn' && t.lv > 1 ? ' <i>' + t.lv + '</i>' : '') + '</b><span>' + t.def.role + '</span></div>')));
     }
     _patches(cards) {
       const c = this.c, e = this.e, had = c.cards; c.cards = cards.length;
@@ -688,14 +776,14 @@
       e.pts.textContent = '';
       cards.forEach((id, i) => {
         const k = byId(PG.CARDS, id) || { kind: 'eco', name: id };
-        const n = el('<span class="pt k-' + k.kind + '" data-tip="card:' + id + '" data-id="' + id + '" tabindex="0" role="img" aria-label="' + k.name + '"><img alt="" draggable="false" ' + this._art(id) + '></span>');
+        const n = el('<span class="pt k-' + k.kind + '" data-grade="' + k.tier + '" data-tip="card:' + id + '" data-id="' + id + '" tabindex="0" role="img" aria-label="' + rank(k) + ' ' + k.name + '"><img alt="" draggable="false" ' + this._art(id) + '></span>');
         if (id === 'backup_bot' && this.sim && this.sim.revived) n.classList.add('used');
         e.pts.appendChild(n); if (had >= 0 && i >= had) this._an(n, 'drop', K.drop, 420, 'ease-out', { delay: 180, fill: 'backwards' });
       });
     }
     _info(f, now) {
       if (f.muted !== undefined) this._setMuted(!!f.muted);
-      if (f.debug !== undefined) this._setDebug(!!f.debug);
+      if (dev && f.debug !== undefined) this._setDebug(!!f.debug);
       if (typeof f.vol === 'number') this.vol = f.vol;
       if (f.speed && f.speed !== this.speed) { this.speed = f.speed; this.e.bSpeed.querySelector('b').textContent = f.speed + '×'; this.e.bSpeed.classList.toggle('on', f.speed > 1); }
       if (this.debug && now - (this._dAt || 0) > 250) { // 디버그 숫자는 1초에 4번이면 읽기 좋다
@@ -709,7 +797,10 @@
       if (b.kind === 'warn') return this._strip(b);
       const e = this.e, kind = b.kind || 'wave', ms = kind === 'boss' ? 1580 : kind === 'clear' ? 1000 : 1250;
       e.banner.dataset.kind = kind;
-      for (const s of e.bnS) { s.firstChild.textContent = b.title || ''; s.lastChild.textContent = b.sub || ''; }
+      for (const s of e.bnS) {
+        s.firstChild.textContent = b.title || ''; s.lastChild.textContent = b.sub || '';
+        if (b.card) s.lastChild.insertAdjacentHTML('afterbegin', badge(b.card) + ' ');
+      }
       e.banner.classList.add('show');
       const a = 200 / ms, z = 1 - 190 / ms;
       this._an(e.bnBg, 'bn', [{ transform: 'scaleY(0)', opacity: 0 }, { transform: 'scaleY(1.12)', opacity: 1, offset: a * .7 }, { transform: 'none', opacity: 1, offset: a }, { transform: 'none', opacity: 1, offset: z }, { transform: 'scaleY(0)', opacity: 0 }], ms, 'linear');
@@ -744,7 +835,7 @@
       n.firstChild.textContent = h.text; n.classList.toggle('line', !over);
       (over ? o.w : this.hudEl).appendChild(n);
       if (o) { this._hintO = o; o.w.classList.add('hinted'); }
-      n.classList.add('show'); this._an(n.firstChild, 'pop', over ? K.pop : K.grow, over ? 360 : 200);
+      n.classList.add('show'); this._an(n.firstChild, 'pop', K.grow, over ? 360 : 200);
       this._hT = setTimeout(() => this.hint(null), (h.sec > 0 ? h.sec : 5) * 1000);
     }
 
@@ -780,7 +871,7 @@
       this._an(o.b, 'deny', K.deny, 340, 'linear');
       if (this.c.dead) return; // 판이 끝난 뒤에는 이유를 달지 않는다
       this._tip(null); // 이유가 설명 풍선에 가리지 않게
-      o.why.textContent = why === 'locked' ? '랜섬웨어가 잠갔습니다' : why === 'heat' ? '과열이라 쓸 수 없습니다' : why === 'full' ? '체력이 가득합니다' : s && s.on > 0 ? '이미 켜져 있습니다' : s && s.cd > 0 ? sec(s.cd) + ' 뒤에 쓸 수 있습니다' : '아직 쓸 수 없습니다';
+      o.why.textContent = why === 'locked' ? '랜섬웨어 잠금' : why === 'heat' ? '과열 중' : why === 'full' ? '체력 최대' : s && s.on > 0 ? '사용 중' : s && s.cd > 0 ? sec(s.cd) + ' 뒤 사용 가능' : '대기 중';
       this._an(o.why, 'why', K.why, 1100);
     }
 

@@ -120,6 +120,16 @@
   Fx.prototype.squash = function (e, amt, ang) { var v = this.vis(e); v.v += amt * 26; v.ax = ang; };
 
   // ---------- 사건 처리 ----------
+  // 같은 폭발에서 나온 선을 짧게 뻗어, 뒤따르는 폭발과 순서를 구분한다.
+  Fx.prototype.STROKE.blastLink = function (R, o, fade) {
+    var p = Math.min(1, o.t / 0.09), x = o.x + (o.x2 - o.x) * p, y = o.y + (o.y2 - o.y) * p;
+    // 폭발광 위에 어두운 외곽과 차가운 색을 겹친다. 번쩍임 설정에 따라 밝기만 낮춘다.
+    var alpha = fade * this.fl.ring;
+    R.line(3, o.x, o.y, x, y, 9, 0.02, 0.06, 0.08, fade);
+    R.line(3, o.x, o.y, x, y, 4, 0.28, 1, 0.94, alpha);
+    R.disc(3, x, y, 6 * fade, 0.78, 1, 0.98, alpha);
+  };
+
   Fx.prototype.event = function (ev, sim) {
     var w = sim.world, C = PG.COL, a, i, e, c, pow, o, s; if (this.stage) this.stage.event(ev, sim);
     switch (ev.t) {
@@ -207,6 +217,18 @@
         break;
       case 'fizzle': // 펄스에 지워진 핑
         this.ring(ev.x, ev.y, 4, 34, 0.24, 4, 0.6, 2.0, 2.4, 0.9); this.sparks(ev.x, ev.y, 0, Math.PI, 7, 80, 300, 1.6, 1.6, 2.4, 0.26);
+        break;
+      case 'chainLink':
+      case 'blastLink':
+        if (this.strokes.length < 48) {
+          o = this.stroke('blastLink', ev.x, ev.y, 0.24);
+          o.x2 = ev.x2; o.y2 = ev.y2; o.eid = ev.eid;
+          // 연달아 죽은 적은 앞 선이 닿을 때부터 표시한다. 판의 진행은 그대로 둔다.
+          for (i = this.strokes.length - 2; ev.fromId && i >= 0; i--) {
+            var prev = this.strokes[i];
+            if (prev.k === 'blastLink' && prev.eid === ev.fromId) { o.t = clamp(prev.t - 0.065, -0.2, 0); break; }
+          }
+        }
         break;
       case 'blast':
         if (ev.kind === 'boom') { this.boom(ev); break; } if (ev.kind === 'shard' || ev.kind === 'missile' || ev.kind === 'chain') break; // 깨짐·미사일은 제 사건에서 그린다

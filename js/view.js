@@ -240,20 +240,28 @@
     var anim = c.hitT < 0.12 ? 'hit' : hp < 0.35 ? 'critical' : 'idle', at = anim === 'hit' ? c.hitT : t, br = 0.5 + 0.5 * Math.sin(t * 2.2);
     var rapid = sim.oc && sim.ocRapid_fire && sim.ocRapid_fire.on > 0, hot = clamp(sim.heat / 100, 0, 1), over = sim.overheat > 0;
     this.heatA += ((over ? 1.2 : hot) - this.heatA) * Math.min(1, rdt * 5); hot = this.heatA;
-    var cr = 0.22, cg = 0.66, cb = 0.95;
+    var cr = 0.22, cg = 0.66, cb = 0.95, color = this.coreColor;
+    if (color) {
+      cr = color[0]; cg = color[1]; cb = color[2];
+      R.ring(2, 0, 0, cR + 2, 4 * B, cr, cg, cb, 0.95);
+    }
     if (hp < 0.35) { br = 0.5 + 0.5 * Math.sin(t * 9); }
     R.glow(0, 0, 8, cR * 1.7, 0, 0, 0, 0.55);
     R.glow(2, 0, 0, cR * (2.0 + br * 0.22), cr * 0.5, cg * 0.5, cb * 0.5, 0.28);
     R.light(0, 0, 640, cr * (0.85 + 0.2 * br), cg * (0.85 + 0.2 * br), cb * (0.85 + 0.2 * br));
     // 발열을 보여 주는 둘레 눈금
     if (sim.heat > 70 || over) { var hb = 0.6 + 0.4 * Math.sin(t * 12), hr = PG.CORE.mount + 40; for (i = 0; i < 48; i++) { a = i / 48 * TAU - Math.PI / 2; if (i / 48 < sim.heat / 100 || over) R.ring(2, 0, 0, hr, 2.6, 2.4, over ? 0.35 : 0.8, 0.1, hb, a, a + 0.08); } }
-    R.sprite(1, this.at.frame('core', anim, at), 0, 0, -R.rot, w * (1 + s), w * (1 + s), 1, 1, 1, 1, fx.coreFlash * 0.32 * fx.feel.hit, 1.6, 0.7, 0.7, 20);
+    var tint = color && anim === 'idle';
+    R.sprite(1, this.at.frame('core', anim, at), 0, 0, -R.rot, w * (1 + s), w * (1 + s), tint ? cr : 1, tint ? cg : 1, tint ? cb : 1, 1, fx.coreFlash * 0.32 * fx.feel.hit, 1.6, 0.7, 0.7, 20);
     // 맞은 방향만 붉게 달아오른다
     for (i = 0; i < fx.nicks.length; i++) { var nk = fx.nicks[i], nf = 1 - nk.t / nk.d; R.ring(2, 0, 0, cR + 6, 5 + nk.p * 9, 2.6, 0.45, 0.35, nf, nk.a - 0.28 - nk.p * 0.3, nk.a + 0.28 + nk.p * 0.3); }
     // 주포
-    var ts = this.at.sheet('turret'), tw = B * 25 / ts.meta.radius, l = sim.turrets || [];
+    var level = Math.min(sim.picks, PG.POWER.length - 1);
+    var ts = this.at.sheet('turret'), tw = B * (25 + level * 0.5) / ts.meta.radius, l = sim.turrets || [];
     for (i = 0; i < l.length; i++) {
       var o = l[i], fire = o.fireT < this.at.animLen('turret', 'fire'), rec = fx.recoil(o.fireT, 10, 0.042) * B;
+      R.ring(2, o.x, o.y, (28 + level * 0.55) * B, 2.6, 0.25 + level * 0.08, 0.9, 1, 0.88, o.a + 0.8, o.a + TAU - 0.8);
+      if (level) R.ring(2, o.x, o.y, (33 + level * 0.55) * B, 3, 1.5, 0.72, 0.18, 0.95, o.a + 0.8, o.a + 0.8 + 4.68 * level / (PG.POWER.length - 1));
       R.sprite(1, this.at.frame('turret', fire ? 'fire' : 'idle', fire ? o.fireT : t), o.x - Math.cos(o.a) * rec, o.y - Math.sin(o.a) * rec, o.a, tw, tw, 1, 1, 1, 1, 0, 1, 1, 1, 12);
       if (rapid) { var mx = o.x + Math.cos(o.a) * 40, my = o.y + Math.sin(o.a) * 40, mf = 0.6 + Math.random() * 0.6; R.glow(2, mx, my, 15 * mf, 2.4, 1.2, 0.2, 0.7); R.line(2, o.x + Math.cos(o.a) * 14, o.y + Math.sin(o.a) * 14, mx, my, 4, 2.2, 0.9, 0.1, 0.25, 0.8); if (gunSmoke()) fx.casing(o); }
     }

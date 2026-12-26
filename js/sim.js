@@ -26,6 +26,11 @@
     this.tick = 0; this.time = 0;
     this.wave = 0; this.waveTime = 0; this.waveTotal = 0; this.remaining = 0;
     this.gold = 0; this.kills = 0; this.combo = 0; this.comboT = 0; this.maxCombo = 0;
+    this.chips = 0; this.bought = { reroll: 0, repair: 0, main_up: 0 };
+    this.shopAt = { repair: 0, main_up: 0 }; // 다시 살 수 있는 웨이브(0부터)
+    this.bossBest = opt.bossBest == null ? Math.floor((opt.best || 0) / PG.STAGE_LEN) * PG.STAGE_LEN : opt.bossBest;
+    this.clearBonus = false; this.coreSkin = opt.coreSkin || 0;
+    this.record = Math.max(PG.MAIN_WAVES || 15, opt.best || 0);
     this.cards = []; this.has = {};
     this.heat = 0; this.overheat = 0;
     this.oc = {}; this.ocDef = {};
@@ -50,7 +55,7 @@
     this.empT = N.emp.every; this.pulseT = N.pulse.every; this.healAcc = 0; this.mineAcc = 0; this.mineT = 0;
     this.focusId = 0; this.wells = []; // wells: 이번 step에 탄·파편을 끌어당기는 곳 { x, y, r, acc, kind }
     this.chains = {}; this._chain = 0; this.chainMax = 0; // 2단의 연쇄 폭발(js/rules.js)
-    this.safe = 0; this.clears = 0; this.choice = null; // 이미 지킨 골드, 막아 낸 스테이지 수, 보스 뒤의 갈림길
+    this.clears = 0; this.choice = null; // 막아 낸 스테이지 수, 보스 뒤의 갈림길
     this.hurt = {}; this.lastHit = ''; // 코어가 실제로 잃은 체력(적 종류별)과 마지막으로 때린 것
     this.revived = false; this.stood = false; this._stand = false; this.graceT = 0; this._back = false; // 백업 봇의 부활: 썼는지, 남은 무적 시간, 이번 step에 되살아났는지
     this.clearT = 0; this.outroT = 0; this.bumps = 0; this.rescues = 0;
@@ -75,9 +80,56 @@
   };
   P._ev = function (e) { this.events.push(e); };
 
+  P._chip = function (amount, why) {
+    this.chips += amount;
+    this._ev({ t: 'chip', amount: amount, why: why });
+  };
+
+  P._alternatives = function () {
+    var self = this, pool = [];
+    function fresh(c) { return self.offer.indexOf(c.id) < 0; }
+    if (!this.lab) pool = PG.WEAPONS.filter(function (w) { return fresh(w) && self.canArm(w.id); });
+    if (this.lab || this.arms.length) pool = pool.concat(PG.CARDS.filter(function (c) { return fresh(c) && self.cardOpen(c); }));
+    return pool;
+  };
+
+  P.shop = function () {
+    var self = this, open = (this.state === 'fight' && !this.outroT || this.state === 'cards' || this.state === 'choice');
+    function item(id, name, why) {
+      var n = self.bought[id], cost = PG.SHOP[id] * (n + 1);
+      if (self.wave < self.shopAt[id]) why = 'wait';
+      why = !open ? 'closed' : why || (!Number.isFinite(self.gold) || self.gold > Number.MAX_SAFE_INTEGER || self.gold + 1e-8 < cost ? 'gold' : '');
+      return { id: id, name: name, cost: cost, ok: !why, why: why, n: n };
+    }
+    return [item('reroll', '다시 뽑기', this.state !== 'cards' ? 'cards' : !this._alternatives().length && 'none'),
+      item('repair', '긴급 수리', this.core.hp >= this.core.maxHp && 'full'),
+      item('main_up', '주포 강화')];
+  };
+
+  P.buy = function (id) {
+    var row = this.shop().find(function (r) { return r.id === id; });
+    if (!row || !row.ok) return false;
+    this.gold = Math.max(0, this.gold - row.cost);
+    this.bought[id]++;
+    if (id !== 'reroll') this.shopAt[id] = this.wave + PG.SHOP.gap;
+    if (id === 'repair') this._heal(this.core.maxHp * PG.SHOP.heal, 'repair');
+    if (id === 'reroll') {
+      var old = this.offer, next = this._makeOffer();
+      if (next.every(function (c) { return old.indexOf(c) >= 0; })) {
+        var pool = this._alternatives();
+        next[next.length - 1] = pool[this._drawCard(pool)].id;
+      }
+      this.offer = next;
+    }
+    if (this.choice) this.choice.gold = Math.floor(this.gold);
+    this._ev({ t: 'buy', id: id, cost: row.cost, n: this.bought[id] });
+    return true;
+  };
+
   // ── 능력치 ─────────────────────────────────────────────
   P.power = function () { return PG.POWER[Math.min(this.picks, PG.POWER.length - 1)]; }; // 화력 단계
   P.damage = function () { return PG.CORE.damage * (1 + this._eff('cpu')) * this.power().dmg * (this.has.hotfix ? N.hotfix.dmg : 1) * (this.arms.length ? 1 : this.rule.solo || 1); };
+  P.mainDamage = function () { return this.damage() * (1 + this.bought.main_up * PG.SHOP.damage); };
   // 주포와 드론에 함께 걸리는 발사 속도 배수
   P._rateMul = function () {
     return (1 + this._eff('fiber_link')) * (this.has.gpu_mining ? N.mining.fire : 1) * (this.rushT > 0 ? N.bounty.fire : 1) *
@@ -129,11 +181,15 @@
     return true;
   };
 
-  // ── 갈림길: 보스를 잡은 뒤 계속 돌파할지, 골드를 다 챙겨 돌아갈지 ──
-  // gold: 지금까지 번 것(무엇을 고르든 지킨다), more: 다음 스테이지에서 벌 수 있는 어림, risk: 졌을 때 잃을 수 있는 최대 어림, keep: 져도 지키는 몫
+  // 갈림길에서 돌아가도 칩은 모두 지킨다.
   P._makeChoice = function () {
     var n = this.wave + 1, st = PG.stage(n), more = PG.stageGold(n / PG.STAGE_LEN);
-    return { stage: n / PG.STAGE_LEN + 1, from: n + 1, to: n + PG.STAGE_LEN, endless: !!st.endless, gold: Math.floor(this.gold), more: more, risk: Math.round(more * (1 - st.keep)), keep: st.keep, mul: st.gold, heal: st.heal };
+    var level = (n - PG.MAIN_WAVES) / PG.STAGE_LEN;
+    var skin = level > this.coreSkin ? PG.CORE_SKINS[level] : null;
+    var to = n + PG.STAGE_LEN;
+    var moreChips = this._rewardAmount(to, 'wave5') + this._rewardAmount(to, 'boss') + this._rewardAmount(to, 'clear');
+    for (var i = n + 1; i <= to; i++) moreChips += this._rewardAmount(i, 'record');
+    return { skin: skin, stage: n / PG.STAGE_LEN + 1, from: n + 1, to: to, endless: !!st.endless, gold: Math.floor(this.gold), more: more, chips: this.chips, moreChips: moreChips, mul: st.gold, heal: st.heal };
   };
   P.advance = function () {
     if (this.state !== 'choice') return false;
@@ -154,13 +210,31 @@
   };
   P.retreat = function () {
     if (this.state !== 'choice') return false;
-    this.state = 'won'; this._ev({ t: 'retreat', gold: this.gold }); this._ev({ t: 'won' });
+    this.state = 'won'; this._ev({ t: 'retreat', chips: this.chips }); this._ev({ t: 'won' });
     return true;
   };
-  // 지금 끝나면 실제로 받는 골드. 스테이지 도중에 지거나 그만두면 그 스테이지에서 번 것은 일부만 받는다
   P.payout = function () {
-    if (this.state === 'won' || this.state === 'choice' || this.state !== 'lost' && this.outroT > 0) return this.gold;
-    return this.safe + (this.gold - this.safe) * PG.stage(this.wave).keep;
+    // 연출 중 그만두면 아직 화면에 나오지 않은 방어 보상도 정산한다.
+    return this.chips + (this.outroT > 0 && this.state !== 'lost' ? this._rewardAmount(this.wave + 1, 'clear') : 0);
+  };
+
+  // 진입 기록과 격파 기록은 따로 센다. 현재 보스의 격파 기록은 연출 전에 이미 올라갔다.
+  P._rewardAmount = function (n, why) {
+    if (why === 'record') return n > this.record ? 5 : 0;
+    var stage = Math.min(3, n / PG.STAGE_LEN), endless = n > (PG.MAIN_WAVES || 15);
+    if (why === 'wave5') return endless && n <= this.record ? 0 : 5 * stage;
+    var earned = why === 'clear' && n === this.wave + 1 ? this.clearBonus : !endless || n > this.bossBest;
+    return earned ? (why === 'boss' ? 8 : 7) * stage : 0;
+  };
+  P._reward = function (why) {
+    var n = this.wave + 1, amount = this._rewardAmount(n, why);
+    if (!amount) return;
+    if (why === 'boss') {
+      this.bossBest = Math.max(this.bossBest, n);
+      this.clearBonus = true;
+    }
+    if (why === 'clear') this.clearBonus = false;
+    this._chip(amount, why);
   };
 
   P._makeOffer = function () {
@@ -245,6 +319,8 @@
     this.waveTotal = this.remaining = total;
     this._lastSpawn = Math.max.apply(null, def.groups.map(function (g) { return g.t + g.n * g.every; }));
     this._ev({ t: 'wave', n: n, title: def.title, boss: !!def.boss });
+    this._reward('record');
+    if ((n + 1) % PG.STAGE_LEN === 0) this._reward('wave5');
   };
 
   // sec초 안에 한 점에서 몰려나올 떼(min마리 이상). 경고 화살표와 안내가 쓴다. 규칙은 바꾸지 않는다
@@ -354,7 +430,12 @@
       list = this.world.blast(f.x, f.y, f.r || N.burst.blastR, f.push || 130, FOES);
       for (k = 0; k < list.length; k++) {
         e = list[k].b.ud;
-        if (e !== f.skip && !e.dead && !e.hidden) { this._hurt(e, f.dmg, { kind: f.kind || 'burst' }); if (e.dead && f.id && !e.chainId) { e.chainId = f.id; e.fuseN = f.n; } }
+        if (e === f.skip || e.dead || e.hidden) continue;
+        this._hurt(e, f.dmg, { kind: f.kind || 'burst' });
+        if (!e.dead) continue;
+        var fromId = f.fromId || (f.skip && f.skip.id);
+        if (fromId && fromId !== e.id) this._ev({ t: 'blastLink', fromId: fromId, eid: e.id, x: f.x, y: f.y, x2: e.b.x, y2: e.b.y, kind: f.kind || 'burst' });
+        if (f.id && !e.chainId) { e.chainId = f.id; e.fuseN = f.n; }
       }
     }
     this._blasts.length = 0;
@@ -376,7 +457,7 @@
     if (this.combo === 5 || this.combo % 10 === 0) this._ev({ t: 'combo', n: this.combo });
     var gold = d.gold * (e.elite ? PG.ELITE[e.elite].gold : 1) * (this.has.gpu_mining ? N.mining.gold : 1) * this._bountyMul(e) * this.comboMul() * PG.stage(this.wave).gold;
     this.gold += gold;
-    this._ev({ t: 'kill', x: x, y: y, vx: vx, vy: vy, type: e.type, r: b.r, combo: this.combo, gold: gold, crit: e.crit, a: e.a, elite: e.elite });
+    this._ev({ t: 'kill', id: e.id, kind: e.killBy, x: x, y: y, vx: vx, vy: vy, type: e.type, r: b.r, combo: this.combo, gold: gold, crit: e.crit, a: e.a, elite: e.elite });
     var bm = this.power().boom; // 화력 단계: 처치한 자리가 터지고, 거기 휘말려 죽은 적도 다음 순간 터진다
     // 한 시체는 한 번만 터진다: 심지가 붙은 채 죽으면 연쇄 폭발만 한다
     if (bm && !this.outroT && e !== this.boss && !(e.fuse > 0)) this._blasts.push({ x: x, y: y, r: bm.r * (e.elite ? PG.ELITE[e.elite].boom : 1), dmg: this.damage() * bm.mul, push: bm.push, kind: 'boom', skip: e, id: e.chainId, n: e.fuseN });
@@ -392,6 +473,7 @@
     }
     this._dieFoe(e);
     if (e === this.boss) {
+      this._reward('boss');
       this._ev({ t: 'bossDie', x: x, y: y, type: e.type, a: e.a });
       this.boss = null; this._spawns = []; this.outroT = PG.BOSS.outro;
       this._wipeShots('foe');
@@ -590,7 +672,7 @@
       // 두 포탑이 함께 쏘도록 잠깐 맞춰 준다
       this.fireWait += DT;
       if (ready || this.fireWait > 0.12) {
-        var shot = false, base = this.damage() * (this.has.dual_laser ? N.dual.shotMul : 1) * (this.has.rail_packet ? N.rail.shotMul : 1) * (this.has.ricochet ? N.ricochet.shot : 1);
+        var shot = false, base = this.mainDamage() * (this.has.dual_laser ? N.dual.shotMul : 1) * (this.has.rail_packet ? N.rail.shotMul : 1) * (this.has.ricochet ? N.ricochet.shot : 1);
         for (i = 0; i < this.turrets.length; i++) {
           t = this.turrets[i];
           if (!t.ok) continue;
@@ -662,7 +744,9 @@
     for (i = 0; i < this.arcs.length; i++) { this.arcs[i].a0 += N.reflect.spin * DT; this.arcs[i].a1 += N.reflect.spin * DT; }
     var rate = this._eff('miner');
     if (rate > 0) {
-      this.gold += rate * DT; this.mineAcc += rate * DT; this.mineT += DT;
+      this.gold += rate * DT;
+      if (Math.abs(this.gold - Math.round(this.gold)) < 1e-8) this.gold = Math.round(this.gold);
+      this.mineAcc += rate * DT; this.mineT += DT;
       if (this.mineT >= 5) { this._ev({ t: 'gold', amount: this.mineAcc, x: 0, y: -PG.CORE.r, kind: 'mine' }); this.mineT = 0; this.mineAcc = 0; }
     }
   };
@@ -678,6 +762,8 @@
 
   P._stepEnemies = function () {
     var cool = this.oc.cooling.on > 0 ? this.ocDef.cooling.slow : 1, wall = this.oc.firewall.on > 0, R = this.core.r;
+    // 첫 네 웨이브에만 접근을 늦추고 보스부터 원래 압박으로 돌아간다.
+    var early = Math.max(0, 1 - this.wave / 4), far = AP.full - (AP.full - AP.far) * early;
     var late = clamp((this.waveTime - this._lastSpawn - 20) / 30, 0, 1); // 오래 끌면 남은 적이 사나워진다
     var i, e, b, d, ux, uy, sp, acc, gap, dt, tx, ty, w, r, fw = this.ocDef.firewall;
     for (i = 0; i < this.enemies.length; i++) {
@@ -712,8 +798,12 @@
         continue;
       }
       if (this.honey && this._lured(e, sp, acc)) continue;
-      if (e.def.ai) { if (gap > AP.near) sp *= 1 + (AP.far - 1) * clamp((gap - AP.near) / 120, 0, 1); this[e.def.ai](e, d, ux, uy, tx, ty, sp, acc, dt); continue; } // 3단의 적: js/foes3.js
-      if (e.wind > 0 || e.lunge <= 0) { if (this._approach(e, ux, uy, gap, dt)) continue; if (gap > AP.near && !(e.lunge > 0)) sp *= e.type === 'fork_bomb' && e.b.inside ? AP.bomb : 1 + (AP.far - 1) * clamp((gap - AP.near) / 120, 0, 1); else if (gap < AP.near && !e.def.circle && !(e.lunge > 0)) sp *= 1 - (1 - AP.slow) * clamp((AP.near - gap) / 90, 0, 1); }
+      if (e.def.ai) { if (gap > AP.near) sp *= 1 + (far - 1) * clamp((gap - AP.near) / 120, 0, 1); this[e.def.ai](e, d, ux, uy, tx, ty, sp, acc, dt); continue; } // 3단의 적: js/foes3.js
+      if (e.wind > 0 || e.lunge <= 0) {
+        if (this._approach(e, ux, uy, gap, dt)) continue;
+        if (gap > AP.near) sp *= e.type === 'fork_bomb' && e.b.inside ? AP.bomb : 1 + (far - 1) * clamp((gap - AP.near) / 120, 0, 1);
+        else sp *= 1 - (1 - AP.slow) * (e.def.circle ? early : 1) * clamp((AP.near - gap) / 90, 0, 1);
+      }
       switch (e.type) {
         case 'crawler': this._crawl(e, d, ux, uy, tx, ty, sp, acc, dt, late); continue;
         case 'bug_worm': // 꿈틀꿈틀 휘며 온다
@@ -977,7 +1067,7 @@
       if (this.outroT <= 0) {
         for (i = 0; i < this.enemies.length; i++) if (!this.enemies[i].dead) { this.enemies[i].dead = true; this._dead.push(this.enemies[i]); }
         this._flush(); this._count();
-        this.outroT = 0; this.clears++; this.safe = this.gold; // 스테이지를 막아 냈으니 여기까지 번 것은 지킨다
+        this.outroT = 0; this.clears++; this._reward('clear');
         this._ev({ t: 'waveClear', n: this.wave }); this._ev({ t: 'stageClear', stage: this.clears });
         if (PG.WAVES[this.wave + 1]) { this.choice = this._makeChoice(); this.state = 'choice'; this._ev({ t: 'choice', stage: this.choice.stage }); }
         else { this.state = 'won'; this._ev({ t: 'won' }); }
@@ -1004,6 +1094,7 @@
   P.hash = function () {
     var h = 2166136261, i, e, s;
     function mix(v) { f64[0] = +v || 0; h = Math.imul(h ^ u32[0], 16777619); h = Math.imul(h ^ u32[1], 16777619); h ^= h >>> 15; }
+    mix(this.bossBest); mix(this.clearBonus); mix(this.chips); mix(this.record); mix(this.bought.reroll); mix(this.bought.repair); mix(this.bought.main_up); mix(this.shopAt.repair); mix(this.shopAt.main_up);
     mix(this.tick); mix(this.wave); mix(this.state.length); mix(this.core.hp); mix(this.gold); mix(this.kills); mix(this.combo); mix(this.heat);
     for (i = 0; i < PG.OVERCLOCKS.length; i++) { e = this.oc[PG.OVERCLOCKS[i].id]; mix(e.cd); mix(e.on); mix(e.locked); }
     for (i = 0; i < this.enemies.length; i++) { e = this.enemies[i]; mix(e.id); mix(e.hp); mix(e.b.x); mix(e.b.y); mix(e.b.vx); mix(e.b.vy); mix(e.fuse); }

@@ -193,6 +193,7 @@
     for (i = 0; i < l.length; i++) {
       o = l[i]; id = o.def.sheet || o.id; sh = this.at.sheet(id); if (!sh) continue; c = COL[o.id]; ca = Math.cos(o.a); sa = Math.sin(o.a);
       w = this.B * 24 / sh.meta.radius; fire = o.fireT < this.at.animLen(id, 'fire'); big = /rail/.test(o.id), rec = o.on ? 0 : big ? fx.recoil(o.fireT, 27, 0.12) : /plasma_sh/.test(o.id) ? fx.recoil(o.fireT, 21, 0.1) : /emp/.test(o.id) ? fx.recoil(o.fireT, 17, 0.1) : fx.recoil(o.fireT, 9, 0.06); rec *= this.B; // 포신이 받침 위에서 통째로 밀린다
+      R.poly(1, o.x, o.y, Math.PI / 6, 30 * this.B, 6, 0.53, 0.56, 0.6, 0.95, 0.82);
       R.glow(0, o.x, o.y + 5, 34, 0, 0, 0, 0.5); R.quad(1, o.x - ca * 5, o.y - sa * 5, o.a, 46 * this.B, 17 * this.B, 0.10, 0.105, 0.12, 1, 0.12); R.quad(1, o.x - ca * 5, o.y - sa * 5, o.a, 40 * this.B, 3 * this.B, 0.30, 0.30, 0.31, 0.9, 0.3); // 받침 레일: 포신이 물러나면 드러난다
       if (o.def.kind === 'evo') for (j = 0; j < 3; j++) { a = t * 1.6 + j * TAU / 3; R.ring(2, o.x, o.y, 31, 2.6, c[0], c[1], c[2], 0.9, a, a + 1.2); }
       else for (j = 1; j < o.lv; j++) R.glow(2, o.x - ca * 18 + sa * (j * 12 - 18), o.y - sa * 18 - ca * (j * 12 - 18), 6, c[0], c[1], c[2], 0.9);

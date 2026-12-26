@@ -11,8 +11,8 @@
     return !this.has[c.id] && (c.from || 1) <= Math.floor((this.wave + 1) / PG.STAGE_LEN) + 1 &&
       (!c.need || c.need.some(function (id) { return self.has[id] || self.arm(id); }));
   };
-  // 희귀할수록 드물고, 이 스테이지에서 새로 풀린 것은 더 자주 나온다
-  P._cardWeight = function (c) { return PG.CARD_TIER[c.tier || 'common'].weight * (c.from > 1 ? 2 : 1); };
+  // 표시 등급과 독립된 기존 추첨 가중치. 2단 이후 패치는 두 배.
+  P._cardWeight = function (c) { return (c.weight || 1) * (c.from > 1 ? 2 : 1); };
   P._drawCard = function (pool) {
     var i, sum = 0, r; for (i = 0; i < pool.length; i++) sum += this._cardWeight(pool[i]);
     r = this.rand() * sum; for (i = 0; i < pool.length - 1; i++) if ((r -= this._cardWeight(pool[i])) < 0) return i;

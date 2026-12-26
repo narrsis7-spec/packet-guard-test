@@ -79,7 +79,9 @@
   .t-gold { left: .16rem; bottom: calc(var(--sb) + .08rem); height: var(--pt); }
   .b-pt { right: .14rem; bottom: calc(var(--sb) + .08rem); height: var(--pt); padding: 0; display: flex; align-items: center; } .pts { flex-wrap: nowrap; } .pt-e { position: static; font-size: max(.17rem, 12px); white-space: nowrap; }
   .oc .why, .oc.hinted .why { bottom: calc(100% + .06rem); }
-  .pg-hint.line { left: .06rem; right: calc(var(--ct) * 3 + .32rem); } .pg-hud:has(.t-wave.boss) .pg-hint.line { height: calc(var(--ct) * .8); } .pg-strip { left: 0; right: 0; bottom: var(--pan); }
+  .pg-hint.line { left: .06rem; right: calc(var(--ct) * 3 + .32rem); } .pg-hud:has(.t-wave.boss) .pg-hint.line { height: calc(var(--ct) * .42); right: calc(var(--ct) * 3 + .32rem + 50px); }
+  .pg-hud:has(.pg-hint.line.show) .t-wave.boss .w-r b { visibility: visible; position: absolute; right: 0; top: 0; line-height: 1; }
+  .pg-strip { left: 0; right: 0; bottom: var(--pan); }
   .arms { right: .14rem; top: calc(var(--st) + var(--ct) + 1.22rem); }
   .pg-combo { left: .14rem; top: calc(var(--st) + var(--ct) + .2rem); }
 

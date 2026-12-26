@@ -15,7 +15,7 @@ html { font-size: min(5.208333vw, 9.259259vh); }
 .pg-ui i, .pg-ui em { font-style: normal; }
 .pg-ui .num { font-family: "Bahnschrift", "Pretendard", "Noto Sans KR", "Malgun Gothic", monospace; font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; letter-spacing: 0; }
 .pg-ui .sv { display: block; width: 100%; height: 100%; }
-.pg-ui .lab { color: var(--dim); font-size: .17rem; }
+.pg-ui .lab { color: var(--dim); font-size: max(12px,.17rem); }
 .pg-ui .sl { color: var(--dim); font-size: .72em; margin-left: .3em; }
 .pg-ui kbd { display: inline-block; min-width: 1.6em; padding: .05em .4em; text-align: center; font: 600 var(--small)/1.35 "Bahnschrift", "Pretendard", "Noto Sans KR", "Malgun Gothic", monospace; color: var(--tx); background: var(--s8); border: var(--hair) solid var(--s6); border-bottom-width: .03rem; }
 
@@ -205,6 +205,7 @@ html { font-size: min(5.208333vw, 9.259259vh); }
 .card .fx { inset: 0 0 .3rem; clip-path: polygon(0 0, calc(100% - .34rem) 0, 100% .34rem, 100% 100%, 0 100%); }
 .pg-ui .card:focus-visible .tilt { transform: translateY(-.14rem) scale(1.03); } .pg-ui .card:hover .pcb, .pg-ui .card:focus-visible .front .pcb { background: #fff; }
 .scr.picked { background: none; opacity: 1; transition: none; } .picked .c-h, .picked .c-help { opacity: 0; } .picked .flip { animation: none; }
+.s-cards.out .reroll, .s-choice.out .rack { visibility: hidden; }
 .picked .lose { animation: pg-fall .5s cubic-bezier(.5,0,.9,.5) forwards; } .picked .lose:last-child { --r: 14deg; } .picked .win { animation: pg-plug .52s cubic-bezier(.3,0,.3,1) forwards; z-index: 1; }
 .s-cards .c-help { position: absolute; left: 0; right: 0; top: 7.95rem; display: flex; justify-content: center; align-items: center; font-size: .2rem; color: #CFCABF; } .c-help kbd { margin-right: .08rem; }
 

@@ -123,3 +123,104 @@
 .pg-ui.big-text:is([data-lay=port], [data-lay=land]) {
   :is(.t-gold > :not(.gi), .w-row > *, .hp-row > *, .heat .lab, .h-v, .oc .tx, .nowt, .pt-e, .cb-in, .arm, .pg-strip b, .pg-strip span, .pg-banner .sl > *, .ctl .ci b, .why, .bl, .bh, .btn.sm span, .vol > span, .vol-n, .ru-gold .lab, .ru-gold b, .ld-t, .ld-n, .ru-logo p, .ru-off span, .oc-help b, .oc-help span, .c-h > *, .c-top, .pcb > strong, .c-d, .c-s, .r-h > *, .r-l > h1, .r-l > p, .rs, .r-pt .lab, .r-r .lab, .r-gold div b, .r-lost, .up-h h1, .up-g b, .b-nm, .b-ef, .buy .pr, .buy small) { zoom: var(--tz); }
 }
+
+/* 표시 등급은 카드 종류와 별개다. */
+[data-grade=common] { --grade: #ced5d6; }
+[data-grade=rare] { --grade: #7ac8ff; }
+[data-grade=epic] { --grade: #df9cff; }
+[data-grade=evo] { --grade: #ffc459; }
+.pg-ui .grade { background: var(--grade); color: #101419; font: 800 max(12px,.16rem)/1.3 sans-serif; padding: .015rem .07rem; white-space: nowrap; }
+.pg-ui .card[data-grade] .front .pcb { --k: var(--grade); background: var(--grade); }
+.pg-ui .card[data-grade] .front .pcb::before { inset: max(2px,.035rem); }
+.pg-ui .pt[data-grade] { border: max(2px,.025rem) solid var(--grade); }
+
+.pg-ui .arm[data-grade] { border-color: var(--grade); }
+.pg-ui .gun-level { font-size: max(.21rem,12px); color: #aee5ea; white-space: nowrap; }
+.pg-ui .ctl .ci { display: grid; place-items: center; line-height: 1; height: auto; font-size: max(.3rem,22px); }
+.pg-ui .settings { position: fixed; inset: 0; margin: auto; width: min(94vw, max(5.6rem, 420px)); max-height: 96vh; padding: max(.22rem,12px); color: var(--tx); background: #191c1d; border: 2px solid #575c5e; pointer-events: auto; font-size: max(14px,.19rem); }
+.settings::backdrop { background: #06090cbe; }
+.settings header, .settings footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.settings header { margin-bottom: 10px; }
+.settings h1 { font-size: max(22px,.32rem); }
+.pg-ui .settings .btn { margin: 0; width: auto; min-width: 56px; min-height: 44px; padding: 0 max(10px,.15rem); justify-content: center; font-size: inherit; white-space: nowrap; }
+.pg-ui .settings .vol { min-height: 50px; gap: 8px; padding: 0 8px; font-size: inherit; }
+.settings .vol input { height: 44px; }
+.settings > p { padding: 12px 0; color: #c9cecf; line-height: 1.6; }
+.settings footer { padding-top: 10px; border-top: 1px solid #4a5052; flex-wrap: wrap; }
+.settings footer p { font-size: max(12px,.16rem); }
+.settings [data-act=reset] { color: #ffb8a7; }
+.settings [data-act=debug][aria-pressed=true] { color: var(--am2); }
+.pg-ui[data-lay=land] .s-pause .btn[data-act=settings] { grid-area: 2 / 2; }
+.pg-ui[data-lay=land] .s-pause .btn[data-act=quit] { grid-area: 3 / 2; }
+.pg-ui[data-lay=land] .settings { width: min(94vw,500px); }
+.pg-ui[data-lay=land] .settings > p { padding: 6px 0; }
+
+/* 판 안 골드와 영구 강화 */
+.pg-ui .record-title, .pg-ui .save-warning { padding: .06rem .1rem; font-size: max(.18rem,12px); color: #99e1df; text-align: center; background: #111a1c; }
+.pg-ui .save-warning { color: #ffaf94; }
+.pg-ui .ru-gold, .pg-ui .up-g, .pg-ui .r-gold { flex-wrap: wrap; height: auto; min-height: max(.6rem,32px); }
+.pg-ui .run-shop { position: absolute; bottom: 1.45rem; left: .3rem; display: flex; gap: .08rem; }
+.pg-ui .trade { display: grid; place-items: center; min-height: max(.68rem,44px); width: 2.1rem; padding: .06rem; pointer-events: auto; background: #3b311f; --face: #41331f; --ln: #d09949; font-size: max(.18rem,12px); color: #fff2db; text-align: center; }
+.trade span, .reroll > span { color: var(--am2); font-weight: 700; }
+.pg-ui .trade:disabled { --face: #1d2021; --ln: #474948; color: #b5b6b6; }
+.pg-ui .trade:disabled span { color: #b7b2a5; }
+.pg-ui .trade:hover:enabled { --face: #644b27; }
+.reroll { display: flex; align-items: center; justify-content: center; gap: .2rem; position: absolute; left: 0; right: 0; bottom: 1.48rem; font-size: max(.21rem,13px); }
+.pg-ui .reroll .trade { width: auto; padding: 0 .24rem; font-size: inherit; font-weight: 700; }
+.pg-ui:is([data-lay=port],[data-lay=land]) {
+  .reroll { bottom: calc(var(--sb) + .08rem); }
+  .btn, .ctl, .buy { min-height: 44px; min-width: 44px; }
+  .t-gold { display: grid; grid-template-columns: auto 1fr; row-gap: 0; line-height: 1.1; }
+  .floats { position: absolute; left: 100%; top: .04rem; }
+  .floats i { font-size: max(12px,.22rem); text-shadow: 0 1px 2px #000; }
+  .gun-level { grid-column: 1 / -1; }
+
+  .run-shop .trade { line-height: 1.15; }
+}
+.pg-ui[data-lay=port] {
+  --pan: calc(var(--sb) + var(--ob) * 2 + var(--pt) + .98rem + 50px);
+  .run-shop { bottom: calc(var(--sb) + var(--pt) + .16rem); left: .14rem; right: .14rem; }
+  .run-shop .trade { flex: 1; min-height: 44px; grid-template-columns: 1fr auto; padding: 0 .12rem; }
+  .ocs { bottom: calc(var(--sb) + var(--pt) + .18rem + 50px); }
+  .b-pt { max-width: calc(100% - 2.52rem); }
+  .deck { top: calc(var(--st) + 2.72rem); gap: .09rem; }
+  .card { height: min(3.1rem, calc((100vh - var(--st) - var(--sb) - 3.05rem - 50px) / 3)); }
+}
+.pg-ui[data-lay=land] {
+  .run-shop { bottom: calc(var(--sb) + 2 * var(--ob) + .32rem); left: calc(var(--sl) + .08rem); width: calc(var(--cw) - .16rem); flex-direction: column; }
+  .run-shop .trade { width: 100%; padding-block: 0; line-height: 1.05; }
+  .c-h { top: calc(var(--st) + .11rem); }
+  .deck { top: calc(var(--st) + 1.61rem); }
+  .card { height: min(4.75rem, calc(100vh - var(--st) - var(--sb) - 1.61rem - 56px)); }
+  .c-ic { width: 1rem; height: 1rem; margin: .04rem 0; }
+  .trade strong { font-size: 12px; letter-spacing: -.04em; }
+  .s-title .rack { width: min(8rem, 75vw); }
+  .s-title .ru-logo { padding: .12rem .2rem; }
+  .s-title .logo { width: 3.7rem; }
+  .s-title .ru-logo p:first-of-type { display: none; }
+  .s-title .btn { margin-top: .07rem; }
+  .s-title .ru-gold { margin-top: .07rem; padding: .04rem .12rem; }
+  .c-top { white-space: normal; line-height: 1.1; }
+}
+.pg-ui .b-pt .pts, .pg-ui .r-pt { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; pointer-events: auto; touch-action: pan-x; }
+.pg-ui .b-pt .pts .pt, .pg-ui .r-pt .pt { display: block; flex: 0 0 max(.57rem,44px); width: max(.57rem,44px); height: max(.57rem,44px); }
+.pg-ui[data-lay=land] .b-pt .pts { flex-wrap: wrap; max-height: calc(2 * var(--pt) + .08rem); overflow-y: auto; touch-action: pan-y; }
+.pg-ui[data-lay=land] .b-pt .pts .pt:nth-last-child(n+5) { display: block; }
+.pg-ui .r-pt .lab { flex: none; }
+
+.pg-ui .save-error { position: absolute; z-index: 12; left: 50%; top: calc(var(--st, 0px) + 10px); transform: translateX(-50%); padding: 10px 16px; color: #ffd0bc; background: #381912; border: 1px solid #f0977c; font-size: max(14px,.21rem); white-space: nowrap; pointer-events: none; }
+
+.pg-ui .skin-color { display: inline-block; width: 1em; height: 1em; margin-right: .4em; border-radius: 50%; vertical-align: -.12em; border: 1px solid #fff9; }
+
+.pg-ui:not([data-lay=wide]) kbd, .pg-ui[data-keys="0"] kbd { display: none; }
+.pg-ui .c-top kbd { margin-left: auto; }
+.pg-ui[data-lay=land] .t-gold .g-n { font-size: max(.24rem,13px); }
+.pg-ui[data-lay=land] .floats { top: auto; bottom: .03rem; }
+
+.pg-ui .pg-banner .grade { color: #101419; font-weight: 800; }
+.pg-ui[data-lay=land] .gun-level { letter-spacing: -.04em; }
+
+.pg-ui[data-lay=wide] .pg-hint:not(.line) { bottom: calc(100% + .41rem); }
+.pg-ui[data-lay=wide] .pg-hint:not(.line) span { padding-block: .01rem; }
+.pg-ui[data-lay=wide] .w-n .sl { font-size: max(12px,.72em); }
+.pg-ui[data-lay=wide] .foe em { font-size: max(12px,.17rem); }

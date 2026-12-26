@@ -3,14 +3,14 @@
   'use strict';
   PG.openOrbit(); // js/foes3.js의 11~15웨이브를 연다
   // 11~15웨이브의 화력 단계. 한 단 안에서는 공격력이 적 체력보다 빨리 커진다
-  PG.POWER[9].say = '폭발이 더 세집니다';
+  PG.POWER[9].say = '폭발 피해 증가';
   PG.POWER.push(
-    { dmg: 10.4, pierce: 4, boom: { r: 140, mul: 1.1, push: 230 }, say: '공격력이 더 오릅니다' },
-    { dmg: 12.4, pierce: 5, boom: { r: 144, mul: 1.1, push: 230 }, say: '탄이 적을 다섯 뚫습니다' },
-    { dmg: 14.6, pierce: 5, boom: { r: 148, mul: 1.1, push: 230 }, say: '폭발이 더 넓어집니다' },
-    { dmg: 17.2, pierce: 6, boom: { r: 152, mul: 1.2, push: 230 }, say: '탄이 적을 여섯 뚫습니다' },
+    { dmg: 10.4, pierce: 4, boom: { r: 140, mul: 1.1, push: 230 }, say: '공격력 증가' },
+    { dmg: 12.4, pierce: 5, boom: { r: 144, mul: 1.1, push: 230 }, say: '관통 5명' },
+    { dmg: 14.6, pierce: 5, boom: { r: 148, mul: 1.1, push: 230 }, say: '폭발 범위 증가' },
+    { dmg: 17.2, pierce: 6, boom: { r: 152, mul: 1.2, push: 230 }, say: '관통 6명' },
     { dmg: 20,   pierce: 6, boom: { r: 156, mul: 1.2, push: 230 }, say: '최대 화력' });
-  PG.STAGES.push(Object.assign({}, PG.STAGES[2], { name: '오버드라이브', say: '다섯 웨이브마다 보스가 옵니다', endless: true }));
+  PG.STAGES.push(Object.assign({}, PG.STAGES[2], { name: '오버드라이브', say: '5웨이브마다 보스', endless: true }));
 
   // 무한 오버드라이브(16웨이브부터): 표를 손으로 쓰지 않고 웨이브 번호로 만든다. 같은 번호는 늘 같은 웨이브. 다섯마다 보스 셋이 돌아가며 온다
   PG.MAIN_WAVES = PG.WAVES.length;
@@ -38,6 +38,26 @@
     }
   };
   PG.layEndless(PG.ENDLESS);
+
+  // 20웨이브부터 귀환 가능한 보스마다 한 색. 0은 기본 코어다.
+  PG.CORE_SKINS = [null];
+  for (var wave = PG.MAIN_WAVES + PG.STAGE_LEN; wave < PG.ENDLESS.last; wave += PG.STAGE_LEN) {
+    var level = PG.CORE_SKINS.length, color = '#';
+    // 이웃 단계는 서로 다른 색상으로, 긴 기록에서도 같은 색을 반복하지 않는다.
+    for (var j = 0; j < 3; j++) {
+      var channel = Math.round(160 + 95 * Math.cos(level * 2.4 - j * Math.PI * 2 / 3));
+      color += channel.toString(16);
+    }
+    PG.CORE_SKINS.push({ level: level, wave: wave, color: color });
+  }
+
+  // 최고 기록에서 바로 정하는 칭호. 강화나 전투 수치에는 영향이 없다.
+  PG.endlessTitle = function (best) {
+    if (best < PG.MAIN_WAVES + 1) return '';
+    if (best < 20) return '궤도 개척자';
+    if (best < 25) return '심층 수호자';
+    return '무한 파수꾼 ' + (1 + Math.floor((best - 25) / 5));
+  };
 
   // ── 정예 둘: 되살아남(back만큼의 체력으로 한 번 일어남), 분열(part만큼의 체력을 지닌 둘) ──
   PG.ELITE.revive = { name: '되살아나는 정예', speed: 1.1, hp: 1, gold: 2, boom: 1.2, shield: 0, back: 0.5, down: 1.1 };

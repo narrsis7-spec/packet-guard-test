@@ -30,7 +30,7 @@
     near.sort(function (a, b) { return a._d - b._d || a.id - b.id; });
     for (i = 0; i < near.length && i < R.spread && c.lit < R.cap; i++) {
       q = near[i]; q.fuse = R.delay * (1 + 0.35 * i); q.fuseN = n + 1; q.chainId = c.id; c.lit++; c.live++; c.t = 0;
-      this._ev({ t: 'chainLink', x: x, y: y, x2: q.b.x, y2: q.b.y, n: n + 1, id: c.id, eid: q.id });
+      this._ev({ t: 'chainLink', fromId: e.id, x: x, y: y, x2: q.b.x, y2: q.b.y, n: n + 1, id: c.id, eid: q.id });
     }
   };
 
@@ -38,8 +38,8 @@
     var R = this.rule.chain, c = this.chains[e.chainId], n = e.fuseN;
     e.fuse = 0; if (c) { c.live--; c.t = 0; }
     if (!R) return;
-    this._blasts.push({ x: e.b.x, y: e.b.y, r: R.blast, dmg: this.damage() * R.mul * Math.pow(R.decay, n - 1), push: R.push, kind: 'chain', n: n, id: e.chainId });
-    this._ev({ t: 'chainBoom', x: e.b.x, y: e.b.y, r: R.blast, n: n, id: e.chainId, total: c ? c.kills : 0 });
+    this._blasts.push({ x: e.b.x, y: e.b.y, r: R.blast, dmg: this.damage() * R.mul * Math.pow(R.decay, n - 1), push: R.push, kind: 'chain', fromId: e.id, n: n, id: e.chainId });
+    this._ev({ t: 'chainBoom', eid: e.id, x: e.b.x, y: e.b.y, r: R.blast, n: n, id: e.chainId, total: c ? c.kills : 0 });
   };
 
   P._stepChain = function () {
