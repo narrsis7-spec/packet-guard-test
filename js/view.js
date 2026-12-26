@@ -351,7 +351,7 @@
 
   View.prototype.post = function (sim, t) {
     var P = this.R.post, fx = this.fx; fx.post(P); // 블룸·색 번짐·깨짐·번쩍임은 엔진이 정한다
-    var E = fx.edge; P.edge[2] = E[2]; if (E[2] > 0) { var c0 = this.R.toScreen(0, 0), c1 = this.R.toScreen(E[0] * 100, E[1] * 100), ex = c1.x - c0.x, ey = c0.y - c1.y, el = Math.hypot(ex, ey) || 1; P.edge[0] = ex / el; P.edge[1] = ey / el; } // 세로 화면은 전장이 돌아가 있다
+    var E = fx.edge; P.edge[2] = E[2]; P.edge[3] = fx.foot || 0; if (E[2] > 0) { var c0 = this.R.toScreen(0, 0), c1 = this.R.toScreen(E[0] * 100, E[1] * 100), ex = c1.x - c0.x, ey = c0.y - c1.y, el = Math.hypot(ex, ey) || 1; P.edge[0] = ex / el; P.edge[1] = ey / el; } // 세로 화면은 전장이 돌아가 있다
     P.bloom *= 0.54; var gr = this.look ? this.look.sat : 0.42; P.grade[0] = gr; P.grade[1] = 0.84; P.grade[2] = 0.22; P.grade[3] = 0.62; // 무광 톤(js/renderer.js의 GRADE)
     P.exposure = (this.quiet ? 1.35 : 1) + fx.pulse * 0.05 * fx.fl.big;
     P.vignette = 0.34 + fx.danger * (0.26 + 0.12 * Math.sin(t * 6)) + fx.boss * 0.05;

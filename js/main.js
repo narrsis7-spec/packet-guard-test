@@ -23,7 +23,7 @@
       ui = new PG.UI($('ui'), { icon: function (s, n) { return a.icon(s, n); }, on: handlers });
       audio.setMute(!!save.mute); audio.setVolume(save.vol == null ? 0.8 : save.vol);
       resize(); home(); if (window.PGboot) PGboot.up = true; $('boot').className = 'off';
-      last = performance.now(); raf = requestAnimationFrame(frame);
+      audio.prepare(); last = performance.now(); raf = requestAnimationFrame(frame);
     } catch (e) { fail(e); }
   }
   // ---------- 그림 기다리기 ----------
@@ -45,7 +45,7 @@
     var f = ui.layout(), r = f.rect, port = f.lay === 'port', B = 60; // B: 벽 밖으로 더 보이는 폭(몰려오는 적이 보이게)
     R.setView(r ? { x: r.x, y: r.y, w: r.w, h: r.h, rot: port ? Math.PI / 2 : 0, boxW: 2 * (port ? C.WALL_Y : C.WALL_X) + B, boxH: 2 * (port ? C.WALL_X : C.WALL_Y) + B } : null);
     R.body = r ? C.PHONE_BODY : 1; // 그림만 키우는 배수
-    fx.camY = r ? 0 : C.CAM_Y; fx.textK = port ? 2.3 : r ? 1.9 : Math.max(1, Math.min(1.35, 0.9 / PG.viewScale(innerWidth, innerHeight))); fx.zoom0 = 1; fx.dark = r ? 0.7 : 1; fx.many = r ? 0.8 : 0; fx.ux = port ? -1 : 0; fx.uy = port ? 0 : -1; compact = !!r;
+    fx.camY = r ? 0 : C.CAM_Y; fx.textK = port ? 2.3 : r ? 1.9 : Math.max(1, Math.min(1.35, 0.9 / PG.viewScale(innerWidth, innerHeight))); fx.zoom0 = 1; fx.foot = r ? 0 : 1.3 * parseFloat(getComputedStyle(document.documentElement).fontSize) / Math.max(1, innerHeight); /* 넓은 화면의 아래 막대(css/ui.css의 .pg-bot)가 덮는 몫 */ fx.dark = r ? 0.7 : 1; fx.many = r ? 0.8 : 0; fx.ux = port ? -1 : 0; fx.uy = port ? 0 : -1; compact = !!r;
     if (mode === 'title') fx.panTo = fx.panX = titlePan();
     var d = Math.min(window.devicePixelRatio || 1, R.weak ? 2 : 9), weak = /Intel|UHD|Iris|Radeon\(TM\) Graphics|Vega \d|Mali|Adreno|SwiftShader|Basic Render/i.test(R.info.gpu) && !/Arc\(TM\) [AB]\d/i.test(R.info.gpu), cap = PG.CANVAS_CAP || (weak ? 2560 : 3840);
     R.resize(innerWidth, innerHeight, Math.min(d, cap / Math.max(1, innerWidth)));

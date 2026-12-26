@@ -1041,12 +1041,20 @@
     _hurt: function () { return clamp((0.45 - this._see.hp) / 0.3, 0, 1); }, // 체력 45%부터 오르기 시작해 15%에서 가득
 
     _gain: function () { return Math.pow(this.volume, 1.5); }, // 귀에 고르게 느껴지는 곡선
+    prepare: function () {
+      var self = this, ua = (G.navigator && G.navigator.userAgent) || '';
+      if (!AC || !/Chrome\//.test(ua) || /iPhone|iPad|iPod/.test(ua)) return;
+      setTimeout(function () {
+        if (self._unlocked || self._preCtx || (G.document && document.hidden)) return;
+        try { self._preCtx = new AC({ latencyHint: 'interactive', sampleRate: SR }); } catch (e) {}
+      }, 1000);
+    },
     unlock: function () { // 여러 번 불러도 된다
       if (this._off) return;
       var self = this;
       if (!this._unlocked) {
         this._unlocked = true;
-        if (AC) try { this._build(new AC({ latencyHint: 'interactive', sampleRate: SR })); } catch (e) { this.ctx = null; }
+        if (AC) try { var c = this._preCtx; this._preCtx = null; this._build(c && c.state !== 'closed' ? c : new AC({ latencyHint: 'interactive', sampleRate: SR })); } catch (e) { this.ctx = null; }
         this._timer = setInterval(function () { self._tick(); }, 40);
         if (G.document) document.addEventListener('visibilitychange', function () { self._hide(document.hidden); });
         this._unT = Date.now(); this.music(this._st, true);

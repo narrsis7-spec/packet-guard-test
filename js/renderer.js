@@ -203,7 +203,7 @@
 
   var FS_POST = DITHER + GRADE + [
     'uniform sampler2D u_scene,u_bloom,u_warp;uniform vec4 u_shock[8];uniform float u_shockA[8];uniform int u_ns;',
-    'uniform vec2 u_res;uniform float u_exp,u_ab,u_gli,u_vig,u_desat,u_scan,u_time,u_last,u_aspect,u_jit;uniform vec4 u_flash;uniform vec3 u_vigC,u_edge;',
+    'uniform vec2 u_res;uniform float u_exp,u_ab,u_gli,u_vig,u_desat,u_scan,u_time,u_last,u_aspect,u_jit;uniform vec4 u_flash;uniform vec3 u_vigC;uniform vec4 u_edge;',
     'in vec2 v_uv;out vec4 o;',
     'vec3 tone(vec3 c){float pk=max3(c);const float s=.60;if(pk>s){float d=1.-s,np=1.-d*d/(pk+d-s);c*=np/pk;float g=1.-1./(.10*max(pk-np-.6,0.)+1.);c=mix(c,vec3(np),g);}return c;}',
     'void main(){',
@@ -238,7 +238,7 @@
     ' vec3 s=grade(toSrgb(c));',
     '#ifdef FX',
     ' s=mix(s,u_flash.rgb,clamp(u_flash.a,0.,1.));',
-    ' if(u_edge.z>0.){vec2 e=abs(cd)*2.,q=cd*vec2(u_aspect,1.);s=mix(s,vec3(.80,.09,.06),smoothstep(.64,1.04,max(e.x,e.y))*(.1+.9*max(0.,dot(q/max(length(q),1e-3),u_edge.xy)))*u_edge.z);}', // 맞은 쪽 가장자리
+    ' if(u_edge.z>0.){vec2 e=abs(cd)*2.;if(cd.y<0.)e.y/=1.-2.*u_edge.w;vec2 q=cd*vec2(u_aspect,1.);s=mix(s,vec3(.80,.09,.06),smoothstep(.64,1.04,max(e.x,e.y))*(.1+.9*max(0.,dot(q/max(length(q),1e-3),u_edge.xy)))*u_edge.z);}', // 맞은 쪽 가장자리. w: 화면 아래 막대가 덮는 몫. 아래쪽은 막대 위를 끝으로 본다
     ' if(u_scan>0.)s*=1.-u_scan*.22*(.5+.5*cos(v_uv.y*3393.));',
     '#endif',
     ' s+=(ign(gl_FragCoord.xy+u_jit)-.5)*(u_last>.5?.0135-.009*s.g:.001);',
@@ -342,7 +342,8 @@
     gl.bindVertexArray(null);
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.DITHER);
 
-    this._rt = null; this._rooms = {}; this._job = null; this._pics = this._pics || {}; this._frame = 0; this._out = null; this._qs = []; this._qfree = [];
+    if (this._job && this._job.src && this._job.src.close) this._job.src.close(); // 그래픽이 끊겼다 돌아왔다. 옛 텍스처는 이미 없으니 굽던 그림만 놓아준다
+    this._rt = null; this._rooms = {}; this._job = null; this._wantK = null; this._pics = this._pics || {}; this._frame = 0; this._out = null; this._qs = []; this._qfree = [];
     this._noiseTex = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this._noiseTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, NOISE || (NOISE = noisePix())); gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -580,21 +581,41 @@
   // 방 하나를 굽기 시작한다. 한 번에 다 하면 화면이 멈칫하므로 프레임마다 몇 줄씩 한다
   P._startRoom = function (key, pic) {
     var gl = this.gl, den = this._density(), w = Math.floor(HALF_X * 2 * den), h = Math.floor(HALF_Y * 2 * den), F = [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE], j = { key: key, den: den, w: w, h: h, y: 0, step: 0, pic: null };
-    j.a0 = this._tex(w, h, F, gl.NEAREST); j.a1 = this._tex(w, h, F, gl.NEAREST); j.fa = [this._fbo(j.a0), this._fbo(j.a1)];
-    j.t0 = this._tex(w, h, F, gl.LINEAR, null, 4); j.t1 = this._tex(w, h, F, gl.LINEAR, null, 4); j.fb = [this._fbo(j.t0), this._fbo(j.t1)];
-    if (pic) { // 사진 텍스처(밉맵까지)
-      var t = j.pic = gl.createTexture(); this._bind(0, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, pic); gl.generateMipmap(gl.TEXTURE_2D);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    }
+    j.src = pic; j.F = F; j.prep = 0; j.fa = []; j.fb = [];
     this._job = j;
   };
-  P._endJob = function () { var gl = this.gl, j = this._job; if (!j) return; gl.deleteTexture(j.a0); gl.deleteTexture(j.a1); if (j.pic) gl.deleteTexture(j.pic); j.fa.concat(j.fb).forEach(function (f) { gl.deleteFramebuffer(f); }); this._job = null; };
+  // 굽기 준비: 큰 텍스처를 프레임마다 한 장씩 잡고 그림을 올린다. 돌려주는 값: 아직 남았는지
+  // 새 텍스처는 처음 쓰는 순간 드라이버가 통째로 비워서 그 프레임이 길어진다. 그래서 한 장씩 미리 비워 두고, texStorage2D(인텔에서 한 장 20ms) 대신 texImage2D(6ms)로 잡는다
+  P._prepRoom = function (j) {
+    var gl = this.gl, n = j.prep++, t, f;
+    if (n < 4) {
+      t = this._tex(j.w, j.h, j.F, n < 2 ? gl.NEAREST : gl.LINEAR); j[['a0', 'a1', 't0', 't1'][n]] = t;
+      if (n > 1) { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 3); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }
+      f = this._fbo(t); (n < 2 ? j.fa : j.fb).push(f); gl.disable(gl.SCISSOR_TEST); gl.viewport(0, 0, j.w, j.h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      return n < 3 || !!j.src;
+    }
+    if (n === 4) {
+      t = j.pic = gl.createTexture(); this._bind(0, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, j.src); if (j.src.close) j.src.close(); j.src = null;
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return true;
+    }
+    this._bind(0, j.pic); gl.generateMipmap(gl.TEXTURE_2D); return false;
+  };
+  P._endJob = function () { var gl = this.gl, j = this._job; if (!j) return; if (j.src && j.src.close) j.src.close(); gl.deleteTexture(j.a0 || null); gl.deleteTexture(j.a1 || null); if (j.pic) gl.deleteTexture(j.pic); j.fa.concat(j.fb).forEach(function (f) { gl.deleteFramebuffer(f); }); this._job = null; };
   P._stepRoom = function (all) {
     var self = this, two = function (f) { for (var i = 0; i < 2; i++) { self.gl.bindFramebuffer(self.gl.FRAMEBUFFER, f[i]); self.gl.uniform1f(u.u_out, i); self._full(); } }; // 색 한 번, 높이·빛 한 번
     var gl = this.gl, j = this._job, u, r, band; if (!j) return;
-    band = Math.ceil(j.h / 14); gl.disable(gl.BLEND); gl.bindVertexArray(this._vaoE); gl.enable(gl.SCISSOR_TEST); gl.viewport(0, 0, j.w, j.h);
+    // 화면이 느린 기기에서는 한 번에 더 구워, 걸리는 시간이 프레임 수만큼 늘지 않게 한다. 최근 세 간격 중 가장 짧은 것으로 보아, 한 번 멈칫한 것으로는 몫이 커지지 않는다
+    var now = performance.now(), d = now - (this._stepT || now), late = Math.max(1, Math.min(8, Math.min(d, this._stepD1 || 0, this._stepD2 || 0) / 16.7)); this._stepT = now; this._stepD2 = this._stepD1; this._stepD1 = d;
+    while (!j.ready) { j.ready = !this._prepRoom(j); if (!all) return; }
+    // 한 프레임의 몫. 처음 화면은 넉넉히, 전투 중에 미리 굽는 다음 방은 잘게(한 번에 많이 구우면 내장 그래픽에서 30~100ms씩 끊긴다). 들어가려고 기다리는 방은 그 사이
+    band = Math.ceil(j.h / 14); if (!all) band = Math.min(band, Math.max(8, Math.ceil((this._wantK === j.key && this._frame - this._wantF < 3 ? 100000 : 56000) * (j.step ? 2 : 1) * late / j.w))); gl.disable(gl.BLEND); gl.bindVertexArray(this._vaoE); gl.enable(gl.SCISSOR_TEST); gl.viewport(0, 0, j.w, j.h);
     do {
       gl.scissor(0, j.y, j.w, band);
+      if (j.step === 2) { // 밉맵은 한 프레임에 한 장
+        this._bind(0, j.y ? j.t1 : j.t0); gl.generateMipmap(gl.TEXTURE_2D);
+        if (j.y++) { this._dropRoom(j.key); this._rooms[j.key] = { t0: j.t0, t1: j.t1, den: j.den, pic: !!j.pic, used: this._frame }; this._endJob(); break; }
+        if (all) continue; break;
+      }
       if (j.step === 0) {
         r = SB().ROOMS[j.key]; u = this._fin(j.pic ? this._pPic : this._pA); gl.useProgram(u.p); u = u.u;
         this._bind(0, j.pic || this._noiseTex); gl.uniform1i(u.u_img, 0); gl.uniform1f(u.u_pic, j.pic ? 1 : 0); gl.uniform4f(u.u_picH, r.half[0], r.half[1], r.off[0], r.off[1]); if (j.pic) { gl.uniform2f(u.u_F, r.flr[0], r.flr[1]); gl.uniform4f(u.u_tile, r.tile[0], r.tile[1], r.tile[2], r.tile[3]); } else { gl.uniform2f(u.u_F, 666.67, 325.93); gl.uniform4f(u.u_tile, 66.667, 65.185, 0, 0); }
@@ -604,24 +625,27 @@
         this._bind(0, j.a0); this._bind(1, j.a1); gl.uniform1i(u.u_a, 0); gl.uniform1i(u.u_h, 1); gl.uniform1f(u.u_den, j.den); gl.uniform1f(u.u_pic, j.pic ? 1 : 0); two(j.fb); j.y += band;
       }
       if (j.step === 0 && (j.y += band) >= j.h) { j.step = 1; j.y = 0; }
-      else if (j.step === 1 && j.y >= j.h) {
-        this._bind(0, j.t0); gl.generateMipmap(gl.TEXTURE_2D); this._bind(0, j.t1); gl.generateMipmap(gl.TEXTURE_2D);
-        this._dropRoom(j.key); this._rooms[j.key] = { t0: j.t0, t1: j.t1, den: j.den, pic: !!j.pic, used: this._frame }; this._endJob(); break;
-      }
+      else if (j.step === 1 && j.y >= j.h) { j.step = 2; j.y = 0; }
       if (all) gl.flush();
     } while (all);
     gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   };
   function SB() { return PG.StageBg; }
+  // 방 그림(data: 주소)을 푼다. Image로 받으면 올릴 때 메인 스레드에서 다시 풀어 20~30ms 멈춘다. Blob으로 주면 다른 스레드에서 풀린다
+  function loadPic(im, src) {
+    var img = function () { var o = im.img = new Image(); o.onload = function () { im.ok = true; }; o.onerror = function () { im.bad = true; }; o.src = src; }, m = /^data:(image\/[\w+.-]+);base64,/.exec(src), s, a, i;
+    if (!m || !window.createImageBitmap) return img();
+    try { s = atob(src.slice(m[0].length)); a = new Uint8Array(s.length); for (i = 0; i < a.length; i++) a[i] = s.charCodeAt(i); createImageBitmap(new Blob([a], { type: m[1] })).then(function (b) { im.img = b; im.ok = true; }, img); } catch (e) { img(); }
+  }
   // 그 방을 쓸 수 있는지. 없으면 굽기를 줄 세운다(그림이 있으면 그림이 풀린 뒤에)
-  P.roomReady = function (key) { return !!this._rooms[key] || (this._askRoom(key), false); };
+  P.roomReady = function (key) { this._wantK = key; this._wantF = this._frame; return !!this._rooms[key] || (this._askRoom(key), false); };
   P._askRoom = function (key) {
-    var self = this, src = PG.BG_BUNDLE && PG.BG_BUNDLE[key], im = this._pics[key], r = this._rooms[key]; if (!key) return;
-    if (src && !im) { im = this._pics[key] = { ok: false, bad: false, img: new Image() }; im.img.onload = function () { im.ok = true; }; im.img.onerror = function () { im.bad = true; }; im.img.src = src; if (im.img.decode) im.img.decode().catch(function () {}); }
+    var self = this, src = PG.BG_BUNDLE && PG.BG_BUNDLE[key], im = this._pics[key], r = this._rooms[key]; if (!key || r && r.pic && !r.blank && r.den >= this._density() - 0.01 || this._job && this._job.key === key) return;
+    if (src && !im) { im = this._pics[key] = { ok: false, bad: false, img: null }; loadPic(im, src); }
     if (r && r.den >= this._density() - 0.01 && (r.pic || !im || im.bad || !im.ok)) return; // 이미 있다
     if (this._job || this._coming(key)) return; // 그림이 풀릴 때까지 기다린다
     src = im && im.ok ? im.img : null; if (!src && !this._pA) this._pA = this._prog(VS_FULL, SB().BAKE); // 그림을 못 읽었을 때만 코드로 그린 방
-    if (this._done(src ? this._pPic : this._pA) && this._done(this._pB)) this._startRoom(key, src); // 셰이더가 덜 됐으면 다음 프레임에 다시 본다
+    if (this._done(src ? this._pPic : this._pA) && this._done(this._pB)) { this._startRoom(key, src); if (src) delete this._pics[key]; /* 다 쓴 그림은 놓는다. 다시 필요하면 묶음에서 다시 푼다 */ } // 셰이더가 덜 됐으면 다음 프레임에 다시 본다
   };
   // 그림이 아직 오는 중인지(묶음 파일이 덜 왔거나, 그림을 푸는 중)
   P._coming = function (key) { if (PG.Loader && PG.Loader.pending('bg:' + key) && PG.Loader.quiet() < 12) return true; var B = PG.BG_BUNDLE, im = this._pics[key]; return B ? !!B[key] && !(im && (im.ok || im.bad)) : document.readyState !== 'complete'; };
@@ -640,7 +664,7 @@
     for (k in this._rooms) { n++; if (!keep[k] && (!old || this._rooms[k].used < this._rooms[old].used)) old = k; }
     if (n > 3 && old || n > 2 && old && this.weak) this._dropRoom(old); // 방 하나가 그래픽 메모리 40~90MB를 쓴다
   };
-  P._endJobAll = function () { var j = this._job; if (j) { this.gl.deleteTexture(j.t0); this.gl.deleteTexture(j.t1); this._endJob(); } };
+  P._endJobAll = function () { var j = this._job; if (j) { this.gl.deleteTexture(j.t0 || null); this.gl.deleteTexture(j.t1 || null); this._endJob(); } };
 
   /* ── 프레임 ── */
   P.begin = function (cam, time) {
@@ -937,7 +961,7 @@
     if (fx) gl.uniform1i(u.u_ns, this._ns); if (this._ns && rt.warp) { this._bind(2, rt.warp.t); gl.uniform1i(u.u_warp, 2); } else if (this._ns) { gl.uniform4fv(u.u_shock, this._shock); gl.uniform1fv(u.u_shockA, this._shockA); }
     gl.uniform1f(u.u_aspect, rt.w / rt.h); gl.uniform1f(u.u_exp, num(p.exposure, 1)); gl.uniform1f(u.u_ab, num(p.aberr, 0)); gl.uniform1f(u.u_gli, num(p.glitch, 0));
     var gd = p.grade || [1, 1, 0, 0]; gl.uniform4f(u.u_gr, gd[0], gd[1], gd[2], gd[3]); gl.uniform1f(u.u_vig, num(p.vignette, 0.35)); gl.uniform1f(u.u_desat, num(p.desat, 0)); gl.uniform1f(u.u_scan, num(p.scan, 0)); gl.uniform1f(u.u_time, this._time % 600);
-    gl.uniform1f(u.u_last, rt.ldr ? 0 : 1); gl.uniform4f(u.u_flash, fl[0], fl[1], fl[2], fl[3] || 0); gl.uniform3f(u.u_vigC, vc[0], vc[1], vc[2]); gl.uniform3f(u.u_edge, ed[0], ed[1], ed[2]);
+    gl.uniform1f(u.u_last, rt.ldr ? 0 : 1); gl.uniform4f(u.u_flash, fl[0], fl[1], fl[2], fl[3] || 0); gl.uniform3f(u.u_vigC, vc[0], vc[1], vc[2]); gl.uniform4f(u.u_edge, ed[0], ed[1], ed[2], ed[3] || 0);
     this._full();
     this._qEnd('post');
     if (rt.ldr) {

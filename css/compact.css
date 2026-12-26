@@ -19,7 +19,9 @@
   .pg-top::after, .pg-bot::before, .b-oc::before, .b-oc::after { display: none; }
   .pg-hud::before, .pg-hud::after { content: ""; position: absolute; z-index: -1; background: var(--bg); }
   .pg-hud::before { left: 0; right: 0; top: 0; border-bottom: .02rem solid var(--s7); }
-  &:is([data-screen=cards], [data-screen=choice], [data-screen=pause]) :is(.pg-hud, .pg-ctl) { visibility: hidden; }
+  /* 카드·갈림길·일시정지에서는 HUD를 감춘다. visibility로 감추면 싸움이 시작될 때 HUD를 한꺼번에 다시 칠해 끊긴다(휴대폰 크기 31~48ms). 그래서 칠한 채로 투명하게 두고, 눌리지 않게 하고 초점을 받는 것(패치, 음소거)만 숨긴다. 배속·일시정지는 이때 꺼져 있어 초점을 받지 않는다. 이 둘까지 visibility로 숨기면 다시 끊긴다 */
+  :is(.pg-hud, .pg-ctl) { will-change: opacity; }
+  &:is([data-screen=cards], [data-screen=choice], [data-screen=pause]) :is(.pg-hud, .pg-ctl) { opacity: .001; &, & * { pointer-events: none !important; } :is(.pt, .ctl[data-act=mute]) { visibility: hidden; } }
   .pg-ctl { right: calc(var(--sr) + .1rem); top: calc(var(--st) + .05rem); gap: .06rem; }
   .ctl { width: var(--ct); height: var(--ct); } .ctl[data-act=debug] { display: none; }
   .ctl small { font-size: max(.14rem, 12px); letter-spacing: -.02em; }
@@ -126,6 +128,7 @@
   .pcb { padding: .1rem .22rem; } .c-top { height: .3rem; } .c-ic { width: 1.12rem; height: 1.12rem; margin: .06rem 0; } .c-d { margin-top: .04rem; } .c-s { margin-bottom: .06rem; padding: .03rem .12rem; }
   .res { width: min(13rem, calc(100vw - var(--sl) - var(--sr) - .5rem)); grid-template-columns: 1fr 4.9rem; gap: .4rem; } .s-result h1 { font-size: .62rem; } .r-l p { margin: 0 0 .08rem; }
   .s-result.won .res { left: calc(var(--sl) + .2rem); right: calc(var(--sr) + .2rem); top: auto; bottom: calc(var(--sb) + .2rem); transform: none; grid-template-columns: 4.6rem 4.6rem; } .r-h { top: calc(var(--st) + .1rem); }
+  .s-result.won .rs dd { display: flex; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
   .blades { display: grid; grid-template-columns: 1fr 1fr; gap: .12rem; } .blade { grid-template-columns: .9rem 1fr 1.8rem; } .b-ic { width: .9rem; padding: 0 0 0 .2rem; grid-row: 1 / 3; } .b-lv { grid-column: 2 / 4; grid-row: 2; } .buy { width: 1.8rem; }
 }
 .pg-ui:is([data-lay=port], [data-lay=land]) :is(.w-n, .hp-v) :is(i, em, small, span) { font-size: max(.16rem, 12px); }

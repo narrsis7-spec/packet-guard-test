@@ -111,7 +111,7 @@
     layout() {
       const W = Math.max(1, innerWidth), H = Math.max(1, innerHeight), lay = W / H < .9 ? 'port' : H < 560 || W < 900 ? 'land' : 'wide';
       D.documentElement.style.fontSize = lay === 'port' ? Math.min(W / 6, H / 12.9) + 'px' : lay === 'land' ? Math.min(H / 6.5, W / 13.4) + 'px' : '';
-      this.lay = this.root.dataset.lay = lay; this._tip(null); this._bigText();
+      this.lay = this.root.dataset.lay = lay; this._veil(); this._tip(null); this._bigText();
       if (lay === 'wide') return { lay, rect: null };
       const r = this.field.getBoundingClientRect();
       return { lay, rect: { x: r.left, y: r.top, w: Math.max(40, r.width), h: Math.max(40, r.height) } };
@@ -331,6 +331,11 @@
     }
 
     /* ---------- 화면 바꾸기 ---------- */
+    // 좁은 화면의 카드·갈림길·일시정지에서는 HUD가 칠한 채로 투명하다(css/compact.css). 화면 읽기 프로그램에도 숨기고, 그 안의 초점은 놓는다
+    _veil() {
+      const off = this.lay !== 'wide' && (this.name === 'cards' || this.name === 'choice' || this.name === 'pause'), a = D.activeElement;
+      for (const n of [this.hudEl, this.ctl]) { if (off) n.setAttribute('aria-hidden', 'true'); else n.removeAttribute('aria-hidden'); if (off && a && n.contains(a)) a.blur(); }
+    }
     screen(name, data) {
       data = data || {};
       this._seen(data.save);
@@ -345,7 +350,7 @@
       }
       this.cur = null; this.loadEl.hidden = true;
       const hud = name === 'fight' || name === 'cards' || name === 'choice' || name === 'pause';
-      this.hudEl.hidden = !hud; this.e.ocs.inert = name !== 'fight';
+      this.hudEl.hidden = !hud; this.e.ocs.inert = name !== 'fight'; this._veil();
       this.e.bSpeed.hidden = this.e.bPause.hidden = !hud; this.e.bSpeed.disabled = this.e.bPause.disabled = name !== 'fight';
       if (name !== 'fight') this._bannerOff();
       if (name === 'fight') { if (D.activeElement && D.activeElement !== D.body) D.activeElement.blur(); return; }
