@@ -11,7 +11,7 @@
     bomb: { clock: 9, near: 170, hold: 0.8, rush: 1.3, speed: 560, r: 190, push: 460, hurt: 4, early: 2 } };
   // mirror. arc: 앞쪽 거울의 반각(라디안), hits: 이만큼 되쏘면 과열로 열림, open: 열려 있는 시간, dmg: 되쏜 탄의 피해, speed: 되쏜 탄의 빠르기, spread: 흩어짐, jam: 이보다 짧은 교란에는 꺼지지 않음(EMP의 4초 가운데 앞의 2초만 꺼지고, 번개 구름의 0.5초에는 버틴다)
   E.mitm_phantom = { name: '거울 유령', hp: 170, speed: 62, r: 36, mass: 5, dmg: 8, gold: 10, armor: 0, rest: 0.6, acc: 420, back: 220, rest2: 1.2, aim: 160, hold: 330, stay: 16, ai: '_mitm',
-    mirror: { arc: 1.05, hits: 5, open: 3.2, dmg: 1, speed: 340, spread: 0.3, jam: 2 } };
+    mirror: { arc: 1.05, hits: 5, open: 3.2, dmg: 1.1, speed: 340, spread: 0.3, jam: 2 } };
   // nest. pods: 품은 알의 수, every: 낳는 간격, max: 한 둥지에서 나와 살아 있는 수, windup: 예고, burst: 부서질 때 한꺼번에 나오는 최대 수
   E.worm_hive = { name: '웜 둥지', hp: 420, speed: 36, r: 48, mass: 14, dmg: 12, gold: 16, armor: 2, rest: 0.25, acc: 320, back: 140, rest2: 1.8, aim: 40, hold: 380, stay: 26, ai: '_hive',
     nest: { pods: 12, every: 2.4, max: 8, windup: 0.4, burst: 5 } };
