@@ -60,15 +60,40 @@
         (data.state === 'cards' && !data.offer.length) || (data.state === 'choice' && !data.choice)) throw Error('깨진 판');
     // 생성자가 이 sim을 바라보는 물리 콜백과 단별 중력, 정의, 작업 배열을 준비한다.
     var s = new PG.Sim({ wave: data.wave, plain: data.plain }), w = s.world;
+    if (!Object.hasOwn(data, 'mines')) data.mines = [];
+    if (!Object.hasOwn(data, 'discs')) data.discs = [];
+    if (!Object.hasOwn(data, 'nanobots')) data.nanobots = [];
+    if (!Object.hasOwn(data, 'fogs')) data.fogs = [];
+    if (!Object.hasOwn(data, 'syPending')) data.syPending = [];
+    if (!Object.hasOwn(data, 'syFrost')) data.syFrost = [];
+    if (!Object.hasOwn(data, 'syVoltAt')) data.syVoltAt = 0;
+    if (!Object.hasOwn(data, 'syUsed')) data.syUsed = 0;
     Object.keys(s).forEach(function (k) {
-      if (!['rand', 'rule', 'ocDef'].includes(k) && !Object.hasOwn(data, k)) throw Error('빠진 상태 ' + k);
+      if (!['rand', 'rule', 'ocDef', '_gradeTrack', '_gradeReport', '_gradeHistory', '_gradePaid', '_firstS', '_earnedFirstS', 'vaccines', 'vaccineState', 'vaccinePatch', 'signatureDB', '_signatureEarned', 'signatureRun'].includes(k) && !Object.hasOwn(data, k)) throw Error('빠진 상태 ' + k);
     });
     delete data.world;
     Object.assign(s, data);
+    if (!data.signatureRun) s.signatureRun = data.seed + ':legacy';
+    if (!data._gradeTrack) {
+      s._gradeTrack = { start: data.time - data.waveTime, combo: data.combo || 0, repairs: 0, legacy: true };
+      if (!data._gradeReport && (data.outroT > 0 || data.state === 'choice')) {
+        s._gradeReport = PG.legacyGrade(Math.min(4, Math.floor(s.wave / PG.STAGE_LEN) + 1));
+        s._gradeReport.multiplier = 1; s._gradeReport.firstS = false;
+        s._gradeReport.chips = { boss: null, clear: data.outroT > 0 ? s._rewardAmount(s.wave + 1, 'clear') : null, firstS: 0 };
+      }
+    }
+    if (!s._gradeReport && data.state === 'choice') {
+      s._gradeReport = PG.legacyGrade(Math.min(4, Math.floor(s.wave / PG.STAGE_LEN) + 1));
+      s._gradeReport.multiplier = 1; s._gradeReport.firstS = false;
+      s._gradeReport.chips = { boss: null, clear: null, firstS: 0 };
+    }
+    if (!Object.hasOwn(data, '_gradeHistory')) s._gradeHistory = s._gradeReport ? [{ stage: Math.floor(s.wave / PG.STAGE_LEN) + 1, grade: s._gradeReport.grade }] : [];
     if (s.choice && s.choice.moreChips == null) s.choice.moreChips = s._makeChoice().moreChips;
+    if (s.boss && !s.boss.debuffs) s.boss.debuffs = [];
     s.rand = PG.rng(o.rng);
     s.enemies.forEach(function (e) { e.def = PG.ENEMIES[e.type]; if (!e.def || e.b.ud !== e) throw Error('적'); });
-    s.arms.forEach(function (t) { t.def = PG.weapon(t.id); if (!t.def) throw Error('무기'); });
+    s.arms.forEach(function (t) { t.def = PG.weapon(t.id); if (!t.def) throw Error('무기'); if (t.id === 'evo_aegis' && PG.ARM.aegis.absorbMax > 0 && t.absorb == null) t.absorb = PG.ARM.aegis.absorbMax; });
+    s._refreshSynergy();
     WORLD.forEach(function (k) { w[k] = world[k]; });
     if (o.size !== w._hs) {
       w._hs = o.size;

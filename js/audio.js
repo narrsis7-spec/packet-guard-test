@@ -19,7 +19,7 @@
     };
   }
   function calm(f) { try { f.frequency.automationRate = f.Q.automationRate = f.detune.automationRate = f.gain.automationRate = 'k-rate'; } catch (e) {} } // 필터 계산을 표본마다 하지 않게(CPU 절약)
-  function setNow(p, v, t, tau) { // 지금 값에서 부드럽게 v로
+  function setNow(p, v, t, tau) {
     if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(t); else p.cancelScheduledValues(t);
     p.setTargetAtTime(v, t, tau);
   }
@@ -239,6 +239,12 @@
     wTick: { n: 4, d: 0.2, lv: -26, dr: 2, rv: 1, gap: 0.07, late: 0.03, max: 3, pri: 2, vr: 1.5, f: function (k, t) { // 짧은 방전
       for (var i = 0; i < 4; i++) k.noise(t + k.r() * 0.09, { bp: [k.rr(2200, 6500), 0, 0, 2], d: k.rr(0.008, 0.025), g: k.rr(0.5, 1), p: k.rr(-0.6, 0.6) }); k.tone(t, { w: 'sawtooth', f: 220, d: 0.09, bp: 1800, dr: 4, g: 0.4 });
     } },
+    wFrostRail: { n: 2, d: .55, lv: -22, dr: 1.5, rv: 1, gap: .1, late: 0, max: 2, pri: 4, vr: .4, f: function (k, t) { k.boom(t, 140, 45, .3, .6); k.noise(t, { hp: 3600, d: .08, g: .6 }); k.fm(t+.04, { f: 2400, m: 1.4, i: 1, id: .05, d: .3, g: .3 }); } },
+    wArcLaser: { n: 2, d: .3, lv: -27, dr: 1.4, rv: 1, gap: .12, late: 0, max: 2, pri: 3, vr: .4, f: function (k, t) { k.tone(t, { w: 'sawtooth', f: 440, f2: 1300, ft: .12, d: .16, g: .4 }); k.noise(t+.03, { bp: [4200, 0, 0, 3], d: .05, g: .35 }); } },
+    wSwarm: { n: 2, d: .4, lv: -27, dr: 1.5, rv: 1, gap: .1, late: 0, max: 2, pri: 3, vr: .5, f: function (k, t) { k.noise(t, { bp: [800, 2400, .2, 2], d: .24, g: .5 }); k.tone(t, { f: 480, f2: 960, ft: .12, d: .18, g: .35 }); } },
+    wMine: { n: 2, d: 0.35, lv: -24, dr: 1.4, rv: 1, gap: 0.08, late: 0, max: 2, pri: 3, vr: 0.4, f: function (k, t) { k.tone(t, { w: 'triangle', f: 640, f2: 280, ft: .08, d: .16, g: .6 }); k.metal(t, 260, .3, .18, 4); } },
+    wDisc: { n: 2, d: 0.3, lv: -24, dr: 1.2, rv: 1, gap: 0.08, late: 0, max: 2, pri: 3, vr: 0.4, f: function (k, t) { k.noise(t, { hp: 2400, d: .08, g: .45 }); k.metal(t, 780, .4, .22, 5); } },
+    wGatling: { n: 3, d: 0.18, lv: -27, dr: 1.2, rv: 0, gap: 0.06, late: 0, max: 2, pri: 2, vr: 0.4, f: function (k, t) { k.noise(t, { hp: 1100, d: .025, g: .5 }); k.tone(t, { f: 180, f2: 70, d: .07, g: .45 }); } },
     wShield: { n: 2, d: 0.6, lv: -21, dr: 1.3, rv: 2, gap: 0.08, late: 0.06, max: 2, pri: 5, vr: 0.5, f: function (k, t) { // 보호막이 깨짐
       k.tone(t, { w: 'triangle', f: 1480, f2: 370, ft: 0.16, d: 0.24, g: 0.7 }); k.noise(t, { bp: [4200, 1200, 0.2, 1.5], d: 0.2, g: 0.7 }); k.fm(t, { f: 740, m: 2.41, i: 2, id: 0.1, d: 0.4, g: 0.35 }); k.bits(t + 0.04, 8, 0.3, 1200, 3800, 0.2, 0.05);
     } },
@@ -700,7 +706,7 @@
       var c = this.c, now = c.currentTime;
       if (s === this.want) return;
       this.want = s;
-      if (s === 'off') { // 바로 줄이고 끝
+      if (s === 'off') {
         setNow(this.gate.gain, 0, now, 0.18); setNow(this.wet.gain, 0, now, 0.18);
         this.drop(now, 0.2); this.cur = 'off'; return;
       }
@@ -709,7 +715,7 @@
         setNow(this.gate.gain, 1, now, 0.12); setNow(this.wet.gain, 1, now, 0.12);
         this.next = now + 0.08; this.headIn = true; this.enter(s, this.next); return;
       }
-      var q = this.quant(), left = (q - this.step % q) % q, t1 = this.next + left * this.dur; // 바뀌는 순간
+      var q = this.quant(), left = (q - this.step % q) % q, t1 = this.next + left * this.dur;
       if ((s === 'boss' || (s === 'fight' && this.cur !== 'boss')) && t1 - now > 0.35) this.riser(now + 0.03, t1 - now - 0.03, s === 'boss' ? 0.2 : 0.1);
     },
     quant: function () { return SOFT[this.cur] || SOFT[this.want] ? 4 : this.cur === 'choice' || this.want === 'choice' ? 8 : 16; },
@@ -750,7 +756,7 @@
       while (q.length > 1 && q[1][0] <= now) q.shift();
       return q.length && q[0][0] <= now && this.cur === 'boss' && q[0][1] || s;
     },
-    drop: function (t, tau) { // 길게 끄는 소리 정리
+    drop: function (t, tau) {
       this.pads.forEach(function (p) { if (p.end > t) { setNow(p.g.gain, 0, t, tau); p.o.forEach(function (o) { try { o.stop(t + tau * 7); } catch (e) {} }); } });
       this.pads = [];
     },
@@ -1082,7 +1088,7 @@
       if (!this._off && c.state !== 'running' && Date.now() - this._unT > 800) return false;
       o = o || {};
       var now = c.currentTime, t = Math.max(now, this._next[name] || 0), v = this._v, i, same = 0, oldest = null, weak = null;
-      if (t - now > (d.late || 0)) { st.dropped++; return false; } // 너무 몰림
+      if (t - now > (d.late || 0)) { st.dropped++; return false; }
       for (i = v.length - 1; i >= 0; i--) {
         if (v[i].end <= now) { v.splice(i, 1); continue; }
         if (v[i].n === name) { same++; if (!oldest || v[i].t < oldest.t) oldest = v[i]; }
@@ -1208,19 +1214,93 @@
     var i = Math.max(0, (n | 0) - 1); if (i > 10) i = 7 + ((i - 11) % 4);
     return PENT[i % 5] + 12 * Math.floor(i / 5);
   };
+  // 보스마다 경고 박자와 공격 음색을 다르게 한다.
+  var O488_EVENTS = {
+    lovebugEnvelope: 'lovebugWarn', lovebugBurst: 'lovebugAttack', chernobylCountdown: 'chernobylWarn', chernobylBlast: 'chernobylAttack',
+    stuxnetWarning: 'stuxnetWarn', stuxnetStrike: 'stuxnetAttack', wannacryWarning: 'wannacryWarn', wannacryLock: 'wannacryAttack',
+    slammerWarning: 'slammerWarn', slammerRush: 'slammerAttack', coderedWarning: 'coderedWarn', coderedSwap: 'coderedAttack',
+    confickerWarning: 'confickerWarn', confickerRevive: 'confickerAttack', miraiWarning: 'miraiWarn', miraiFire: 'miraiAttack',
+    vaccinePatch: 'vacPatch', mirrorOpen: 'mirrorHeat', bladeOrbit: 'bladeOrbit', synergy: 'synergy', synergyBolt: 'synergyBolt', synergyFrost: 'synergyFrost', synergyLink: 'synergyLink', mainTrait: 'mainTrait', lovebugStagger: 'lovebugStagger', stuxnetControl: 'stuxnetControl', wannacryUnlock: 'wannacryUnlock', coderedShotWarning: 'coderedShotWarning', miraiShotWarning: 'miraiShotWarning', cryoLine: 'cryoLine'
+  };
+  // Each cue has its own motion and texture; definitions share only playback limits.
+  function o488(name, duration, level, gap, priority, fn, reverb) {
+    D[name] = { n: 1, d: duration, lv: level, rv: reverb || 0, gap: gap, late: 0, max: /Warn$/.test(name) ? 1 : 2, pri: priority, vr: 0, f: fn };
+  }
+  o488('lovebugWarn', .72, -20, .7, 8, function(k,t) { k.bell(t, 81, .28, .6); k.bell(t+.18, 85, .28, .5); k.tone(t+.37,{f:1120,f2:1020,d:.18,g:.26}); });
+  o488('lovebugAttack', .65, -21, .3, 6, function(k,t) { k.noise(t,{hp:1800,d:.055,g:.8}); k.noise(t,{bp:[1600,600,.12,1],d:.15,g:.55}); k.bits(t+.04,12,.3,1300,4000,.25,.025); });
+  o488('chernobylWarn', .9, -19, .7, 8, function(k,t) { [0,.22,.38,.49,.57,.63].forEach(function(u){k.noise(t+u,{hp:3000,d:.014,g:.6});}); k.tone(t,{w:'square',f:115,a:.02,h:.45,d:.3,lp:500,g:.4}); });
+  o488('chernobylAttack', 1.5, -19, .4, 6, function(k,t) { k.noise(t,{lp:[3400,110,.38,1],d:.8,dr:3,g:.9}); k.boom(t,130,32,1.25,1); k.wide(t+.06,{a:.05,lp:[800,90,1,1],d:1.15,g:.55}); }, 2);
+  o488('stuxnetWarn', .9, -20, .7, 8, function(k,t) { k.tone(t,{w:'sawtooth',f:165,f2:145,ft:.65,a:.01,h:.45,d:.35,lp:1000,g:.55}); k.tone(t+.42,{w:'triangle',f:330,f2:242,ft:.3,d:.3,g:.3}); });
+  o488('stuxnetAttack', .8, -21, .3, 6, function(k,t) { k.crunch(t,.44,1100,.8); [0,.09,.18,.27,.36].forEach(function(u,i){k.metal(t+u,300+i*70,.17,.22,4,i%2?.5:-.5);}); });
+  o488('wannacryWarn', .7, -21, .7, 8, function(k,t) { [0,.18,.36].forEach(function(u,i){k.metal(t+u,700-i*85,.1,.4,4);}); });
+  o488('wannacryAttack', .7, -20, .3, 6, function(k,t) { k.noise(t,{lp:[2100,400,.07,1],d:.12,g:.75}); k.metal(t,155,.55,.6,7); k.boom(t,105,55,.3,.7); }, 1);
+  o488('slammerWarn', .3, -21, .7, 8, function(k,t) { k.tone(t,{w:'triangle',f:320,f2:2800,ft:.09,d:.14,g:.7}); });
+  o488('slammerAttack', .5, -22, .3, 6, function(k,t) { k.noise(t,{bp:[600,4800,.12,1],d:.19,g:.7,p:-.7}); [0,.06,.12,.18].forEach(function(u){k.noise(t+u,{hp:2400,d:.018,g:.55});}); });
+  o488('coderedWarn', .8, -20, .7, 8, function(k,t) { k.tone(t,{w:'square',f:220,f2:700,ft:.55,a:.008,h:.42,d:.2,lp:[600,2400,.55,1],g:.55}); });
+  o488('coderedAttack', .6, -21, .3, 6, function(k,t) { k.tone(t,{w:'sawtooth',f:300,f2:1100,ft:.3,d:.38,g:.4,p:-.65}); k.tone(t,{w:'triangle',f:1200,f2:260,ft:.3,d:.38,g:.5,p:.65}); });
+  o488('confickerWarn', .65, -26, .7, 8, function(k,t) { [0,.055,.13,.21,.3,.42].forEach(function(u,i){k.noise(t+u,{bp:[3200+i*200,1800,.025,3],d:.035,g:.45,p:i%2?.5:-.5});}); });
+  o488('confickerAttack', .8, -21, .3, 6, function(k,t) { k.noise(t,{hp:2200,d:.018,g:.3}); k.noise(t,{a:.25,bp:[300,3500,.35,1],h:.08,d:.13,g:.65}); k.tone(t,{f:170,f2:1200,ft:.42,a:.13,d:.42,g:.5}); k.noise(t+.4,{hp:2500,d:.07,g:.5}); });
+  o488('miraiWarn', .7, -21, .7, 8, function(k,t) { [0,.12,.24,.36].forEach(function(u,i){k.tone(t+u,{w:'square',f:660+i*120,h:.025,d:.04,g:.45});}); });
+  o488('miraiAttack', .6, -21, .3, 6, function(k,t) { [0,.045,.09,.14,.2].forEach(function(u,i){k.noise(t+u,{hp:1800+i*250,d:.025,g:.65}); k.tone(t+u,{w:'square',f:1600-i*180,f2:250,d:.045,g:.35});}); });
+  o488('wBulwarkAbsorb', .35, -27, .1, 3, function(k,t) { k.tone(t,{f:900,f2:460,d:.16,g:.55}); k.noise(t,{bp:[1600,800,.1,3],d:.1,g:.32}); });
+  o488('wBulwarkFire', .5, -24, .1, 4, function(k,t) { k.tone(t,{f:900,f2:460,d:.16,g:.45}); k.noise(t+.03,{bp:[1400,400,.18,2],d:.22,g:.6}); k.boom(t+.03,160,60,.28,.5); });
+  o488('wAegis', .9, -20, .1, 5, function(k,t) { D.wBulwarkFire.f(k,t); k.tone(t+.05,{w:'sawtooth',f:700,f2:55,ft:.5,d:.65,lp:1200,g:.45}); k.boom(t,100,35,.65,.8); }, 2);
+  o488('wNano', .4, -29, .12, 2, function(k,t) { [0,.04,.09].forEach(function(u,i){k.tone(t+u,{f:1400+i*320,f2:2000+i*260,d:.055,g:.4});}); });
+  o488('wMineHit', .5, -24, .1, 4, function(k,t) { k.noise(t,{lp:[2000,220,.12,1],d:.2,g:.8}); k.boom(t,170,58,.3,.8); });
+  o488('wHunterMine', .9, -20, .1, 5, function(k,t) { D.wMineHit.f(k,t); k.noise(t+.06,{a:.03,bp:[500,2600,.25,1],d:.3,g:.45}); k.boom(t,110,36,.7,.7); }, 2);
+  o488('wFog', .9, -24, .15, 5, function(k,t) { D.wNano.f(k,t); k.wide(t,{a:.08,lp:[2600,300,.6,1],d:.7,g:.45}); k.tone(t,{f:180,f2:70,d:.65,g:.35}); }, 1);
+  o488('vacCapsule', .45, -26, .1, 3, function(k,t) { k.noise(t,{bp:[2200,1000,.04,2],d:.04,g:.4}); k.tone(t,{f:800,f2:1250,ft:.1,d:.16,g:.5}); });
+  o488('vacSentry', .5, -25, .1, 3, function(k,t) { k.tone(t,{w:'square',f:780,d:.07,g:.4}); k.tone(t+.11,{w:'square',f:1170,d:.11,g:.4}); });
+  o488('vacVcore', .55, -25, .1, 3, function(k,t) { k.tone(t,{f:1200,f2:450,ft:.2,d:.3,g:.5}); k.noise(t,{bp:[1400,400,.22,2],d:.25,g:.3}); });
+  o488('vacRedbear', .55, -24, .1, 3, function(k,t) { k.boom(t,180,90,.25,.55); k.metal(t+.07,360,.3,.3,4); });
+  o488('vacGoldguard', .55, -25, .1, 3, function(k,t) { k.metal(t,900,.38,.38,5); k.tone(t+.12,{f:1100,f2:1500,d:.15,g:.22}); }, 1);
+  o488('vacPatch', .55, -24, .1, 4, function(k,t) { k.noise(t,{hp:2500,d:.025,g:.35}); k.tone(t,{f:450,f2:1300,ft:.16,d:.25,g:.5}); k.tone(t+.16,{f:1500,d:.15,g:.25}); });
+  o488('mirrorHeat', .6, -24, .1, 4, function(k,t) { k.noise(t,{hp:3500,d:.04,g:.6}); k.metal(t,1100,.4,.3,6); k.bits(t+.02,6,.2,2200,5200,.15,.03); }, 1);
+  o488('bladeOrbit', .24, -34, .22, 2, function(k,t) { k.noise(t,{bp:[1200,3200,.08,1],d:.12,g:.5}); k.metal(t,900,.08,.15,3); });
+  o488('synergy', .6, -24, .25, 4, function(k,t) { k.bell(t,76,.24,.4); k.bell(t+.14,83,.3,.4); });
+  o488('synergyBolt', .2, -35, .18, 2, function(k,t) { k.noise(t,{hp:2400,d:.04,g:.5}); k.tone(t,{w:'square',f:1700,f2:500,d:.07,g:.25}); });
+  o488('synergyFrost', .25, -35, .2, 2, function(k,t) { k.noise(t,{hp:4000,d:.07,g:.4}); k.fm(t,{f:2400,m:1.4,i:.5,d:.12,g:.2}); });
+  o488('synergyLink', .24, -34, .18, 2, function(k,t) { k.tone(t,{f:750,f2:1400,d:.12,g:.4}); k.noise(t,{hp:3000,d:.045,g:.3}); });
+  o488('mainTrait', .6, -23, .25, 4, function(k,t) { k.metal(t,440,.22,.35,4); k.tone(t+.1,{f:600,f2:1100,d:.3,g:.35}); });
+  o488('grade', .7, -23, .5, 5, function(k,t) { k.bell(t,76,.25,.45); k.bell(t+.16,81,.32,.4); });
+  o488('gradeS', 1, -21, .5, 6, function(k,t) { D.grade.f(k,t); k.bell(t+.32,88,.5,.4); k.bits(t+.25,8,.22,2400,4400,.13,.04); }, 1);
+  o488('lovebugStagger', .45, -25, .2, 4, function(k,t) { k.bell(t,81,.15,.4); k.tone(t+.08,{f:950,f2:400,d:.2,g:.35}); });
+  o488('stuxnetControl', .5, -25, .2, 4, function(k,t) { k.tone(t,{w:'sawtooth',f:220,f2:90,d:.3,lp:800,g:.45}); k.metal(t+.1,350,.2,.25,4); });
+  o488('wannacryUnlock', .45, -25, .2, 4, function(k,t) { k.metal(t,620,.12,.35,4); k.metal(t+.1,930,.2,.3,4); });
+  o488('coderedShotWarning', .45, -23, .3, 6, function(k,t) { k.tone(t,{w:'square',f:480,f2:850,ft:.25,d:.3,g:.4}); });
+  o488('miraiShotWarning', .45, -23, .3, 6, function(k,t) { [0,.1,.2].forEach(function(u){k.tone(t+u,{w:'square',f:1250,h:.015,d:.035,g:.4});}); });
+  o488('cryoLine', .3, -34, .22, 2, function(k,t) { k.noise(t,{hp:3600,d:.1,g:.4}); k.tone(t,{f:2100,f2:1300,d:.12,g:.22}); });
+  var O488_VACCINES = { vac_capsule: 'vacCapsule', vac_sentry: 'vacSentry', vac_vcore: 'vacVcore', vac_redbear: 'vacRedbear', vac_goldguard: 'vacGoldguard' };
+  var ARM_KILL = { evo_shatter_rail: 'wFrostRail', evo_arc_storm: 'wStorm', evo_plasma_swarm: 'wSwarm', evo_arc_laser: 'wArcLaser', weapon_mine: 'wMine', weapon_disc: 'wDisc', weapon_gatling: 'wGatling', weapon_nanite: 'wNano', weapon_bulwark: 'wBulwarkFire', evo_blade_storm: 'wDisc', evo_hunter_mine: 'wHunterMine', evo_black_fog: 'wFog', evo_aegis: 'wAegis' };
   // 무기 사건 → 소리. 다뤘으면 true (main.js의 sfx가 먼저 물어본다)
   Audio.arm = function (A, ev, x) {
     var evo = String(ev.id).indexOf('evo_') === 0, q;
+    if (ev.t === 'lovebugEnvelope' && !ev.warning) return true;
+    if (O488_EVENTS[ev.t]) { A.play(O488_EVENTS[ev.t], { x: x }); return true; }
+    if (/^vaccine(Activate|Cleanse|Capture|Mark|Equip|Reflect)$/.test(ev.t)) { q = ev.t === 'vaccineReflect' ? 'vacGoldguard' : O488_VACCINES[ev.id]; if (q) A.play(q, { x: x }); return true; }
     switch (ev.t) {
-      case 'kill': q = PG.ENEMIES && PG.ENEMIES[ev.type]; if (q && q.mass >= 8 && !q.boss) A.play('wreck', { x: x }); return false; // 큰 몸은 찢겨 주저앉는 소리를 더한다
+      case 'grade': A.play(ev.grade === 'S' ? 'gradeS' : 'grade', { x: x }); return true;
+      case 'kill': q = PG.ENEMIES && PG.ENEMIES[ev.type]; if (q && q.mass >= 8 && !q.boss) A.play('wreck', { x: x }); q = ARM_KILL[ev.src]; if (q) A.play(q, { x: x, gain: .3 }); return false; // 출처가 없으면 기존 처치 소리만 쓴다
+      case 'minePlace': A.play('wMine', { x: x, pitch: evo ? -3 : 0 }); return true;
+      case 'mineHit': A.play(ev.hunter ? 'wHunterMine' : 'wMineHit', { x: x }); return true;
+      case 'mineEnd': return true;
+      case 'discLaunch': case 'discHit': A.play('wDisc', { x: x, gain: ev.t === 'discHit' ? .5 : .8 }); return true;
+      case 'discEnd': return true;
+      case 'gatlingShot': A.play('wGatling', { x: x }); return true;
+      case 'nanoInfect': case 'nanoSpawn': case 'nanoHit': A.play('wNano', { x: x }); return true;
+      case 'nanoEnd': case 'fogEnd': return true;
+      case 'fogPlace': A.play('wFog', { x: x }); return true;
+      case 'bulwarkAbsorb': A.play('wBulwarkAbsorb', { x: x }); return true;
+      case 'bulwarkFire': A.play('wBulwarkFire', { x: x }); return true;
+      case 'aegisPulse': A.play('wAegis', { x: x }); return true;
       case 'railCharge': A.play('wCharge', { x: x, pitch: evo ? 4 : 0 }); return true;
-      case 'rail': if (Math.abs(ev.x) > 200 || Math.abs(ev.y) > 200) { A.play('wRail', { x: x, gain: 0.45, pitch: 5 }); return true; } A.play('wRail', { x: x * 0.5, pitch: evo ? 3 : 0 }); if (evo) A.play('wShatter', { x: x, gain: 0.8, pitch: 3 }); return true;
-      case 'laserOn': A.play('wTick', { x: x, gain: 0.8, pitch: 7 }); return true;
+      case 'rail': if (Math.abs(ev.x) > 200 || Math.abs(ev.y) > 200) { A.play('wRail', { x: x, gain: 0.45, pitch: 5 }); return true; } A.play('wRail', { x: x * 0.5, pitch: evo ? 3 : 0 }); if (evo) A.play('wFrostRail', { x: x }); return true;
+      case 'laserOn': A.play(ev.id === 'evo_arc_laser' ? 'wArcLaser' : 'wTick', { x: x, gain: 0.8, pitch: 7 }); return true;
       case 'laserTick': q = ev.id === 'evo_arc_laser'; A.play('wLaser', { x: x * 0.5, gain: 0.7 + 0.5 * ev.heat, pitch: ev.heat * 12 + (q ? 5 : 0) }); return true; // 달아오를수록 높아진다
       case 'laserOff': return true;
       case 'plasma': A.play('wPlasma', { x: x }); return true;
       case 'zap': if (ev.id === 'evo_arc_laser') A.play('wTick', { x: x }); else A.play('wZap', { x: x }); return true;
-      case 'missile': A.play('wMissile', { x: x, gain: ev.kid ? 0.5 : 1, pitch: ev.mode === 'swarm' ? 6 : ev.kid ? 8 : 0 }); return true;
+      case 'missile': A.play(ev.mode === 'swarm' ? 'wSwarm' : 'wMissile', { x: x, gain: ev.kid ? 0.5 : 1, pitch: ev.mode === 'swarm' ? 6 : ev.kid ? 8 : 0 }); return true;
       case 'missileHit': A.play('wBurst', { x: x, gain: ev.kid ? 0.5 : 0.9, pitch: ev.kid ? 5 : 0 }); if (ev.mode === 'swarm') A.play('wPlasma', { x: x, gain: 0.4, pitch: 7 }); return true;
       case 'missileEnd': case 'fieldEnd': case 'thaw': return true;
       case 'frost': A.play('wCryo', { x: x }); return true;

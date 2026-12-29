@@ -5,6 +5,14 @@
   var TAU = Math.PI * 2, C = PG.COL;
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function lerp(a, b, k) { return a + (b - a) * k; }
+  function targetLabel(R, text, x, y) {
+    var c = PG.C, corners = [[-c.WALL_X,-c.WALL_Y],[-c.WALL_X,c.WALL_Y],[c.WALL_X,-c.WALL_Y],[c.WALL_X,c.WALL_Y]].map(function (p) { return R.toScreen(p[0], p[1]); });
+    var xs = corners.map(function (p) { return p.x; }), ys = corners.map(function (p) { return p.y; }), p = R.toScreen(x, y), scale = R.viewScale() * R._cam.zoom, half = R.textWidth(text, 52) * scale / 2 + 6;
+    var left = Math.max(0, Math.min.apply(null, xs)) + half, right = Math.min(R._css.w, Math.max.apply(null, xs)) - half;
+    var top = Math.max(0, Math.min.apply(null, ys)) + 16, bottom = Math.min(R._css.h, Math.max.apply(null, ys)) - 8;
+    var pos = R.toWorld(clamp(p.x, left, Math.max(left, right)), clamp(p.y - Math.max(22, 100 * scale), top, Math.max(top, bottom)));
+    R.text(3, text, pos.x, pos.y, 52, -R._cam.rot, 2, 3, 2, 1, 0.5, 1);
+  }
 
   function View(R, atlas, fx) { this.R = R; this.B = 1; this.at = atlas; this.fx = fx; fx.R = R; this.crowd = 0; this.near = []; this.mark = 0; this.shieldA = 0; this.coolA = 0; this.slowA = 0; this.heatA = 0; this.t = 0; }
 
@@ -14,16 +22,17 @@
   View.prototype.draw = function (sim, k, gdt, rdt) {
     var R = this.R, fx = this.fx, i;
     this.t += gdt; var t = this.t; this.ux = -Math.sin(R.rot); this.uy = -Math.cos(R.rot); // 화면 위쪽이 월드에서 어느 방향인지(세로 화면은 전장을 돌려 그린다)
-    this.B = R.body || 1; // 휴대폰에서 본체·적·탄의 그림만 키우는 배수(PG.C.PHONE_BODY). 맞는 판정은 그대로다
+    this.B = R.body || 1; this.bossSim = sim; // 휴대폰에서 그림만 키우고 맞는 판정은 그대로 둔다
     R.begin(fx.cam, t); R.keyLights(fx.flashes);
     var st = fx.stage; if (st && !this.look) this.look = {};
     if (st) st.look(this.look);
     if (PG.Ground) { if (!R.ground) R.ground = new PG.Ground(R); fx.ground = R.ground; R.ground.sync(this.look, sim); } // 바닥 흔적
-    R.background({ danger: fx.danger, pulse: fx.pulse * fx.fl.big, pulseCol: fx.pulseCol, wave: sim.wave, cold: fx.cold, look: st ? this.look : null, soon: st ? st.soon(sim) : null });
+    R.background({ danger: fx.danger, dangerPulse: fx.flashMode === 'off' ? 0 : fx.flashMode === 'low' ? .06 : .2, pulse: fx.pulse * fx.fl.big, pulseCol: fx.pulseCol, wave: sim.wave, cold: fx.cold, look: st ? this.look : null, soon: st ? st.soon(sim) : null });
     if (st) st.beacons(R, t, this.look.alert * (st.mode === 2 ? 1 - this.look.t : 1) * this.look.power, fx.calm);
     if (st) st.lamps(R, t, (1 - this.look.alert) * this.look.power, fx.calm);
     fx.drawFloor(R);
     this.zones(sim, t, rdt);
+    this.bossGround(sim, k);
     // 붐빌수록 파편·입자·방패를 흐리게 해 적이 먼저 보이게 한다
     this.crowd += (clamp((sim.enemies.length - 18) / 22, 0, 1) - this.crowd) * Math.min(1, rdt * 4); fx.dim = 1 - 0.55 * this.crowd;
     this.debris(sim, k);
@@ -90,6 +99,28 @@
     if (this.coolA > 0.02) R.light(0, 0, 1300 * PG.StageBg.K, 0.10 * this.coolA, 0.26 * this.coolA, 0.42 * this.coolA);
   };
 
+  View.prototype.bossGround = function (sim, k) {
+    var e = sim.boss, R = this.R, i, q, f, x, y;
+    if (!e || e.dead || !(e.wind > 0)) return;
+    if (e.type === 'stuxnet_boss') {
+      q = sim._byId(e.controller); if (!q || q.dead) return;
+      x = lerp(e.b.px, e.b.x, k); y = lerp(e.b.py, e.b.y, k);
+      R.line(0, x, y, lerp(q.b.px, q.b.x, k), lerp(q.b.py, q.b.y, k), 6, 2.3, 0.8, 0.2, 0.8);
+      R.ring(0, q.b.x, q.b.y, q.b.r * (1.6 + e.wind * 0.2), 5, 2.5, 0.9, 0.2, 0.85);
+      return;
+    }
+    if (e.type !== 'chernobyl_boss') return;
+    f = clamp(1 - e.wind / (e.attacks ? Math.max(3, 5 - e.phase * 0.5) : 12), 0, 1);
+    R.disc(0, 0, 0, 500, 0.8, 0.18, 0.02, 0.08 + f * 0.14);
+    R.ring(0, 0, 0, 500, 7, 2.5, 0.8, 0.12, 0.65);
+    R.ring(0, 0, 0, 500 * f, 8, 2.5, 0.8, 0.12, 0.55);
+    x = lerp(e.b.px, e.b.x, k); y = lerp(e.b.py, e.b.y, k);
+    for (i = 0; i < (e.chips || []).length; i++) {
+      q = sim._byId(e.chips[i]); if (!q || q.dead) continue;
+      R.line(0, x, y, lerp(q.b.px, q.b.x, k), lerp(q.b.py, q.b.y, k), 5, 2.4, 1, 0.2, 0.7);
+    }
+  };
+
   View.prototype.debris = function (sim, k) {
     var d = sim.world.debris, R = this.R, ux = this.ux, uy = this.uy; if (!d || !d.items) return;
     for (var i = 0; i < d.items.length; i++) {
@@ -127,7 +158,7 @@
     }
   };
 
-  View.prototype.sheetOf = function (type) { var e = PG.ENEMIES[type]; return (e && e.sheet) || type; };
+  View.prototype.sheetOf = function (type) { var e = PG.ENEMIES[type], id = (e && e.sheet) || type; if (!this.at.sheet(id)) { if (type === 'love_real' || type === 'love_fake') return 'cipher'; if (/^(lovebug|chernobyl|stuxnet|wannacry|slammer|codered|conficker|mirai)_boss$/.test(type)) return 'ransom_boss'; } return id; };
 
   View.prototype.corpse = function (o) {
     var id = this.sheetOf(o.type), sh = this.at.sheet(id), f = o.t / o.d, split = !!this.fx.partSheet(o.type), w = this.B * o.r / sh.meta.radius * (1 + f * (split ? 0.12 : 0.35)), len = this.at.animLen(id, 'death');
@@ -142,6 +173,9 @@
   View.prototype.enemy = function (e, k, t, rim) {
     var R = this.R, b = e.b, br = b.r * this.B, id = this.sheetOf(e.type), sh = this.at.sheet(id), v = this.fx.vis(e);
     var x = lerp(b.px, b.x, k), y = lerp(b.py, b.y, k), w = br / sh.meta.radius, anim, at, rot = e.a || 0;
+    w *= e.look || e.def.look || 1;
+    if (e.type === 'love_real' || e.type === 'love_fake') w *= 1.4;
+    if (e.type === 'love_fake' || e.type === 'stux_control') { x += Math.sin(t * 31 + e.seed) * 3; y += Math.cos(t * 27 + e.seed) * 3; }
     if (e.hitT < 0.12 && e.hitT >= 0) { anim = 'hit'; at = e.hitT; }
     else if ((e.type === 'crawler' || e.type === 'trojan' || e.type === 'cryptojacker' || e.type === 'logic_bomb' || e.type === 'mitm_phantom' || e.type === 'worm_hive') && e.atkT != null && e.atkT >= 0 && e.atkT < 0.5) { anim = 'attack'; at = e.atkT; }
     else if (e.type === 'cipher') { anim = e.hp < e.maxHp * 0.55 ? 'cracked' : 'idle'; at = t + v.seed; rot = lerp(b.pa, b.a, k); } // 절반쯤 깎이면 금 간 그림
@@ -161,13 +195,36 @@
     var bx = x - Math.cos(rot) * br, by = y - Math.sin(rot) * br, fl2 = 0.7 + Math.random() * 0.5;
     if (e.type === 'spam_bot' && sp > 25) { var tl = Math.min(34, 8 + sp * 0.13) * fl2; R.line(2, bx, by, bx - Math.cos(rot) * tl, by - Math.sin(rot) * tl, 6, 2.4, 0.32, 0.12, 0.85 * cr * cr, 0); R.line(2, bx, by, bx - Math.cos(rot) * tl * 0.5, by - Math.sin(rot) * tl * 0.5, 2.6, 3.0, 1.7, 0.6, 0.9 * cr * cr, 0); } // 새 그림의 크림슨 불빛에 맞춘다. 밝기(휘도)는 앞의 분홍·초록·보라와 같다
     else if (e.type === 'ddos_tank') { for (var h = -1; h < 2; h += 2) R.glow(2, bx - Math.sin(rot) * h * br * 0.4, by + Math.cos(rot) * h * br * 0.4, 13 * fl2, 1.8, 0.6, 0.1, 0.5); }
-    else if (e.type === 'bug_worm' || e.type === 'bug_mini') R.glow(2, x, y, br * 1.15, 0.38, 0.50, 0.14, 0.22 + 0.12 * Math.sin(t * 9 + v.seed * 5));
+    else if (e.type === 'bug_worm' || e.type === 'bug_mini' || e.type === 'lovebug_mini') R.glow(2, x, y, br * 1.15, 0.38, 0.50, 0.14, 0.22 + 0.12 * Math.sin(t * 9 + v.seed * 5));
     if (st > 0.05 && e.type !== 'cipher') R.line(2, x, y, x - b.vx * 0.07, y - b.vy * 0.07, br * 0.8, 0.45, 0.6, 0.35, 0.3 * st * 3, 0); // 튕겨 날아가는 자취
     if (e.type === 'ddos_tank') { R.light(x, y, 130, 0.35, 0.09, 0.03); if (this.zero) this.weak(x, y, br * 0.6, t); }
     if (e.type === 'crawler' && anim === 'attack') R.glow(2, x + Math.cos(rot) * br * 1.5, y + Math.sin(rot) * br * 1.5, 12 + e.atkT * 34, 0.75, 0.48, 0.82, 0.7);
     if (e.stun > 0) for (var i = 0; i < 2; i++) { var a = Math.random() * TAU, q = br * 1.1; R.line(2, x + Math.cos(a) * q, y + Math.sin(a) * q, x + Math.cos(a + 0.7) * q, y + Math.sin(a + 0.7) * q, 2.4, 0.9, 1.6, 3, 0.8); }
     if (slow > 0.4 && this.coolA > 0.1) { var fz = this.coolA; R.flake(2, x, y, br * 1.25, v.seed, 0.7, 1.5, 2.2, 0.55 * fz); R.glow(2, x, y, br * 1.5, 0.15, 0.45, 0.8, 0.35 * fz); } // 얼어붙은 적
     if (e.elite) this.elite(e, x, y, t);
+    if (e.type === 'love_real' || e.type === 'love_fake') R.ring(2, x, y, br * 0.8, 6, e.type === 'love_fake' ? 3 : 0.3, e.type === 'love_fake' ? 0.3 : 2.5, 0.2, 1);
+    if (e.type === 'love_fake') { R.line(3, x - br * 0.35, y - br * 0.45, x, y, 4, 3, 3, 3, 1); R.line(3, x, y, x - br * 0.2, y + br * 0.4, 4, 3, 3, 3, 1); }
+    if (e.type === 'love_real') R.glow(2, x + br * 0.3, y - br * 0.3, 8 + 4 * Math.sin(t * 7), 2.5, 2.5, 1, 0.9);
+    if (e.type === 'love_real' || e.type === 'love_fake') {
+      var mx = x + (e.type === 'love_fake' ? -1 : 1) * br * 1.6, my = y - br * 1.8, mr = br * 0.62;
+      R.disc(3, mx, my, mr, 0.02, 0.02, 0.03, 0.95);
+      if (e.type === 'love_fake') {
+        R.line(3, mx - mr * 0.55, my - mr * 0.55, mx + mr * 0.55, my + mr * 0.55, 5, 2.8, 2.8, 2.8, 1);
+        R.line(3, mx + mr * 0.55, my - mr * 0.55, mx - mr * 0.55, my + mr * 0.55, 5, 2.8, 2.8, 2.8, 1);
+      } else R.ring(3, mx, my, mr * 0.55, 5, 2.8, 2.8, 2.8, 1);
+    }
+    if (e.type === 'chernobyl_chip') R.ring(2, x, y, br * 1.2, 5, 3, 1.2, 0.1, 1);
+    if (e.type === 'stux_control') R.ring(2, x, y, br * 1.2, 5, 0.5, 2, 3, 1);
+    if (e.type === 'wannacry_key' || e.type === 'wannacry_block') {
+      var upright = -R._cam.rot, uc = Math.cos(upright), us = Math.sin(upright), key = e.type === 'wannacry_key', size = br * (key ? 1.65 : 2.05);
+      function markLine(ax, ay, bx, by, width) { R.line(3, x + (ax * uc - ay * us) * size, y + (ax * us + ay * uc) * size, x + (bx * uc - by * us) * size, y + (bx * us + by * uc) * size, width, 3, 3, 3, 1); }
+      R.poly(3, x, y, upright + (key ? 0 : Math.PI / 4), size, key ? 6 : 4, 2.8, 2.8, 3, 1);
+      R.poly(3, x, y, upright + (key ? 0 : Math.PI / 4), size * 0.82, key ? 6 : 4, 0.12, 0.10, 0.18, 1);
+      if (key) { R.ring(3, x + us * size * 0.22, y - uc * size * 0.22, size * 0.22, 4, 3, 3, 3, 1); markLine(0, 0, 0, 0.5, 4); markLine(0, 0.32, 0.2, 0.32, 4); }
+      else { markLine(-0.34, -0.05, 0.34, -0.05, 4); markLine(-0.34, -0.05, -0.34, 0.42, 4); markLine(0.34, -0.05, 0.34, 0.42, 4); markLine(-0.34, 0.42, 0.34, 0.42, 4); R.ring(3, x - us * size * 0.05, y + uc * size * 0.05, size * 0.25, 4, 3, 3, 3, 1, Math.PI + upright, TAU + upright); }
+    }
+    if (e.type === 'conficker_replicator' || e.type === 'conficker_corpse') R.ring(2, x, y, br * 1.3, 5, 1, 3, 1, 1);
+    if (e.type === 'mirai_device') R.ring(2, x, y, br * 1.3, 5, 0.5, 2, 3, 1);
     if (this.foeOver) this.foeOver(e, x, y, t);
     if (this.status) this.status(e, x, y, t);
     if (e.focus) this.reticle(x, y, br * 1.55, t);
@@ -205,19 +262,84 @@
 
   View.prototype.boss = function (e, k, t) {
     if (e.type === 'rootkit_boss') return this.rootkit(e, k, t); // js/foe-view.js
-    var R = this.R, b = e.b, br = b.r * this.B, id = 'ransom_boss', sh = this.at.sheet(id), v = this.fx.vis(e), x = lerp(b.px, b.x, k), y = lerp(b.py, b.y, k), w = br / sh.meta.radius;
+    var R = this.R, b = e.b, br = b.r * this.B, id = /^(lovebug|chernobyl|stuxnet|wannacry|slammer|codered|conficker|mirai)_boss$/.test(e.type) && this.at.sheet(e.type) ? e.type : 'ransom_boss', sh = this.at.sheet(id), v = this.fx.vis(e), x = lerp(b.px, b.x, k), y = lerp(b.py, b.y, k), w = br / sh.meta.radius;
     var atk = e.atkT != null && e.atkT >= 0 && e.atkT < Math.max(0.6, this.at.animLen(id, 'attack')), anim = atk ? 'attack' : (e.hitT < 0.05 && v.fc ? 'hit' : 'move'), at = atk ? e.atkT : anim === 'hit' ? e.hitT : t;
+    if (e.type === 'lovebug_boss' && e.wind > 0) { anim = 'attack'; at = (1 - e.wind / 1.5) * this.at.animLen(id, anim); }
+    if (e.type === 'chernobyl_boss' && e.wind > 0) { anim = 'attack'; at = (1 - e.wind / (e.attacks ? Math.max(3, 5 - e.phase * 0.5) : 12)) * this.at.animLen(id, anim); }
+    if ((e.type === 'lovebug_boss' || e.type === 'chernobyl_boss') && !(e.wind > 0) && e.hitT >= 0 && e.hitT < this.at.animLen(id, 'hit')) { anim = 'hit'; at = e.hitT; }
+    if (v.bossPhase !== e.phase) { v.bossPhase = e.phase; v.bossPhaseAt = t; }
+    if (e.phase > 0 && t - v.bossPhaseAt < this.at.animLen(id, 'rage')) { anim = 'rage'; at = t - v.bossPhaseAt; }
+    if (e.type === 'lovebug_boss' && e.stagger > 0) { anim = 'attack'; at = this.at.animLen(id, anim) * 0.55; }
+    if (e.type === 'stuxnet_boss') { var control = this.bossSim && this.bossSim._byId(e.controller), stopped = e.wind > 0 && (!control || control.dead); if (stopped) { anim = 'move'; at = 0; } else if (!(e.wind > 0) && e.hitT >= 0 && e.hitT < this.at.animLen(id, 'hit')) { anim = 'hit'; at = e.hitT; } else if (e.phase > 0 && t - v.bossPhaseAt < this.at.animLen(id, 'rage')) { anim = 'rage'; at = t - v.bossPhaseAt; } else { anim = 'move'; at = t * (1 + (e.phase || 0)); } }
+    if (e.type === 'wannacry_boss') {
+      if (e.phase > 0) { anim = 'rage'; at = this.at.animLen(id, anim) * (e.phase === 1 ? 0.4 : 0.95); }
+      else if (e.hitT >= 0 && e.hitT < this.at.animLen(id, 'hit')) { anim = 'hit'; at = e.hitT; }
+      else if (e.wind > 0) { anim = 'attack'; at = (1 - e.wind / 1.5) * this.at.animLen(id, anim); }
+    }
+    if (/^(slammer|codered|conficker|mirai)_boss$/.test(e.type) && (e.wind > 0 || e.baseWind > 0 || e.rushLeft > 0)) { anim = 'attack'; at = (1 - Math.max(e.wind || 0, e.baseWind || 0) / (e.type === 'conficker_boss' ? 2 : 1.5)) * this.at.animLen(id, anim); }
     var s = v.s, p = e.phase || 0, pulse = 0.5 + 0.5 * Math.sin(t * (3 + p * 2.5)), rage = p === 2 ? 1 : 0, jit = rage * 2.2;
     x += (Math.random() - 0.5) * jit; y += (Math.random() - 0.5) * jit;
     R.glow(0, x, y + 16, br * 1.7, 0, 0, 0, 0.6);
-    R.glow(2, x, y, br * (1.6 + 0.12 * pulse), 0.55 + 0.25 * rage, 0.06, 0.05, 0.16 + 0.10 * pulse);
+    if (e.type === 'ransom_boss') R.glow(2, x, y, br * (1.6 + 0.12 * pulse), 0.55 + 0.25 * rage, 0.06, 0.05, 0.16 + 0.10 * pulse);
     if (e.dash > 0 && !(t - v.im < 0.045)) { v.im = t; this.fx.image(this.at.frame(id, anim, at), x, y, e.a || 0, w, w, 0.34, 1.0, 0.10, 0.22, 0.5); } // 돌진 잔상
-    R.sprite(1, this.at.frame(id, anim, at), x, y, e.a || 0, w * (1 - s), w * (1 + s), 1.45 + rage * 0.25, 1.35 - rage * 0.1, 1.4 - rage * 0.1, 1, v.fl * v.fl * this.fx.feel.hit * (e.atk === 'dash' ? 0 : v.fc ? 0.22 : 0.14), 1.1, v.fc ? 0.8 : 1.0, v.fc ? 0.5 : 1.1, 34);
-    R.light(x, y, 420, 0.80 + 0.25 * pulse, 0.20, 0.12);
+    if (id !== 'ransom_boss') this.rim(this.at.frame(id, anim, at), x, y, e.a || 0, w * (1 - s), w * (1 + s), 3, 1.8, 0.45, 0.16, 0.8);
+    R.sprite(1, this.at.frame(id, anim, at), x, y, e.a || 0, w * (1 - s), w * (1 + s), id === 'ransom_boss' ? 1.45 + rage * 0.25 : 1, id === 'ransom_boss' ? 1.35 - rage * 0.1 : 1, id === 'ransom_boss' ? 1.4 - rage * 0.1 : 1, 1, v.fl * v.fl * this.fx.feel.hit * (e.atk === 'dash' ? 0 : v.fc ? 0.22 : 0.14), 1.1, 1, 1, 34);
+    if (id === 'ransom_boss') R.light(x, y, 420, 0.80 + 0.25 * pulse, 0.20, 0.12);
+    if (e.type === 'lovebug_boss' && e.wind > 0) R.ring(2, x, y, br * (1.4 + e.wind * 0.25), 8, 3, 0.4, 0.6, 0.9);
+    if (e.type === 'lovebug_boss' && e.stagger > 0) { R.ring(2, x, y, br * 0.55, 7, 3, 2.4, 0.5, 0.95); this.weak(x, y, br * 0.55, t); }
+    if (e.type === 'chernobyl_boss' && e.wind > 0) {
+      var count = Math.ceil(12 * clamp(e.wind / (e.attacks ? Math.max(3, 5 - e.phase * 0.5) : 12), 0, 1));
+      for (var tick = 0; tick < 12; tick++) { var angle = -Math.PI / 2 + tick * TAU / 12; R.ring(2, x, y, br * 1.22, 7, tick < count ? 2.8 : 0.2, tick < count ? 1.4 : 0.16, 0.08, 0.9, angle, angle + 0.3); }
+      R.text(3, String(Math.ceil(e.wind)), x + this.ux * br * 2.1 + Math.cos(R.rot) * br * 0.9, y + this.uy * br * 2.1 - Math.sin(R.rot) * br * 0.9, 48 * this.fx.textK, -R._cam.rot, 3, 1.6, 0.3, 1, 0.5, 1);
+    }
+    if (e.type === 'stuxnet_boss' && e.wind > 0) { R.ring(2, x, y, br * (1.3 + e.wind * 0.15), 6, 2.5, 0.9, 0.2, 0.8); R.text(3, String(Math.ceil(e.wind)), x + this.ux * br * 1.7, y + this.uy * br * 1.7, 48, -R._cam.rot, 3, 1.5, 0.3, 1, 0.5, 1); }
+    if (e.type === 'stuxnet_boss' && e.phase > 0) {
+      var spin = stopped ? 0 : t * (e.phase === 2 ? 7 : 2.2), wobble = e.phase === 2 && !stopped ? Math.sin(t * 18) * br * 0.035 : 0;
+      for (var blade = 0; blade < 6; blade++) {
+        var ba = spin + blade * TAU / 6, bx = Math.cos(ba), by = Math.sin(ba);
+        R.ring(2, x + wobble, y - wobble, br * 1.12, e.phase === 2 ? 8 : 5, e.phase === 2 ? 2.7 : 1.4, e.phase === 2 ? 0.65 : 0.75, e.phase === 2 ? 0.18 : 2.4, 0.9, ba, ba + 0.32);
+        R.line(2, x + bx * br * 0.72, y + by * br * 0.72, x + bx * br * 1.12, y + by * br * 1.12, e.phase === 2 ? 8 : 5, e.phase === 2 ? 2.7 : 1.4, e.phase === 2 ? 0.65 : 0.75, e.phase === 2 ? 0.18 : 2.4, 0.8);
+      }
+    }
+    if (e.type === 'wannacry_boss' && e.wind > 0) R.ring(2, 0, 0, 310, 6, 3, 1.1, 0.2, 0.8);
+    if (e.type === 'wannacry_boss' && e.wind > 0) {
+      var left = Math.ceil(12 * clamp(e.wind / 1.5, 0, 1));
+      for (var tooth = 0; tooth < 12; tooth++) { var ga = tooth * TAU / 12; R.ring(3, 0, 0, 330, 16, tooth < left ? 3 : 0.2, tooth < left ? 2.7 : 0.2, tooth < left ? 1.2 : 0.2, 1, ga, ga + 0.36); }
+    }
+    if (e.type === 'codered_boss') {
+      R.line(3, x - br, y - br * 1.5, x + br, y - br * 1.5, 13, 0.15, 0.15, 0.15, 1);
+      R.line(3, x - br, y - br * 1.5, x + br * (2 * (e.overflow || 0) - 1), y - br * 1.5, 8, 3, 0.3, 0.2, 1);
+      var swap = e.debuffs && e.debuffs.find(function (d) { return d.kind === 'swap'; }), arms = this.bossSim && this.bossSim.arms;
+      if (arms && arms.length > 1 && (e.wind > 0 || swap)) {
+        for (var slot = 0; slot < 2; slot++) R.ring(3, arms[slot].x, arms[slot].y, 70, 8, 3, 1, 0.2, 1);
+        R.line(2, arms[0].x, arms[0].y, arms[1].x, arms[1].y, 6, 3, 1, 0.2, 0.8);
+        R.text(3, swap ? '복구 ' + Math.ceil(swap.left) : '자리 교환', 0, -210, 54, -R._cam.rot, 3, 2, 1, 1, 0.5, 1);
+      }
+    }
+    if (e.type === 'conficker_boss' && e.wind > 0) {
+      var corpse = this.bossSim && this.bossSim._byId(e.corpse), replica = this.bossSim && this.bossSim._byId(e.replicator);
+      if (corpse && !corpse.dead && replica && !replica.dead) {
+        R.line(3, corpse.b.x, corpse.b.y, replica.b.x, replica.b.y, 8, 1, 3, 1, 0.9);
+        targetLabel(R, '폭발로 제거', corpse.b.x, corpse.b.y);
+        targetLabel(R, '복제기 파괴', replica.b.x, replica.b.y);
+      }
+    }
+    if (e.type === 'mirai_boss' && e.baseWind > 0) R.ring(2, x, y, br * 1.5, 8, 0.5, 2, 3, 1);
+    if (e.type === 'mirai_boss' && e.devices) for (var device = 0; device < e.devices.length; device++) {
+      var da = device * TAU / 4, dx = Math.cos(da) * 400, dy = Math.sin(da) * 400, live = this.bossSim && this.bossSim._byId(e.devices[device]), active = device === e.deviceIndex && e.wind > 0;
+      if (live && !live.dead) { R.ring(3, dx, dy, active ? 65 : 48, active ? 10 : 5, 0.8, 2.5, 3, 1); if (active) R.line(2, dx, dy, 0, 0, 12, 0.5, 2, 3, 0.85); }
+      else { R.line(3, dx - 25, dy - 25, dx + 25, dy + 25, 8, 3, 3, 3, 1); R.line(3, dx - 25, dy + 25, dx + 25, dy - 25, 8, 3, 3, 3, 1); }
+    }
+    if (e.type === 'slammer_boss' && e.wind > 0) {
+      var rx = Math.cos(e.rushA), ry = Math.sin(e.rushA), px = -ry * 30, py = rx * 30;
+      R.line(0, x, y, x + rx * 1500, y + ry * 1500, 60, 1.4, 0.25, 0.12, 0.08);
+      for (var side = -1; side <= 1; side += 2) R.line(0, x + side * px, y + side * py, x + rx * 1500 + side * px, y + ry * 1500 + side * py, 4, 2.4, 0.8, 0.25, 0.8);
+      for (var dist = 100; dist < 1500; dist += 130) for (var wing = -1; wing <= 1; wing += 2) R.line(0, x + rx * (dist - 25) + wing * px * 0.7, y + ry * (dist - 25) + wing * py * 0.7, x + rx * dist, y + ry * dist, 4, 2.4, 0.8, 0.25, 0.8);
+    }
     // 어두운 몸이 바닥에 묻히지 않게 중심 자물쇠와 뒤쪽 추진구를 밝힌다
     var ca = Math.cos(e.a || 0), sa = Math.sin(e.a || 0), hx = x - ca * br * 0.08, hy = y - sa * br * 0.08;
-    R.glow(2, hx, hy, br * (0.42 + 0.06 * pulse), 1.7, 0.40 + 0.5 * rage, 0.16, 0.34 + 0.2 * pulse);
-    for (var q = -2; q <= 2; q++) { var tx = x - ca * br * 0.98 - sa * q * br * 0.2, ty = y - sa * br * 0.98 + ca * q * br * 0.2, tl = br * (0.22 + Math.random() * 0.16) * (e.dash > 0 ? 3 : 1); R.line(2, tx, ty, tx - ca * tl, ty - sa * tl, 10, 2.3, 0.85, 0.22, 0.8, 0); }
+    if (id === 'ransom_boss') R.glow(2, hx, hy, br * (0.42 + 0.06 * pulse), 1.7, 0.40 + 0.5 * rage, 0.16, 0.34 + 0.2 * pulse);
+    if (e.type === 'ransom_boss') for (var q = -2; q <= 2; q++) { var tx = x - ca * br * 0.98 - sa * q * br * 0.2, ty = y - sa * br * 0.98 + ca * q * br * 0.2, tl = br * (0.22 + Math.random() * 0.16) * (e.dash > 0 ? 3 : 1); R.line(2, tx, ty, tx - ca * tl, ty - sa * tl, 10, 2.3, 0.85, 0.22, 0.8, 0); }
     if (this.zero) this.weak(hx, hy, br * 0.62, t);
     if (this.status) this.status(e, x, y, t);
     if (e.focus) this.reticle(x, y, br * 1.4, t);
@@ -305,20 +427,24 @@
   var SHOT = { // 색, 폭, 머리 길이, 자취를 떨구는 간격
     packet: { r: 1.7, g: 1.75, b: 1.7, w: 4.6, L: 18, gap: 30, h: 8 }, rail: { r: 1.45, g: 1.75, b: 2.2, w: 8, L: 40, gap: 46, h: 10 }, drone: { r: 1.2, g: 1.6, b: 1.55, w: 4, L: 10, gap: 60, h: 6 },
     plasma: { r: 2.5, g: 0.75, b: 1.5, w: 11, L: 12, gap: 34, h: 20 },
-    crit: { r: 2.7, g: 1.35, b: 0.28, w: 8, L: 22, gap: 13, h: 13 }, foe: { r: 2.6, g: 0.45, b: 0.5, w: 8, L: 0, gap: 34, h: 0 }
+    crit: { r: 2.7, g: 1.35, b: 0.28, w: 8, L: 22, gap: 13, h: 13 }, foe: { r: 2.6, g: 0.45, b: 0.5, w: 8, L: 0, gap: 34, h: 0 },
+    lovebug_shard: { r: 2.4, g: 0.35, b: 1.15, w: 8, L: 0, gap: 34, h: 0 }, chernobyl_shard: { r: 2.7, g: 1.1, b: 0.15, w: 8, L: 0, gap: 34, h: 0 },
+    stuxnet_fragment: { r: 1.5, g: 0.55, b: 2.5, w: 8, L: 0, gap: 34, h: 0 }, stuxnet_spin: { r: 2.4, g: 0.9, b: 0.25, w: 8, L: 0, gap: 34, h: 0 }
   };
   View.prototype.shots = function (sim, k) {
     var R = this.R, fx = this.fx, B = this.B, l = sim.world.shots, nl = 0, i, j, p, u; if (!l) return;
     for (i = 0; i < l.length; i++) {
       p = l[i]; if (!p.alive) continue; u = p.ud || (p.ud = {});
-      var x = lerp(p.px, p.x, k), y = lerp(p.py, p.y, k), rb = u._rb, foe = u.side === 'foe', kind = foe ? 'foe' : u.kind === 'plasma' ? 'plasma' : u.crit ? 'crit' : SHOT[u.kind] ? u.kind : 'packet', S = SHOT[kind], pr = p.r * B, a = Math.atan2(p.vy, p.vx), n;
+      var x = lerp(p.px, p.x, k), y = lerp(p.py, p.y, k), rb = u._rb, foe = u.side === 'foe', kind = foe ? (SHOT[u.kind] ? u.kind : 'foe') : u.kind === 'plasma' ? 'plasma' : u.crit ? 'crit' : SHOT[u.kind] ? u.kind : 'packet', S = SHOT[kind], pr = p.r * B, a = Math.atan2(p.vy, p.vx), n;
       if (!rb || rb.id !== u._id) { rb = u._rb = fx.ribbon(S, foe ? 7 : u.kind === 'rail' ? 13 : 10, x, y); u._id = rb.id; u._d = 0; } rb.S = S;
       var st = fx.feed(rb, x, y);
       if (st) for (u._d += st, n = 0; u._d > S.gap && n < 4; u._d -= S.gap, n++) if (fx.lite > 0.6 || n === 0) fx.trail(kind === 'crit' && u.kind === 'rail' ? 'rail' : kind, x - Math.cos(a) * n * S.gap, y - Math.sin(a) * n * S.gap, a);
       if (foe) {
-        R.glow(2, x, y, pr * 3, 1.8, 0.25, 0.35, 0.75);
+        R.glow(2, x, y, pr * 3, S.r * 0.7, S.g * 0.7, S.b * 0.7, 0.6);
         // 머리는 빛을 받지 않는 맨 위층에 어두운 테두리와 함께 그린다. 밝은 떼 위를 지나도 묻히지 않는다
-        R.disc(3, x, y, pr * 1.45, 0.09, 0, 0.02, 0.88); R.disc(3, x, y, pr * 1.08, 1, 0.2, 0.1, 1); R.disc(3, x, y, pr * 0.56, 1, 0.95, 0.72, 1);
+        R.disc(3, x, y, pr * 1.6, 0.05, 0.02, 0.03, 0.95);
+        if (kind === 'foe') { R.disc(3, x, y, pr * 1.08, 1, 0.2, 0.1, 1); R.disc(3, x, y, pr * 0.56, 1, 0.95, 0.72, 1); }
+        else { var sides = kind === 'lovebug_shard' ? 4 : kind === 'chernobyl_shard' ? 3 : kind === 'stuxnet_fragment' ? 5 : 6; R.poly(3, x, y, kind === 'stuxnet_spin' ? this.t * 8 : a, pr * 1.35, sides, S.r, S.g, S.b, 1); R.poly(3, x, y, a, pr * 0.55, sides, 2.7, 2.7, 2.7, 1); if (kind === 'stuxnet_spin') R.ring(3, x, y, pr * 1.8, 3, S.r, S.g, S.b, 1); }
         if (u.kind === 'key') R.poly(2, x, y, this.t * 5, pr * 1.5, 4, 2.6, 0.5, 1.4, 0.9, 0.3);
       } else if (kind === 'plasma') { // 출렁이는 덩어리
         R.puff(2, x, y, 21 * B, 0.22 + 0.08 * Math.sin(this.t * 30 + i), (i * 0.37) % 1, 2.6, 0.85, 0.8, 0.95, 0.9); R.glow(2, x, y, 13 * B, 2.8, 1.8, 1.2, 0.8);
@@ -351,8 +477,9 @@
   View.prototype.bars = function (sim, k) {
     var l = sim.enemies, R = this.R, ux = this.ux, uy = this.uy, q = -R.rot;
     for (var i = 0; i < l.length; i++) {
-      var e = l[i], t = e.type; if (e.hp >= e.maxHp || PG.isBoss(t) || t === 'spam_bot' || t === 'bug_mini' || t === 'fork_shard' || t === 'root_node') continue;
+      var e = l[i], t = e.type, strong = (e.look || e.def.look || 1) > 1; if (e.hp >= e.maxHp || PG.isBoss(t) || t === 'root_node' || !strong && (t === 'spam_bot' || t === 'bug_mini' || t === 'lovebug_mini' || t === 'fork_shard')) continue;
       var up = e.b.r + 13, x = lerp(e.b.px, e.b.x, k) + ux * up, y = lerp(e.b.py, e.b.y, k) + uy * up, w = e.b.r * 1.7, f = clamp(e.hp / e.maxHp, 0, 1), sl = w * (1 - f) / 2;
+      if (strong) R.quad(3, x, y, q, w + 8, 12, 1.5, 0.85, 0.16, 1, 0.3);
       R.quad(3, x, y, q, w + 4, 8, 0.02, 0.03, 0.06, 0.85, 0.3); R.quad(3, x + uy * sl, y - ux * sl, q, w * f, 4, 1.0, lerp(0.2, 0.62, f), 0.2, 1, 0.2);
     }
   };
@@ -362,8 +489,8 @@
     var E = fx.edge; P.edge[2] = E[2]; P.edge[3] = fx.foot || 0; if (E[2] > 0) { var c0 = this.R.toScreen(0, 0), c1 = this.R.toScreen(E[0] * 100, E[1] * 100), ex = c1.x - c0.x, ey = c0.y - c1.y, el = Math.hypot(ex, ey) || 1; P.edge[0] = ex / el; P.edge[1] = ey / el; } // 세로 화면은 전장이 돌아가 있다
     P.bloom *= 0.54; var gr = this.look ? this.look.sat : 0.42; P.grade[0] = gr; P.grade[1] = 0.84; P.grade[2] = 0.22; P.grade[3] = 0.62; // 무광 톤(js/renderer.js의 GRADE)
     P.exposure = (this.quiet ? 1.35 : 1) + fx.pulse * 0.05 * fx.fl.big;
-    P.vignette = 0.34 + fx.danger * (0.26 + 0.12 * Math.sin(t * 6)) + fx.boss * 0.05;
-    P.vigColor[0] = 0.5 * fx.danger; P.vigColor[1] = 0.01; P.vigColor[2] = 0.03 * (1 - fx.danger);
+    P.vignette = 0.34 + fx.danger * (0.32 + (fx.flashMode === 'off' ? 0 : fx.flashMode === 'low' ? 0.03 : 0.08) * Math.sin(t * 6)) + fx.boss * 0.05;
+    P.vigColor[0] = 0.85 * fx.danger; P.vigColor[1] = 0.01; P.vigColor[2] = 0.03 * (1 - fx.danger);
     P.desat = sim.state === 'lost' ? 0.55 : 0; P.scan = 0;
   };
 

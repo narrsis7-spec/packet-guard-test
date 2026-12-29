@@ -8,7 +8,7 @@
   // 지금 나올 수 있는 카드인지: 스테이지(from)와 먼저 있어야 하는 것(need 가운데 하나)
   P.cardOpen = function (c) {
     var self = this;
-    return !this.has[c.id] && (c.from || 1) <= Math.floor((this.wave + 1) / PG.STAGE_LEN) + 1 &&
+    return !this.has[c.id] && (!c.vaccine || this.vaccines.length < 2) && (c.tier === 'rare' || c.tier === 'epic' || (c.from || 1) <= Math.floor((this.wave + 1) / PG.STAGE_LEN) + 1) &&
       (!c.need || c.need.some(function (id) { return self.has[id] || self.arm(id); }));
   };
   // 표시 등급과 독립된 기존 추첨 가중치. 2단 이후 패치는 두 배.
@@ -19,22 +19,84 @@
     return pool.length - 1;
   };
 
+  var tiers = ['common', 'rare', 'epic', 'legend'];
+  P._dropPool = function () {
+    var self = this, arms = this.lab ? [] : PG.WEAPONS.filter(function (w) { return w.kind === 'wpn' && self.canArm(w.id); });
+    return !this.lab && !this.arms.length ? arms : arms.concat(PG.CARDS.filter(function (c) { return self.cardOpen(c); }));
+  };
+  P._dropRates = function (pool) {
+    var raw = PG.dropRate(this.wave + 1), out = { common: 0, rare: 0, epic: 0, legend: 0 };
+    tiers.forEach(function (tier, i) {
+      var j = i;
+      while (j >= 0 && !pool.some(function (c) { return c.tier === tiers[j]; })) j--;
+      if (j < 0) { j = i + 1; while (j < tiers.length && !pool.some(function (c) { return c.tier === tiers[j]; })) j++; }
+      if (j < tiers.length) out[tiers[j]] += raw[tier];
+    });
+    return out;
+  };
+  P._mates = function (w) {
+    var own = this.arms;
+    return PG.WEAPONS.some(function (v) { return v.kind === 'evo' && v.from.indexOf(w.id) >= 0 && own.some(function (t) { return t.id !== w.id && v.from.indexOf(t.id) >= 0; }); });
+  };
+  P._dropPlans = function () {
+    var self = this, pool = this._dropPool(), arms = pool.filter(function (c) { return c.kind === 'wpn'; }), cards = pool.filter(function (c) { return c.kind !== 'wpn'; });
+    var evo = !this.lab && PG.WEAPONS.some(function (w) { return w.kind === 'evo' && self.canArm(w.id); });
+    function plan(n) {
+      var spaces = 3 - (evo ? 1 : 0), w = Math.min(arms.length, Math.max(0, n - (evo ? 1 : 0))), c = Math.min(cards.length, spaces - w);
+      w = Math.min(arms.length, spaces - c);
+      return { arms: arms, cards: cards, w: w, c: c, evo: evo };
+    }
+    if (!this.lab && !this.arms.length) return [plan(3)];
+    if (this.lab) return [plan(0)];
+    return [plan(1), plan(2)];
+  };
+  P._tierWeight = function (c, favor) { return this._cardWeight(c) * (favor && this._mates(c) ? PG.MATE_WEIGHT : 1); };
+  P.dropRate = function () {
+    var self = this, totals = { common: 0, rare: 0, epic: 0, legend: 0 }, plans = this._dropPlans();
+    function visit(pool, left, chance, sum, favor) {
+      if (!left || !pool.length) { for (var t in totals) totals[t] += chance * sum[t]; return; }
+      var rates = self._dropRates(pool), sums = {};
+      pool.forEach(function (c) { sums[c.tier] = (sums[c.tier] || 0) + self._tierWeight(c, favor); });
+      pool.forEach(function (c, i) {
+        var p = rates[c.tier] / 100 * self._tierWeight(c, favor) / sums[c.tier], next = Object.assign({}, sum);
+        next[c.tier]++; visit(pool.slice(0, i).concat(pool.slice(i + 1)), left - 1, chance * p, next, favor);
+      });
+    }
+    plans.forEach(function (p) {
+      var denom = p.w + p.c, zero = { common: 0, rare: 0, epic: 0, legend: 0 }, armCounts = Object.assign({}, zero), cardCounts = Object.assign({}, zero);
+      if (!denom) return;
+      var saved = totals; totals = armCounts; visit(p.arms, p.w, 1, zero, true); totals = cardCounts; visit(p.cards, p.c, 1, zero, false); totals = saved;
+      for (var t in totals) totals[t] += (armCounts[t] + cardCounts[t]) * 100 / denom / plans.length;
+    });
+    return totals;
+  };
+  P._drawTier = function (pool, favor) {
+    var rates = this._dropRates(pool), roll = this.rand() * 100, tier = tiers[tiers.length - 1];
+    for (var i = 0; i < tiers.length; i++) if ((roll -= rates[tiers[i]]) < 0) { tier = tiers[i]; break; }
+    var self = this, eligible = pool.filter(function (c) { return c.tier === tier; }), sum = 0;
+    eligible.forEach(function (c) { sum += self._tierWeight(c, favor); });
+    roll = this.rand() * sum;
+    for (i = 0; i < eligible.length - 1; i++) if ((roll -= this._tierWeight(eligible[i], favor)) < 0) break;
+    return pool.indexOf(eligible[i]);
+  };
+
   // ── 탄이 맞을 때 ──
-  P._cardHit = function (p, e, x, y) {
+  P._cardHit = function (p, e, x, y, crit) {
     var u = p.ud, h = this.has, i, a, sp, q;
     if (u.kind !== 'packet' && u.kind !== 'rail' && u.kind !== 'drone') return;
     if (h.cryo_loop && !e.dead) this._chill(e, N.cryoLoop.chill);
     if (u.kind === 'drone') return;
+    if (h.cryo_line && crit) { for (i = 0; i < this.enemies.length; i++) { q = this.enemies[i]; if (!q.dead && !q.hidden && hyp(q.b.x - x, q.b.y - y) < 80 + q.b.r) this._chill(q, 35); } this._ev({ t: 'cryoLine', x: x, y: y, r: 80 }); }
     if (h.exploit_scan && !e.dead && (e.scan = (e.scan || 0) + 1) >= N.exploit.hits) {
       e.scan = 0; this._ev({ t: 'exploit', x: e.b.x, y: e.b.y, r: e.b.r, id: e.id });
-      this._hurt(e, this.damage() * N.exploit.mul, { x: x, y: y, crit: true, kind: 'exploit' });
+      this._hurt(e, this.damage() * N.exploit.mul, { x: x, y: y, crit: true, kind: 'exploit', src: 'exploit_scan' });
     }
-    if (h.plasma_turret && ++this.plasmaN >= N.plasmaTurret.every) { this.plasmaN = 0; this._field('burn', x, y, N.plasmaTurret, this.damage() * N.plasmaTurret.dmg); }
+    if (h.plasma_turret && ++this.plasmaN >= N.plasmaTurret.every) { this.plasmaN = 0; this._field('burn', x, y, N.plasmaTurret, this.damage() * N.plasmaTurret.dmg, false, false, 'plasma_turret'); }
     if (h.packet_split && !u.split) {
       a = Math.atan2(p.vy, p.vx); sp = PG.CORE.shotSpeed;
       for (i = -1; i < 2; i += 2) {
         q = this.world.addShot({ x: x, y: y, vx: Math.cos(a + i * N.split.fan) * sp, vy: Math.sin(a + i * N.split.fan) * sp, r: 5, mask: p.mask, arcMask: 0, pierce: 0, bounces: h.ricochet ? 1 : 0, life: N.split.life,
-          ud: { side: 'ally', kind: u.kind, dmg: u.dmg * N.split.dmg, crit: false, tid: 0, split: true } });
+          ud: { side: 'ally', kind: u.kind, dmg: u.dmg * N.split.dmg, crit: false, tid: 0, split: true, src: 'packet_split' } });
         q.hitIds.push(e.b.id);
       }
     }
@@ -54,7 +116,7 @@
     if (this.outroT > 0) return;
     if (h.shockwave && ++this.waveN >= N.shock.every) {
       this.waveN = 0; this._ev({ t: 'shock', x: x, y: y, r: N.shock.r });
-      this._blasts.push({ x: x, y: y, r: N.shock.r, dmg: this.damage() * N.shock.dmg, push: N.shock.push, kind: 'shock', skip: e });
+      this._blasts.push({ x: x, y: y, r: N.shock.r, dmg: this.damage() * N.shock.dmg, push: N.shock.push, kind: 'shock', skip: e, src: 'shockwave' });
     }
     if (h.nano_repair && ++this.nanoN >= N.nano.every) { this.nanoN = 0; if (this.core.hp < this.core.maxHp) this._heal(this.core.maxHp * N.nano.heal, 'nano'); }
     if (h.arc_storm && e.killBy === 'zap' && this.time >= this.forkT) { this.forkT = this.time + N.arcStorm.gap; this._forks.push({ x: x, y: y }); }
@@ -90,13 +152,13 @@
         d = hyp(w.x - e.b.x, w.y - e.b.y); if (d > w.r || d < 1) continue;
         f = N.pit.speed * Math.min(1, d / 70); this._steer(e, (w.x - e.b.x) / d * f, (w.y - e.b.y) / d * f, N.pit.pull);
       }
-      if (w.t >= w.dur) { this.pit = null; this._ev({ t: 'pitEnd', x: w.x, y: w.y, r: w.r }); this._blasts.push({ x: w.x, y: w.y, r: w.r * 0.7, dmg: this.damage() * N.pit.dmg, push: 60, kind: 'pit' }); }
+      if (w.t >= w.dur) { this.pit = null; this._ev({ t: 'pitEnd', x: w.x, y: w.y, r: w.r }); this._blasts.push({ x: w.x, y: w.y, r: w.r * 0.7, dmg: this.damage() * N.pit.dmg, push: 60, kind: 'pit', src: 'gravity_well' }); }
     }
     if (h.honeypot && !idle && !this.honey && (this.honeyT -= DT) <= 0) {
       d = this._dense(0, 0, 900, 200);
       if (d) { k = Math.atan2(d.y, d.x) + 0.5; this.honey = { x: Math.cos(k) * N.honey.at, y: Math.sin(k) * N.honey.at, r: N.honey.r, t: 0, dur: N.honey.dur }; this.honeyT = N.honey.every; this._ev({ t: 'honey', x: this.honey.x, y: this.honey.y, r: N.honey.r, dur: N.honey.dur }); }
     }
-    if ((w = this.honey) && (w.t += DT) >= w.dur) { this.honey = null; this._ev({ t: 'honeyEnd', x: w.x, y: w.y, r: N.honey.boom }); this._blasts.push({ x: w.x, y: w.y, r: N.honey.boom, dmg: this.damage() * N.honey.dmg, push: 260, kind: 'honey' }); }
+    if ((w = this.honey) && (w.t += DT) >= w.dur) { this.honey = null; this._ev({ t: 'honeyEnd', x: w.x, y: w.y, r: N.honey.boom }); this._blasts.push({ x: w.x, y: w.y, r: N.honey.boom, dmg: this.damage() * N.honey.dmg, push: 260, kind: 'honey', src: 'honeypot' }); }
   };
   // 미끼 서버에 홀린 적은 코어 대신 미끼 둘레로 몰린다. 몰고 갔으면 true
   P._lured = function (e, sp, acc) {

@@ -29,7 +29,8 @@
     damage: 10, fireRate: 3.2, shotSpeed: 1150, shotR: 7,
     crit: 0.08, critMul: 2.0, range: 1485,                      // 방 구석까지 닿는다
     knock: 70,                       // 한 발이 주는 충격량
-    mount: 80                        // 포탑이 도는 레일 반지름
+    mount: 80,                       // 포탑이 도는 레일 반지름
+    mirrorMainAim: 400, mirrorDroneAim: 1500 // 닫힌 거울 정면을 뒤로 미루는 점수
   };
 
   // acc: 조종 힘 한도(작을수록 오래 밀려남), back/rest2: 들이받은 뒤 튕기는 속도와 쉬는 시간, circle: 맴도는 시간, aim: 조준 우선순위(작을수록 먼저)
@@ -50,6 +51,8 @@
     rootkit_boss:{ name: '루트킷',     hp: 360000,speed: 46,  r: 110,mass: 60,  dmg: 9, gold: 260,armor: 2, rest: 0.2,  acc: 460, aim: -60, boss: true }
   };
   PG.isBoss = function (type) { return /_boss$/.test(type); };
+  PG.BOSS_PRESSURE = 1;
+  PG.MATE_WEIGHT = 50;
   PG.HURT_SRC = { ping: 'crawler', key: 'ransom_boss', shock: 'ransom_boss', cipher: 'ransom_boss', bug_mini: 'bug_worm', fork_shard: 'fork_bomb', root: 'rootkit_boss', root_node: 'rootkit_boss' }; // 코어를 때린 것 → 피해를 모을 적
   PG.HP_SPREAD = 0.4;                // 같은 적도 체력이 ±20% 다르다(공격력 한 칸 차이로 한 방·두 방이 확 갈리지 않게)
   PG.NO_CARD = { heal: 0.15, gold: 200 }; // 낼 카드가 없을 때 카드 대신 받는 것: 최대 체력의 몫과 골드
@@ -83,72 +86,103 @@
 
   // 카드 12장 (순서 = icons_cards 순서)
   PG.CARDS = [
-    { id: 'dual_laser',       kind: 'atk', tier: 'common', main: true, name: '듀얼 레이저',     desc: '주포 2문 동시 발사', stat: '탄 2발 · 발당 75%' },
-    { id: 'chain_emp',        kind: 'atk', tier: 'common', name: '연쇄 EMP',        desc: '적 사이로 번개 전이 · 기절', stat: '3회 튕김' },
-    { id: 'rail_packet',      kind: 'atk', tier: 'common', main: true, name: '레일 패킷',       desc: '적 관통 · 벽 반사 1회', stat: '관통 3회 추가 · 발당 125%' },
-    { id: 'overload_burst',   kind: 'atk', tier: 'common', main: true, name: '과부하 버스트',   desc: '치명타 적중 시 폭발', stat: '치명타 확률 +20%p · 치명타 피해 +20%p' },
-    { id: 'slow_sandbox',     kind: 'def', tier: 'common', name: '슬로우 샌드박스', desc: '코어 주변 적 둔화 · 피해 증가', stat: '이동 속도 -40% · 받는 피해 +15%' },
-    { id: 'reflect_firewall', kind: 'def', tier: 'common', name: '리플렉트 방화벽', desc: '적 탄 반사 · 접촉 시 밀치고 점화', stat: '반사 피해 5배 · 닿은 적 피해 40%' },
-    { id: 'backup_bot',       kind: 'def', tier: 'common', name: '자동 백업 봇',    desc: '코어 자동 수리 · 파괴 시 부활', stat: '초당 체력 +3 · 체력 30%로 부활 1회' },
-    { id: 'knockback_pulse',  kind: 'def', tier: 'common', name: '넉백 펄스',       desc: '적 탄 제거 · 주변 적 밀치기', stat: '4초마다 발동 · 피해 180%' },
-    { id: 'gpu_mining',       kind: 'eco', tier: 'common', main: true, name: 'GPU 마이닝',      desc: '처치 골드 증가 · 연사 가속', stat: '골드 +25% · 발사 속도 +40%' },
-    { id: 'proxy_drone',      kind: 'eco', tier: 'common', name: '프록시 드론',     desc: '코어 주변을 돌며 자동 사격', stat: '보조 포탑 +1' },
-    { id: 'hotfix',           kind: 'eco', tier: 'common', main: true, name: '핫픽스',          desc: '즉시 냉각 · 이번 판 발열 없음', stat: '발열 0 · 공격력 +20% · 재사용 -30%' },
-    { id: 'zero_day',         kind: 'eco', tier: 'common', main: true, name: '제로데이 패치',   desc: '큰 적 첫 타 확정 치명타', stat: '보스·무거운 적 피해 +40% · 장갑 무시 · 블록 체력 절반' },
+    { id: 'dual_laser',       kind: 'atk', fam: [], tier: 'common', main: true, name: '듀얼 레이저',     desc: '주포 2문 동시 발사', stat: '탄 2발 · 발당 75%' },
+    { id: 'chain_emp',        kind: 'atk', fam: ['volt'], tier: 'common', name: '연쇄 EMP',        desc: '적 사이로 번개 전이 · 기절', stat: '3회 튕김' },
+    { id: 'rail_packet',      kind: 'atk', fam: ['pierce'], tier: 'common', main: true, name: '레일 패킷',       desc: '적 관통 · 벽 반사 1회', stat: '관통 3회 추가 · 발당 125%' },
+    { id: 'overload_burst', briefStat: '치명 확률·피해 +20%p',   kind: 'atk', fam: ['blast'], tier: 'common', main: true, name: '과부하 버스트',   desc: '치명타 적중 시 폭발', stat: '치명타 확률 +20%p · 치명타 피해 +20%p' },
+    { id: 'slow_sandbox', briefStat: '이속 -40% · 받는 피해 +15%',     kind: 'def', fam: ['cold'], tier: 'common', name: '슬로우 샌드박스', desc: '코어 주변 적 둔화 · 피해 증가', stat: '이동 속도 -40% · 받는 피해 +15%' },
+    { id: 'reflect_firewall', brief: '탄 반사 · 적 밀침과 점화', briefStat: '반사 5배 · 접촉 피해 40%', kind: 'def', fam: [], tier: 'common', name: '리플렉트 방화벽', desc: '적 탄 반사 · 접촉 시 밀치고 점화', stat: '반사 피해 5배 · 닿은 적 피해 40%' },
+    { id: 'backup_bot', briefStat: '초당 체력 +3 · 30% 부활 1회',       kind: 'def', fam: ['swarm'], tier: 'common', name: '자동 백업 봇',    desc: '코어 자동 수리 · 파괴 시 부활', stat: '초당 체력 +3 · 체력 30%로 부활 1회' },
+    { id: 'knockback_pulse',  kind: 'def', fam: [], tier: 'common', name: '넉백 펄스',       desc: '적 탄 제거 · 주변 적 밀치기', stat: '4초마다 발동 · 피해 180%' },
+    { id: 'gpu_mining',       kind: 'eco', fam: [], tier: 'common', main: true, name: 'GPU 마이닝',      desc: '처치 골드 증가 · 연사 가속', stat: '골드 +25% · 발사 속도 +40%' },
+    { id: 'proxy_drone',      kind: 'eco', fam: ['swarm'], tier: 'common', name: '프록시 드론',     desc: '코어 주변을 돌며 자동 사격', stat: '보조 포탑 +1' },
+    { id: 'hotfix', briefStat: '발열 0 · 공격 +20% · 쿨 -30%',           kind: 'eco', fam: [], tier: 'common', main: true, name: '핫픽스',          desc: '즉시 냉각 · 이번 판 발열 없음', stat: '발열 0 · 공격력 +20% · 재사용 -30%' },
+    { id: 'zero_day', briefStat: '대형+40%·장갑무시·블록½',         kind: 'eco', fam: [], tier: 'common', main: true, name: '제로데이 패치',   desc: '큰 적 첫 타 확정 치명타', stat: '보스·무거운 적 피해 +40% · 장갑 무시 · 블록 체력 절반' },
     // 스테이지 2부터(from) 나오는 것. need: 이 가운데 하나를 가져야 나온다, tier: 희귀도, pair: 함께면 좋은 것
-    { id: 'swarm_drone',   kind: 'eco', from: 2, tier: 'rare', weight: 0.7, need: ['proxy_drone'], name: '드론 편대', desc: '드론별로 다른 적 조준', stat: '드론 3대 · 발당 +30%' },
-    { id: 'plasma_turret', kind: 'atk', main: true, from: 2, tier: 'rare', weight: 0.7, need: ['weapon_plasma_shotgun', 'evo_plasma_swarm'], name: '플라즈마 포탑', desc: '주포 명중 지점에 불길 생성', stat: '네 발마다 불길 2초' },
-    { id: 'cryo_loop',     kind: 'def', main: true, from: 2, tier: 'rare', weight: 0.7, need: ['weapon_cryo_cannon', 'evo_shatter_rail'], name: '냉각 순환', desc: '주포와 드론 적중 시 냉기 누적', stat: '냉기 누적 시 빙결' },
-    { id: 'arc_storm',     kind: 'atk', from: 2, tier: 'rare', weight: 0.7, need: ['weapon_chain_lightning', 'evo_arc_storm', 'evo_arc_laser'], name: '번개 폭주', desc: '번개로 처치 시 추가 번개', stat: '추가 대상 4명' },
-    { id: 'shockwave',     kind: 'def', from: 2, tier: 'common', name: '충격파',     desc: '처치 지점에 광역 충격파', stat: '8번 처치마다' },
-    { id: 'packet_split',  kind: 'atk', main: true, from: 2, tier: 'rare', weight: 0.7, name: '패킷 분할',  desc: '주포 명중 시 2갈래로 분열', stat: '갈래마다 피해 60%' },
-    { id: 'ricochet',      kind: 'atk', main: true, from: 2, tier: 'common', name: '유도 도탄',  desc: '벽에서 2회 반사 · 가까운 적 추적', stat: '주포 피해 +12% · 튕기면 2배' },
-    { id: 'load_balancer', kind: 'def', from: 2, tier: 'common', name: '부하 분산',  desc: '웨이브당 과열 1회 방지', stat: '발열 -60% · 재사용 -25%' },
-    { id: 'oc_sync',       kind: 'eco', from: 2, tier: 'common', name: '오버클럭 동기화', desc: '사용 시 다른 오버클럭 대기 단축', stat: '남은 재사용 -40%' },
-    { id: 'nano_repair',   kind: 'def', from: 2, tier: 'common', name: '나노 복구',  desc: '처치 시 코어 자동 수리', stat: '6번 처치마다 체력 2.5%' },
-    { id: 'bounty',        kind: 'eco', main: true, from: 2, tier: 'common', name: '현상금',     desc: '정예·대형 적 처치 시 연사 가속', stat: '골드 3배 · 6초 동안 발사 +60%' },
-    { id: 'exploit_scan',  kind: 'atk', main: true, from: 3, tier: 'epic', weight: 0.45, name: '약점 스캔',   desc: '같은 적 5회 적중 시 추가 피해', stat: '5번째마다 피해 12배' },
-    { id: 'gravity_well',  kind: 'def', from: 3, tier: 'epic', weight: 0.45, name: '중력 함정',   desc: '적을 한곳에 모은 뒤 폭발', stat: '9초마다 · 2초 동안' },
-    { id: 'honeypot',      kind: 'def', from: 3, tier: 'epic', weight: 0.45, name: '미끼 서버',   desc: '적을 유인한 뒤 폭발', stat: '16초마다 · 5초 동안' }
+    { id: 'swarm_drone',   kind: 'eco', fam: ['swarm'], from: 2, tier: 'rare', weight: 0.7, need: ['proxy_drone'], name: '드론 편대', desc: '드론별로 다른 적 조준', stat: '드론 3대 · 발당 +30%' },
+    { id: 'plasma_turret', kind: 'atk', fam: ['blast'], main: true, from: 2, tier: 'rare', weight: 0.7, need: ['weapon_plasma_shotgun', 'evo_plasma_swarm'], name: '플라즈마 포탑', desc: '주포 명중 지점에 불길 생성', stat: '네 발마다 불길 2초' },
+    { id: 'cryo_loop',     kind: 'def', fam: ['cold'], main: true, from: 2, tier: 'rare', weight: 0.7, need: ['weapon_cryo_cannon', 'evo_shatter_rail'], name: '냉각 순환', desc: '주포와 드론 적중 시 냉기 누적', stat: '냉기 누적 시 빙결' },
+    { id: 'cryo_line',     kind: 'def', fam: ['cold'], main: true, from: 2, tier: 'rare', weight: 0.7, name: '액체 질소 배관', desc: '주포 치명타 자리에 냉기 누적', stat: '반경 80 · 냉기 35' },
+    { id: 'arc_storm',     kind: 'atk', fam: ['volt'], from: 2, tier: 'rare', weight: 0.7, need: ['weapon_chain_lightning', 'evo_arc_storm', 'evo_arc_laser'], name: '번개 폭주', desc: '번개로 처치 시 추가 번개', stat: '추가 대상 4명' },
+    { id: 'shockwave',     kind: 'def', fam: ['blast'], from: 2, tier: 'common', name: '충격파',     desc: '처치 지점에 광역 충격파', stat: '8번 처치마다' },
+    { id: 'packet_split',  kind: 'atk', fam: ['pierce'], main: true, from: 2, tier: 'rare', weight: 0.7, name: '패킷 분할',  desc: '주포 명중 시 2갈래로 분열', stat: '갈래마다 피해 60%' },
+    { id: 'ricochet', brief: '벽 반사 후 가까운 적 추적',      kind: 'atk', fam: ['pierce'], main: true, from: 2, tier: 'common', name: '유도 도탄',  desc: '벽에서 2회 반사 · 가까운 적 추적', stat: '주포 피해 +12% · 튕기면 2배' },
+    { id: 'load_balancer', kind: 'def', fam: [], from: 2, tier: 'common', name: '부하 분산',  desc: '웨이브당 과열 1회 방지', stat: '발열 -60% · 재사용 -25%' },
+    { id: 'oc_sync', brief: '다른 오버클럭 대기 단축',       kind: 'eco', fam: [], from: 2, tier: 'common', name: '오버클럭 동기화', desc: '사용 시 다른 오버클럭 대기 단축', stat: '남은 재사용 -40%' },
+    { id: 'nano_repair',   kind: 'def', fam: [], from: 2, tier: 'common', name: '나노 복구',  desc: '처치 시 코어 자동 수리', stat: '6번 처치마다 체력 2.5%' },
+    { id: 'bounty', brief: '정예·대형 처치 시 연사 가속',        kind: 'eco', fam: [], main: true, from: 2, tier: 'common', name: '현상금',     desc: '정예·대형 적 처치 시 연사 가속', stat: '골드 3배 · 6초 동안 발사 +60%' },
+    { id: 'exploit_scan',  kind: 'atk', fam: [], main: true, from: 3, tier: 'epic', weight: 0.45, name: '약점 스캔',   desc: '같은 적 5회 적중 시 추가 피해', stat: '5번째마다 피해 12배' },
+    { id: 'gravity_well',  kind: 'def', fam: ['blast'], from: 3, tier: 'epic', weight: 0.45, name: '중력 함정',   desc: '적을 한곳에 모은 뒤 폭발', stat: '9초마다 · 2초 동안' },
+    { id: 'honeypot',      kind: 'def', fam: ['blast'], from: 3, tier: 'epic', weight: 0.45, name: '미끼 서버',   desc: '적을 유인한 뒤 폭발', stat: '16초마다 · 5초 동안' },
+    { id: 'absolute_zero', kind: 'atk', tier: 'legend', fam: ['cold'], name: '절대 영도', desc: '얼음이 깨지면 냉기 확산', stat: '주변 적에게 냉기' },
+    { id: 'legend_pierce', kind: 'atk', tier: 'legend', main: true, fam: ['pierce'], name: '관통 패킷', desc: '주포가 적을 더 꿰뚫음', stat: '관통 2명 추가' },
+    { id: 'legend_blast', kind: 'atk', tier: 'legend', main: true, fam: ['blast'], name: '폭발 패킷', desc: '주포가 적중할 때 폭발', stat: '범위 피해' },
+    { id: 'vac_capsule', kind: 'def', tier: 'common', vaccine: true, fam: ['cold', 'swarm'], name: '캡슐 백신', desc: '작은 적 냉동 격리', stat: '충돌 시 파쇄' },
+    { id: 'vac_sentry', kind: 'def', tier: 'common', vaccine: true, fam: [], name: '기본 디펜더', desc: '근접 적 감시 · 재감염 방지', stat: '표시 적 피해 증가' },
+    { id: 'vac_vcore', kind: 'def', tier: 'rare', weight: 0.7, vaccine: true, fam: [], name: 'V-코어', desc: '상태 이상 제거 · 회복', stat: '재사용 대기 있음' },
+    { id: 'vac_redbear', kind: 'atk', tier: 'epic', weight: 0.45, vaccine: true, fam: [], name: '레드베어 스캔', desc: '큰 적 약점 표식', stat: '표식 적중 시 추가 피해' },
+    { id: 'vac_goldguard', kind: 'def', tier: 'epic', weight: 0.45, vaccine: true, fam: [], name: '골드 가드', desc: '보호막 파괴 시 탄 반사', stat: '웨이브마다 충전' }
   ];
   // 무기. 카드로 골라 코어 둘레 자리(PG.ARM_SLOTS)에 단다. 같은 무기를 또 고르면 3단계까지 오르고, 짝이 되는 둘(from)을 모으면 하나로 진화하며 자리가 빈다
   // role: 화면에 보이는 역할 한 줄, up: 2·3단계에서 달라지는 것, sheet: 그림
   PG.ARM_SLOTS = 3;
   PG.WEAPONS = [
-    { id: 'weapon_railgun',         kind: 'wpn', tier: 'rare', name: '레일건',        role: '한 줄 관통',      desc: '밀집한 적 관통 · 빙결 파쇄', stat: '2.8초마다 · 줄 전체 관통', weak: '흩어진 떼',      up: ['벽 반사 1회', '관통 폭 2배'] },
-    { id: 'weapon_laser',           kind: 'wpn', tier: 'rare', name: '레이저',        role: '단일 지속',       desc: '집중 사격 · 장갑과 보호막 용해 · 관통된 적에 강함', stat: '2초 비추면 피해 4배', weak: '작은 떼',        up: ['처치 후 열 유지 · 교란 시 전이', '동시 조준 2명'] },
-    { id: 'weapon_plasma_shotgun',  kind: 'wpn', tier: 'rare', name: '플라즈마 산탄', role: '근접 광역·밀침',  desc: '근접 산탄으로 밀치기', stat: '산탄 9발 · 사거리 짧음', weak: '멀리서 쏘는 적', up: ['산탄 13발', '바닥 점화'] },
-    { id: 'weapon_chain_lightning', kind: 'wpn', tier: 'rare', name: '체인 라이트닝', role: '떼 연쇄',         desc: '번개 전이 · 냉기 상태에 강함', stat: '7번 옮겨 감', weak: '홀로 선 큰 적', up: ['11번 옮겨 감', '끝 지점 방전'] },
-    { id: 'weapon_homing_missile',  kind: 'wpn', tier: 'rare', name: '유도 미사일',   role: '원거리·고속 추적', desc: '원거리·고속 적 추적 · 냉기 상태에 강함', stat: '미사일 4발 · 추적', weak: '코앞의 떼',      up: ['미사일 6발', '적중 시 소형탄 분열'] },
-    { id: 'weapon_cryo_cannon',     kind: 'wpn', tier: 'rare', name: '냉각포',        role: '둔화·빙결',       desc: '적과 적 탄 둔화 · 지속 적중 시 빙결', stat: '1.5초 빙결', weak: '멀리 있는 적',     up: ['사거리 증가', '빙결 처치 시 냉기 확산'] },
-    { id: 'weapon_emp_cannon',      kind: 'wpn', tier: 'rare', name: 'EMP 포',        role: '장판 기절·보호막 끔', desc: '범위 기절 · 보호막과 적 탄 제거', stat: '장판 2.4초 · 짧게 기절', weak: '장판 사이의 빈틈', up: ['범위 확대', '장판 2개'] },
-    { id: 'evo_shatter_rail',  kind: 'evo', tier: 'evo', from: ['weapon_railgun', 'weapon_cryo_cannon'],         sheet: 'weapon_railgun',         name: '빙쇄 레일',     role: '얼리고 깨뜨림',   desc: '관통 경로 빙결 · 얼어붙은 적 파쇄', stat: '2.3초마다 · 빙결과 파쇄', up: ['벽 반사 1회', '빙결 폭 확대'] },
-    { id: 'evo_arc_storm',     kind: 'evo', tier: 'evo', from: ['weapon_chain_lightning', 'weapon_emp_cannon'],  sheet: 'weapon_chain_lightning', name: '아크 폭풍',     role: '번개 장판',       desc: '지속 감전 · 짧은 기절', stat: '구름 4초 · 보호막 끔', up: ['구름 범위 확대', '구름 2개'] },
-    { id: 'evo_plasma_swarm',  kind: 'evo', tier: 'evo', from: ['weapon_plasma_shotgun', 'weapon_homing_missile'], sheet: 'weapon_homing_missile', name: '플라즈마 군집', role: '추적 폭격',       desc: '적 추적 · 폭발 지점에 불길 생성', stat: '미사일 7발 · 불길', up: ['미사일 11발', '불길 범위·지속 증가'] },
-    { id: 'evo_arc_laser',     kind: 'evo', tier: 'evo', from: ['weapon_laser', 'weapon_chain_lightning'],       sheet: 'weapon_laser',           name: '방전 레이저',   role: '지속·떼 감전',    desc: '주변 적에 연쇄 방전', stat: '비추는 동안 넷에게 방전', up: ['방전 대상 7명', '동시 조준 2명'] }
+    { id: 'weapon_railgun', brief: '관통 · 주변 충격 · 빙결 파쇄', kind: 'wpn', fam: ['pierce'], tier: 'rare', name: '레일건',        role: '한 줄 관통',      desc: '적 관통 · 주변 약한 충격 · 빙결 파쇄', stat: '2.8초마다 · 줄 전체 관통', weak: '흩어진 떼',      up: ['벽 반사 1회', '관통 폭 2배'] },
+    { id: 'weapon_laser', brief: '장갑·보호막 녹이는 빔',           kind: 'wpn', fam: ['pierce'], tier: 'rare', name: '레이저',        role: '단일 지속',       desc: '집중 사격 · 장갑과 보호막 용해 · 관통된 적에 강함', stat: '2초 비추면 피해 4배', weak: '작은 떼',        up: ['처치 후 열 유지 · 교란 시 전이', '동시 조준 2명'] },
+    { id: 'weapon_plasma_shotgun',  kind: 'wpn', fam: ['blast'], tier: 'rare', name: '플라즈마 산탄', role: '근접 광역·밀침',  desc: '근접 산탄으로 밀치기', stat: '산탄 9발 · 사거리 520', weak: '멀리서 쏘는 적', up: ['산탄 13발', '바닥 점화'] },
+    { id: 'weapon_chain_lightning', kind: 'wpn', fam: ['volt'], tier: 'rare', name: '체인 라이트닝', role: '떼 연쇄',         desc: '번개 전이 · 냉기 상태에 강함', stat: '7번 옮겨 감', weak: '홀로 선 큰 적', up: ['11번 옮겨 감', '끝 지점 방전'] },
+    { id: 'weapon_homing_missile', brief: '원거리 추적 · 냉기에 강함',  kind: 'wpn', fam: ['blast'], tier: 'rare', name: '유도 미사일',   role: '원거리·고속 추적', desc: '원거리·고속 적 추적 · 냉기 상태에 강함', stat: '미사일 4발 · 추적', weak: '코앞의 떼',      up: ['미사일 6발', '적중 시 소형탄 분열'] },
+    { id: 'weapon_cryo_cannon', brief: '적·탄 둔화 후 빙결',     kind: 'wpn', fam: ['cold'], tier: 'rare', name: '냉각포',        role: '둔화·빙결',       desc: '적과 적 탄 둔화 · 지속 적중 시 빙결', stat: '1.5초 빙결', weak: '멀리 있는 적',     up: ['사거리 증가', '빙결 처치 시 냉기 확산'] },
+    { id: 'weapon_emp_cannon', brief: '범위 기절 · 보호막과 탄 제거',      kind: 'wpn', fam: ['volt'], tier: 'rare', name: 'EMP 포',        role: '장판 기절·보호막 끔', desc: '범위 기절 · 보호막과 적 탄 제거', stat: '장판 2.4초 · 짧게 기절', weak: '장판 사이의 빈틈', up: ['범위 확대', '장판 2개'] },
+    { id: 'weapon_mine', brief: '길목에 지뢰 · 주포 화력 유지', kind: 'wpn', fam: ['blast', 'swarm'], tier: 'rare', name: '로직 마인', role: '길목 폭파', desc: '적 길목에 지뢰 설치 · 주포 화력 유지', stat: '0.3초마다 · 기본 최대 24개', weak: '보스·먼 적', support: true, up: ['추가 설치', '연쇄 폭파'] },
+    { id: 'weapon_disc', brief: '왕복 절단 · 주포 화력 유지', kind: 'wpn', fam: ['pierce'], tier: 'rare', name: '디스크 커터', role: '왕복 관통', desc: '원반을 던져 왕복 절단 · 주포 화력 유지', stat: '2초마다 · 최대 12개', weak: '흩어진 적', support: true, up: ['원반 추가', '곡선 절단'] },
+    { id: 'weapon_gatling', kind: 'wpn', fam: ['pierce'], tier: 'rare', name: '개틀링', role: '단일 연사', desc: '한 적을 향해 연사 가속', stat: '0.38초부터 · 최단 0.12초', weak: '다수 적', up: ['관통 사격', '가속 일부 유지'] },
+    { id: 'weapon_nanite', kind: 'wpn', fam: ['swarm'], tier: 'rare', name: '나노 군체', role: '감염·소환', desc: '감염 · 큰 적에 봇 부착', stat: '1.5초마다 감염', weak: '홀로 선 적', up: ['감염 대상 추가', '나노봇 추가'] },
+    { id: 'weapon_bulwark', brief: '탄 모아 방출 · 주포 화력 유지', briefStat: '5초 충전 · 방출 좌우 100', kind: 'wpn', fam: ['volt'], tier: 'rare', name: '축전 방벽', role: '방어·방출', desc: '적 탄을 모아 방출 · 주포 화력 유지', stat: '탄 흡수 · 5초 충전 · 방출 좌우 100', weak: '탄 없는 떼', support: true, up: ['흡수 범위 확대', '방출 좌우 160'] },
+    { id: 'evo_shatter_rail', brief: '경로 빙결 · 언 적 파쇄',  kind: 'evo', tier: 'evo', from: ['weapon_railgun', 'weapon_cryo_cannon'],         sheet: 'evo_shatter_rail',         name: '빙쇄 레일',     role: '얼리고 깨뜨림',   desc: '관통 경로 빙결 · 얼어붙은 적 파쇄', stat: '2.3초마다 · 빙결과 파쇄', up: ['벽 반사 1회', '빙결 폭 확대'] },
+    { id: 'evo_arc_storm',     kind: 'evo', tier: 'evo', from: ['weapon_chain_lightning', 'weapon_emp_cannon'],  sheet: 'evo_arc_storm', name: '아크 폭풍',     role: '번개 장판',       desc: '지속 감전 · 짧은 기절', stat: '구름 4초 · 보호막 끔', up: ['구름 범위 확대', '구름 2개'] },
+    { id: 'evo_plasma_swarm', brief: '적 추적 · 폭발 지점 점화',  kind: 'evo', tier: 'evo', from: ['weapon_plasma_shotgun', 'weapon_homing_missile'], sheet: 'evo_plasma_swarm', name: '플라즈마 군집', role: '추적 폭격',       desc: '적 추적 · 폭발 지점에 불길 생성', stat: '미사일 7발 · 불길', up: ['미사일 11발', '불길 범위·지속 증가'] },
+    { id: 'evo_arc_laser',     kind: 'evo', tier: 'evo', from: ['weapon_laser', 'weapon_chain_lightning'],       sheet: 'evo_arc_laser',           name: '방전 레이저',   role: '지속·떼 감전',    desc: '주변 적에 연쇄 방전', stat: '비추는 동안 넷에게 방전', up: ['방전 대상 7명', '동시 조준 2명'] },
+    { id: 'evo_blade_storm', kind: 'evo', tier: 'evo', from: ['weapon_disc', 'weapon_gatling'], name: '블레이드 스톰', role: '왕복 회전', desc: '원반이 돌며 안팎 절단', stat: '원반 3개 · 2.5초 왕복', up: ['원반 추가', '최대 반경 520'] },
+    { id: 'evo_hunter_mine', brief: '연쇄 추적 · 주포 화력 유지', kind: 'evo', support: true, tier: 'evo', from: ['weapon_mine', 'weapon_homing_missile'], name: '추적 지뢰망', role: '추적 폭파', desc: '적을 쫓는 지뢰 둘 · 연쇄 폭발 · 주포 화력 유지', stat: '2.4초마다 2개 · 최대 24개', up: ['지뢰 3개 설치', '추적 범위 확대'] },
+    { id: 'evo_black_fog', kind: 'evo', tier: 'evo', from: ['weapon_nanite', 'weapon_plasma_shotgun'], name: '부식 안개', role: '감염·장갑 부식', desc: '감염 안개가 퍼지며 장갑 용해', stat: '3초마다 안개', up: ['안개 확대', '감염 확산'] },
+    { id: 'evo_aegis', kind: 'evo', tier: 'evo', from: ['weapon_bulwark', 'weapon_emp_cannon'], name: '이지스 방전막', role: '방어·밀침', desc: '탄 흡수 · 위급 시 약한 파동', stat: '5초 충전 · 고리 방전', up: ['파동 확대', '교란 연장'] }
   ];
+  var weaponTiers = {
+    weapon_railgun: 'common', weapon_plasma_shotgun: 'common', weapon_cryo_cannon: 'common', weapon_mine: 'common',
+    weapon_laser: 'rare', weapon_chain_lightning: 'rare', weapon_homing_missile: 'rare', weapon_emp_cannon: 'rare', weapon_disc: 'rare',
+    weapon_gatling: 'epic', weapon_nanite: 'epic', weapon_bulwark: 'epic'
+  };
+  PG.WEAPONS.forEach(function (w) { w.tier = w.kind === 'evo' ? 'legend' : weaponTiers[w.id]; });
   // 카드에 적는 「피해 +n%」. 레이저 3단계는 광선이 둘이라 둘을 더한 값이다
   PG.armGain = function (id, lv) { return Math.round((PG.armMul(id, lv + 1) * (id === 'weapon_laser' && lv === 2 ? 1 + PG.ARM.laser.second : 1) / PG.armMul(id, lv) - 1) * 100); };
   PG.armMul = function (id, lv) { return lv > 2 && PG.ARM.top[id] || PG.ARM.lv[lv - 1]; }; // 단계의 피해 배수
   PG.weapon = function (id) { for (var i = 0; i < PG.WEAPONS.length; i++) if (PG.WEAPONS[i].id === id) return PG.WEAPONS[i]; return null; };
+  PG.weaponFam = function (d) { return d.kind === 'evo' ? Array.from(new Set(d.from.reduce(function (a, id) { return a.concat(PG.weapon(id).fam || []); }, []))) : (d.fam || []); };
   PG.card = function (id) { for (var i = 0; i < PG.CARDS.length; i++) if (PG.CARDS[i].id === id) return PG.CARDS[i]; return PG.weapon(id); };
   // 무기 숫자(js/weapons.js). dmg는 공격력 배수, lv: 단계마다 피해 배수
   PG.ARM = {
-    r: 98, lv: [1, 2.6, 3], top: { weapon_railgun: 6.9, weapon_laser: 2.45, weapon_plasma_shotgun: 7.0, weapon_chain_lightning: 4.3, weapon_homing_missile: 2.7, weapon_cryo_cannon: 4.2, weapon_emp_cannon: 4.5 }, evo: [2.3, 3.4, 3.6], evoUp: [1, 1.6, 2.4], /* evoUp: 진화한 뒤 더 고른 횟수마다 */ /* top: 무기마다 다른 3단계 배수 */ chill: { slow: 0.55, fade: 16, freeze: 1.5, boss: 0.25, shatter: 2.5, blast: 90, shard: 0.7, hurt: [1.25, 1.4, 1.55], at: 30 }, // hurt: 차가운 적이 받는 피해(냉각포 단계마다)
+    r: 98, lv: [1, 2.6, 3], top: { weapon_railgun: 6.9, weapon_laser: 2.45, weapon_plasma_shotgun: 7.0, weapon_chain_lightning: 4.3, weapon_homing_missile: 2.7, weapon_cryo_cannon: 4.2, weapon_emp_cannon: 4.5, weapon_mine: 3, weapon_disc: 3, weapon_gatling: 3, weapon_nanite: 3, weapon_bulwark: 3 }, evo: [2.3, 3.4, 3.6], evoUp: [1, 1.6, 2.4], /* evoUp: 진화한 뒤 더 고른 횟수마다 */ /* top: 무기마다 다른 3단계 배수 */ chill: { slow: 0.55, fade: 16, freeze: 1.5, boss: 0.25, shatter: 2.5, blast: 90, shard: 0.7, hurt: [1.25, 1.4, 1.55], at: 30 }, // hurt: 차가운 적이 받는 피해(냉각포 단계마다)
     jam: { hurt: [1.05, 1.37, 1.4], sec: 4 }, // EMP에 교란된 적이 받는 피해
     railgun: { every: 2.4, charge: 0.35, dmg: 5.5, w: 13, knock: 240 },
     laser: { range: 640, tick: 0.1, dmg: 0.0603, heat: 2, ramp: 3, shield: 4, keep: 0.6, turn: 7, second: 0.3, crack: 1.7, crackSec: 3, leak: 0.3 /* 2단계부터 교란된 적을 비추면 옆의 셋에게 튄다 */ /* 레일건이 꿰뚫은 적은 3초 동안 레이저에 더 녹는다 */ },
-    plasma: { every: 1.25, range: 340, n: 9, n2: 13, arc: 0.95, dmg: 0.86, speed: 820, r: 8, knock: 170, burn: { r: 95, dur: 2.2, every: 0.4, dmg: 0.4 } },
-    zap: { every: 1.5, range: 430, jump: 175, n: 7, n2: 11, dmg: 1.82, decay: 0.93, cold: 1.5, burst: 85, back: 0.12 } /* back: 옮겨 갈 곳이 없으면 큰 적에게 되돌아가 주는 피해 */,
+    plasma: { every: 1.25, range: 520, n: 9, n2: 13, arc: 0.95, dmg: 0.86, speed: 820, r: 8, knock: 170, burn: { r: 95, dur: 2.2, every: 0.4, dmg: 0.4 } },
+    zap: { every: 1.5, range: 430, jump: 175, n: 7, n2: 11, dmg: 1.82, decay: 0.93, cold: 1.5, burst: 85, back: 0.12, mirrorHeat: 2 } /* back: 옮겨 갈 곳이 없으면 큰 적에게 되돌아가 주는 피해 */,
+    mine: { every: 0.3, n: 1, n2: 2, boss: 0.35 }, disc: { mirrorHeat: 1 }, hunter: { mirrorHeat: 2 },
+    gatling: { start: 0.28, fastest: 0.20, ramp: 0.07 },
+    aegis: { absorbMax: 12, absorbRefill: 5, absorbRange: 220, pulseDefense: 0.6, chargeRate: 0.8, chargeTime: 1.4 }, // 기본 흡수 한도와 파동 강도
     missile: { every: 2.5, n: 4, n2: 6, dmg: 0.596, r: 9, blast: 62, splash: 0.7, v0: 240, v1: 640, acc: 700, turn: 5.5, life: 4, gap: 0.09, kids: 2, kid: 0.3, cold: 1.5 /* 차가운 적에게 더 세게 터진다 */ },
-    cryo: { range: 310, range2: 420, arc: 0.42, tick: 0.2, dmg: 0.712, chill: 17, turn: 4.5, burst: 120, shot: { slow: 0.6, dmg: 0.55 } }, // shot: 냉기 안에 들어온 적 탄이 얼어 느려지고 약해진다
+    cryo: { range: 310, range2: 420, arc: 0.42, tick: 0.2, dmg: 0.712, chill: 17, turn: 4.5, burst: 120, shot: { slow: 0.6, dmg: 0.85 } }, // shot: 냉기 안에 들어온 적 탄이 얼어 느려지고 약해진다
     emp: { n3: 2, every: 4.4, every3: 5.3, fly: 0.45, r0: 40, r: 185, grow: 0.35, dur: 2.4, stun: 1.2, slow: 0.6, dmg: 1.9, r2: 230, pulse: 0.4, boss: 0.7 }, // pulse·boss: 보스는 묶이지 않는 대신 장판 위에서 pulse초마다 피해의 boss배로 감전된다
     shatter: { every: 1.9, dmg: 11.5, w: 16, freeze: 2.6, band: 70, band2: 130, big: 1.6 } /* freeze는 every보다 길어야 다음 발에 깨진다. band: 광선 둘레에서 함께 어는 폭 */,
     storm: { every: 4.6, r: 180, r2: 240, dur: 4, tick: 0.25, n: 5, dmg: 2.55, stun: 0.12 },
     swarm: { every: 2.6, n: 7, n2: 11, dmg: 0.114, burn: { r: 70, dur: 1.8, every: 0.4, dmg: 0.4 }, burn2: { r: 110, dur: 2.6, every: 0.4, dmg: 0.4 } },
-    prism: { dmg: 0.0924, n: 4, n2: 7, jump: 190, arc: 0.416, run: 6, vent: 1.1, fade: 3 }, // run: 이만큼 이어 쏘면 vent초 꺼져 식는다
+    prism: { dmg: 0.0924, n: 4, n2: 7, jump: 190, arc: 0.416, run: 6, vent: 1.1, fade: 3, mirrorHeat: 1 }, // run: 이만큼 이어 쏘면 vent초 꺼져 식는다
     volt: { sec: 2.2, keep: 0.96, max: 5 } // 전기 내성(정예·보스·무거운 적): 거듭 감전될 때마다 피해 ×keep, max번까지. 2단부터는 STAGES의 volt
   };
+
+  PG.weapon('weapon_gatling').stat = PG.ARM.gatling.start.toFixed(2) + '초부터 · 최단 ' + PG.ARM.gatling.fastest.toFixed(2) + '초';
+  PG.weapon('evo_aegis').stat = '최대 ' + PG.ARM.aegis.absorbMax + '발 · 초당 ' + PG.ARM.aegis.absorbRefill + '발 회복 · 기본 ' + Math.round(400 * PG.ARM.aegis.chargeTime / PG.ARM.aegis.chargeRate) / 100 + '초 충전';
 
   // 화력 단계: 고른 패치와 무기 수만큼 오른다. dmg: 공격력 배수, pierce: 모든 탄의 관통, boom: 처치한 자리의 폭발(반경, 공격력 대비 피해, 미는 힘). 폭발로 죽은 적도 터진다
   PG.POWER = [
@@ -179,7 +213,7 @@
   PG.UP_SOFT = { soft: 3, tail: 0.5 };
   PG.CARD_KIND = { atk: '공격', def: '방어·제어', eco: '경제·특수', wpn: '무기', evo: '무기 진화' };
 
-  PG.CARD_TIER = { common: { name: '일반' }, rare: { name: '희귀' }, epic: { name: '영웅' }, evo: { name: '진화' } };
+  PG.CARD_TIER = { common: { name: '일반' }, rare: { name: '희귀' }, epic: { name: '영웅' }, legend: { name: '전설' }, evo: { name: '진화' } };
 
   PG.CARD_NUM = {
     swarm: { n: 3, dmg: 1.3 }, plasmaTurret: { every: 4, r: 80, dur: 2, dmg: 0.8 }, cryoLoop: { chill: 24 }, arcStorm: { n: 4, jump: 260, dmg: 1.2, gap: 0.08 },
@@ -210,7 +244,13 @@
   PG.OC_BUFFER = 0.3;               // 준비되기 0.3초 전부터 누른 것을 받아 둔다
   PG.HEAT = { max: 100, decay: 2.8, overheatTime: 5, overheatFire: 0.6, after: 45 }; // 100이면 과열: 발사 60%, 냉각 빼고 버튼 잠김
 
-  PG.SHOP = { reroll: 60, repair: 150, main_up: 250, heal: 0.10, damage: 0.05, gap: 2 };
+  PG.dropRate = function (wave) {
+    return wave <= 5 ? { common: 70, rare: 24, epic: 5.5, legend: 0.5 } :
+      wave <= 10 ? { common: 55, rare: 32, epic: 11, legend: 2 } :
+      wave <= 15 ? { common: 42, rare: 37, epic: 17, legend: 4 } :
+      { common: 30, rare: 40, epic: 23, legend: 7 };
+  };
+  PG.SHOP = { reroll: 60, repair: 150, main_up: 40, heal: 0.10, damage: 0.02, gap: 2 };
 
   // 영구 하드웨어 증설. cost(lv)=base*grow^lv
   PG.UPGRADES = [
@@ -265,16 +305,16 @@
   // emp: 보스에게 깐 EMP 장판. boss: 감전 피해의 배수(없으면 1), soft: 보스가 쏘는 탄을 나오자마자 지우지는 않음
   // solo: 무기를 하나도 달지 않은 코어의 주포 피해 배수. arm: 단마다 무기 피해 보정(test/gate.js의 표로 맞춤)
   PG.STAGES = [
-    { name: '사무실 서버실', say: '오버클럭 사용 시 발열', gold: 1, keep: 1, heal: 0, cool: 1, cd: 1, threat: { hp: 0.8, dmg: 0.7 }, emp: { boss: 0.2, soft: true },
-      arm: { weapon_railgun: 0.52, weapon_laser: 1.05, weapon_plasma_shotgun: 1.48, weapon_chain_lightning: 1.12, weapon_homing_missile: 0.95, weapon_cryo_cannon: 0.93, weapon_emp_cannon: 0.42, evo_shatter_rail: 0.5, evo_arc_storm: 0.72, evo_plasma_swarm: 0.68, evo_arc_laser: 1.22 }, chain: null },
+    { name: '사무실 서버실', say: '오버클럭 사용 시 발열', gold: 1, keep: 1, heal: 0, cool: 1, cd: 1, solo: 1, threat: { hp: 0.8, dmg: 0.7 }, emp: { boss: 0.2, soft: true },
+      arm: { weapon_railgun: 0.25, weapon_laser: 3.2, weapon_plasma_shotgun: 2.2, weapon_chain_lightning: 2.5, weapon_homing_missile: 0.85, weapon_cryo_cannon: 0.6, weapon_emp_cannon: 0.6, evo_shatter_rail: 0.42, evo_arc_storm: 0.6, evo_plasma_swarm: 0.68, evo_arc_laser: 1.22, weapon_mine: 1, weapon_disc: 3.2, weapon_gatling: 1.5, evo_blade_storm: 1, evo_hunter_mine: 1, weapon_nanite: 0.52, weapon_bulwark: 0.5, evo_black_fog: 1, evo_aegis: 1 }, chain: null },
     { name: '수랭 데이터센터', say: '냉각 가속 · 밀집한 적 연쇄 폭발', gold: 1.6, keep: 0.5, heal: 0.5, cool: 2.4, cd: 0.7, threat: { hp: 0.55, dmg: 0.55 }, solo: 1.7,
-      arm: { weapon_railgun: 3.12, weapon_laser: 4.52, weapon_plasma_shotgun: 2.78, weapon_chain_lightning: 2.62, weapon_homing_missile: 4.3, weapon_cryo_cannon: 1.37, weapon_emp_cannon: 1.41, evo_shatter_rail: 1.55, evo_arc_storm: 0.58, evo_plasma_swarm: 0.76, evo_arc_laser: 1.65 },
+      arm: { weapon_railgun: 3.12, weapon_laser: 7.5, weapon_plasma_shotgun: 2.2, weapon_chain_lightning: 2.62, weapon_homing_missile: 3.4, weapon_cryo_cannon: 1.136, weapon_emp_cannon: 2, evo_shatter_rail: 2.325, evo_arc_storm: 0.6, evo_plasma_swarm: 0.68, evo_arc_laser: 1.65, weapon_mine: 1, weapon_disc: 4, weapon_gatling: 6.5, evo_blade_storm: 1.4, evo_hunter_mine: 5.5, weapon_nanite: 2.6, weapon_bulwark: 4, evo_black_fog: 1.5, evo_aegis: 1.2 },
       jam: 0.05, stun: 0.33, leak: 0.3, mire: 0.9, volt: 0.87, // 교란된 적이 더 아픈 몫, EMP 장판의 기절 시간, 레이저가 교란된 적에서 튀는 피해, 장판 위의 빠르기. EMP의 묶는 힘을 줄인다(떼가 촘촘해 늘 걸려 있으므로)
       chain: { crowd: 3, spread: 3, r: 130, delay: 0.1, blast: 100, mul: 1.6, decay: 0.8, max: 6, cap: 32, push: 150 } },
     // 3단의 물리(js/orbit.js). orbit.grip: 적이 스스로 움직이는 힘의 배수(작을수록 굼뜸), slip: 밀리거나 기절한 동안의 배수(작을수록 멀리 미끄러짐), damp: 몸의 감쇠, turn·shotTurn: 밀린 몸과 튕긴 탄이 코어 쪽으로 도는 빠르기(라디안/초), debris: 파편(lift 떠오름이 줄어드는 빠르기, stay 머무는 시간 배수)
     // solar: 태양풍. first·every: 웨이브의 첫 예고까지와 그 뒤의 간격(초), warn: 예고, dur: 부는 시간, ramp: 세지고 약해지는 시간, body·shot·debris: 미는 가속도, weak·weakFor: 처음 몇 초 동안의 발사 속도 배수, grow: 웨이브마다 더해지는 세기, bossGap: 보스 등장과 두는 사이
     { name: '궤도 서버실', say: '밀치기 거리 증가 · 태양풍에 적 보호막 해제', gold: 2.4, keep: 0.5, heal: 0.5, cool: 1, cd: 1, chain: null, threat: { hp: 0.4, dmg: 0.4 }, solo: 2.1, volt: 0.66,
-      arm: { weapon_railgun: 3.8, weapon_laser: 5.9, weapon_plasma_shotgun: 5.5, weapon_chain_lightning: 3.52, weapon_homing_missile: 4.6, weapon_cryo_cannon: 1.42, weapon_emp_cannon: 2.0, evo_shatter_rail: 2.5, evo_arc_storm: 0.58, evo_plasma_swarm: 0.82, evo_arc_laser: 2.75 },
+      arm: { weapon_railgun: 3.4, weapon_laser: 7.5, weapon_plasma_shotgun: 7.5, weapon_chain_lightning: 3.52, weapon_homing_missile: 3.4, weapon_cryo_cannon: 1.136, weapon_emp_cannon: 2.0, evo_shatter_rail: 2.5, evo_arc_storm: 0.6, evo_plasma_swarm: 0.82, evo_arc_laser: 2.75, weapon_mine: 1, weapon_disc: 5, weapon_gatling: 6.5, evo_blade_storm: 4, evo_hunter_mine: 5.5, weapon_nanite: 3.2, weapon_bulwark: 5, evo_black_fog: 7.5, evo_aegis: 4 },
       jam: 0.05, stun: 0.33, leak: 0.3, mire: 0.9, // 2단과 같은 뜻
       orbit: { grip: 0.35, slip: 0.15, damp: 0.05, turn: 0.9, shotTurn: 0.8, debris: { gravity: 30, rest: 0.75, fric: 0.12, drag: 0.8, wallRest: 0.8, lift: 3, stay: 2.2, turn: 0.35 } },
       solar: { first: 9, every: 15, warn: 3, dur: 4.5, ramp: 0.4, body: 170, shot: 260, debris: 240, weak: 0.6, weakFor: 1.8, grow: 0.08, bossGap: 4 } }

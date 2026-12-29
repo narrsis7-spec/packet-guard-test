@@ -109,7 +109,6 @@
 .pg-ui .b-hp.shield .hp-s { color: var(--ink); background: #8FB9BC; border-color: #8FB9BC; box-shadow: 0 0 0 max(2px, .03rem) #8FB9BC; animation: none; }
 .pg-ui .b-hp.shield .hbar { border-color: #8FB9BC; }
 .r-pt .lab, .buy small { white-space: nowrap; } .res > * { min-width: 0; }
-.pg-ui:is([data-lay=port], [data-lay=land]) .r-pt .pt { flex: 0 1 var(--pt); min-width: 0; height: auto; aspect-ratio: 1; } /* 열 장이 넘어도 한 줄에 */
 .pg-ui:is([data-lay=port], [data-lay=land]) :is(.ctl .ci b, .worst b) { font-size: max(.25rem, 12px); }
 .pg-ui[data-lay=port] .h-v { width: auto; min-width: 2.9em; }
 /* 낮은 가로의 일시정지: 단추는 왼쪽, 소리와 번쩍임은 오른쪽, 오버클럭 설명은 아래 두 줄로 */
@@ -129,7 +128,9 @@
 [data-grade=rare] { --grade: #7ac8ff; }
 [data-grade=epic] { --grade: #df9cff; }
 [data-grade=evo] { --grade: #ffc459; }
+[data-grade=legend] { --grade: #ffc459; }
 .pg-ui .grade { background: var(--grade); color: #101419; font: 800 max(12px,.16rem)/1.3 sans-serif; padding: .015rem .07rem; white-space: nowrap; }
+.evo-tag { color: #ffc459; font-size: max(12px,.16rem); font-weight: 800; white-space: nowrap; }
 .pg-ui .card[data-grade] .front .pcb { --k: var(--grade); background: var(--grade); }
 .pg-ui .card[data-grade] .front .pcb::before { inset: max(2px,.035rem); }
 .pg-ui .pt[data-grade] { border: max(2px,.025rem) solid var(--grade); }
@@ -150,8 +151,45 @@
 .settings footer p { font-size: max(12px,.16rem); }
 .settings [data-act=reset] { color: #ffb8a7; }
 .settings [data-act=debug][aria-pressed=true] { color: var(--am2); }
+.pg-ui .recipes { width: min(94vw, 900px); }
+.recipes ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.recipes li { padding: 8px; background: #272b2c; border-left: 3px solid #9cc0c2; }
+.recipes li > div { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.recipes li b, .recipes li small { display: block; }
+.recipes li small { color: #c9cecf; font-size: max(12px, .16rem); }
+.recipe-part { display: inline-flex; align-items: center; gap: 4px; color: #858b8b; opacity: .65; }
+.recipe-part.owned { color: #fff2bd; opacity: 1; }
+.recipe-part img, .recipe-result img { width: 28px; height: 28px; object-fit: contain; vertical-align: middle; }
+.recipe-synergy { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.recipe-synergy span { white-space: nowrap; }
+.recipe-synergy i { display: inline-block; margin-left: 3px; padding: 0 3px; color: #929999; border: 1px solid #555; font-style: normal; }
+.recipe-synergy i.on { color: #ffe4a2; border-color: #ffbd57; }
+.pg-ui .grade-report { width: min(94vw, 800px); background: #191c1d; }
+.grade-report::backdrop { background: #080b0d; }
+.grade-summary { display: flex; align-items: center; justify-content: center; gap: 20px; margin-bottom: 12px; }
+.grade-stamp { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; min-width: 100px; min-height: 100px; border: 4px double var(--grade-color); border-radius: 50%; color: var(--grade-color); font-size: max(66px,1rem); line-height: 1; transform: rotate(-8deg); animation: grade-arrive .45s ease-out; }
+.grade-report[data-grade=S], .choice-grade[data-grade=S] { --grade-color: #ffe081; }
+.grade-report[data-grade=A], .choice-grade[data-grade=A] { --grade-color: #c1edff; }
+.grade-report[data-grade=B], .choice-grade[data-grade=B] { --grade-color: #b6f5c6; }
+.grade-report[data-grade=C], .choice-grade[data-grade=C] { --grade-color: #e4e4df; }
+.grade-report[data-grade=S] .grade-stamp { box-shadow: 0 0 25px #ffc45988; animation-duration: .7s; }
+.grade-report[data-grade=A] .grade-stamp { box-shadow: 0 0 15px #85cfff99; text-shadow: 0 0 10px #8cdcff; }
+.grade-report[data-grade=B] .grade-stamp { animation-duration: .35s; }
+.grade-report[data-grade=C] .grade-stamp { animation: none; }
+@keyframes grade-arrive { from { opacity: 0; transform: rotate(-15deg) scale(1.35); } to { opacity: 1; transform: rotate(-8deg) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .grade-stamp { animation: none !important; } }
+.grade-summary span { color: #f4e5bb; font-weight: 700; }
+.grade-report ul { display: grid; gap: 8px; }
+.grade-report li > div { display: flex; justify-content: space-between; gap: 8px; }
+.grade-report progress { display: block; width: 100%; height: 10px; accent-color: #d9942b; }
+.grade-report .grade-missing { height: 10px; background: #363b3b; }
+.pg-ui .choice-grade { display: inline-flex; align-items: center; justify-content: center; gap: .12rem; min-height: 44px; padding: .03rem .15rem; border: 1px solid var(--grade-color); background: #171a1a; color: #f4e5bb; font-size: max(13px,.21rem); cursor: pointer; }
+.choice-grade:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+.choice-grade .grade-stamp { width: 36px; height: 36px; min-width: 36px; min-height: 36px; border-width: 3px; font-size: 25px; animation: none; }
+.grade-history { color: #f4e5bb; font-size: max(13px,.2rem); }
 .pg-ui[data-lay=land] .s-pause .btn[data-act=settings] { grid-area: 2 / 2; }
 .pg-ui[data-lay=land] .s-pause .btn[data-act=quit] { grid-area: 3 / 2; }
+.pg-ui[data-lay=land] .s-pause .btn[data-act=recipes] { grid-area: 4 / 2; }
 .pg-ui[data-lay=land] .settings { width: min(94vw,500px); }
 .pg-ui[data-lay=land] .settings > p { padding: 6px 0; }
 
@@ -165,6 +203,27 @@
 .pg-ui .trade:disabled { --face: #1d2021; --ln: #474948; color: #b5b6b6; }
 .pg-ui .trade:disabled span { color: #b7b2a5; }
 .pg-ui .trade:hover:enabled { --face: #644b27; }
+.pg-ui .main-trade:has(.trade-detail:not([hidden])) { width: 2.8rem; grid-template-columns: 1fr auto; gap: .03rem .1rem; text-align: left; }
+.main-trade .trade-detail { grid-column: 1 / -1; white-space: nowrap; font-size: max(12px,.16rem); }
+.main-trade .trait-steps { display: flex; gap: 3px; }
+.main-trade .trait-steps i { display: block; width: .18rem; height: .08rem; background: #665844; }
+.main-trade .trait-steps i.on { background: #ffd27a; }
+.s-cards:has(.drop-rates) .c-h { z-index: 3; pointer-events: none; }
+.drop-rates { position: relative; display: flex; justify-content: center; flex-wrap: wrap; gap: 4px; font-size: max(12px,.16rem); pointer-events: auto; }
+.drop-rates span { padding: 2px 5px; border: 1px solid; border-radius: 3px; white-space: nowrap; }
+.drop-rates [data-grade=common] { color: #dde2e2; border-color: #8c999b; }
+.drop-rates [data-grade=rare] { color: #9fdfff; border-color: #5c9fc4; }
+.drop-rates [data-grade=epic] { color: #dfb9ff; border-color: #a87cce; }
+.drop-rates [data-grade=legend] { color: #ffdf8d; border-color: #c69b43; }
+.pg-ui .vaccine-panel { position: absolute; right: .3rem; bottom: 1.45rem; z-index: 2; display: flex; gap: .08rem; opacity: .7; pointer-events: auto; }
+.pg-ui .vaccine-panel.boss { opacity: 1; }
+.pg-ui .vaccine-panel button { position: relative; display: grid; place-items: center; min-width: 64px; min-height: 44px; padding: 3px 8px; color: #fff2db; --face: #34383a; --ln: #78817a; font-size: max(12px,.16rem); }
+.pg-ui[data-lay=wide] .vaccine-panel .vaccine-use { width: 2.1rem; min-width: 125px; height: .84rem; padding-right: 26px; }
+.pg-ui .vaccine-panel.boss button { --face: #493b1d; --ln: #ffc459; }
+.vaccine-panel button:disabled { opacity: .55; }
+.vaccine-panel kbd { position: absolute; right: 3px; top: 3px; }
+.arm-icon { position: relative; display: block; }
+.debuff-ring { position: absolute; inset: -3px; border-radius: 50%; background: conic-gradient(#ff6b52 calc(var(--left) * 1turn), transparent 0); mask: radial-gradient(transparent 55%, #000 60%); pointer-events: none; }
 .reroll { display: flex; align-items: center; justify-content: center; gap: .2rem; position: absolute; left: 0; right: 0; bottom: 1.48rem; font-size: max(.21rem,13px); }
 .pg-ui .reroll .trade { width: auto; padding: 0 .24rem; font-size: inherit; font-weight: 700; }
 .pg-ui:is([data-lay=port],[data-lay=land]) {
@@ -179,19 +238,43 @@
 }
 .pg-ui[data-lay=port] {
   --pan: calc(var(--sb) + var(--ob) * 2 + var(--pt) + .98rem + 50px);
-  .run-shop { bottom: calc(var(--sb) + var(--pt) + .16rem); left: .14rem; right: .14rem; }
+  .run-shop { bottom: calc(var(--sb) + var(--pt) + .08rem); left: .14rem; right: .14rem; }
   .run-shop .trade { flex: 1; min-height: 44px; grid-template-columns: 1fr auto; padding: 0 .12rem; }
+  .run-shop .trade:not(.main-trade) { grid-template-columns: 1fr; gap: 0; }
+  .run-shop .trade:not(.main-trade) strong { white-space: nowrap; }
+  .run-shop .main-trade:has(.trade-detail:not([hidden])) { flex: 1.6; width: auto; grid-template-columns: minmax(0, 1fr) auto; }
+  .main-trade strong { grid-area: 1 / 1; }
+  .main-trade .trait-steps { grid-area: 1 / 2; }
+  .main-trade .trade-detail { grid-area: 2 / 1; }
+  .main-trade .trade-cost { grid-area: 2 / 2; }
+  .recipes ul { grid-template-columns: 1fr; }
+  .vaccine-panel { right: .14rem; bottom: calc(var(--pan) + .06rem); }
+  .pg-hud.lift .vaccine-panel { bottom: calc(var(--pan) + .4rem); }
   .ocs { bottom: calc(var(--sb) + var(--pt) + .18rem + 50px); }
   .b-pt { max-width: calc(100% - 2.52rem); }
   .deck { top: calc(var(--st) + 2.72rem); gap: .09rem; }
   .card { height: min(3.1rem, calc((100vh - var(--st) - var(--sb) - 3.05rem - 50px) / 3)); }
+  .s-cards:has(.drop-rates) .deck { top: calc(var(--st) + 3.15rem); }
+  .s-cards:has(.drop-rates) .card { height: min(3.1rem, calc((100vh - var(--st) - var(--sb) - 3.48rem - 50px) / 3)); }
 }
 .pg-ui[data-lay=land] {
   .run-shop { bottom: calc(var(--sb) + 2 * var(--ob) + .32rem); left: calc(var(--sl) + .08rem); width: calc(var(--cw) - .16rem); flex-direction: column; }
   .run-shop .trade { width: 100%; padding-block: 0; line-height: 1.05; }
+  .run-shop .main-trade:has(.trade-detail:not([hidden])) { width: 100%; grid-template-columns: minmax(0, 1fr) auto; gap: 0; }
+  .main-trade strong { grid-area: 1 / 1; }
+  .main-trade .trait-steps { grid-area: 1 / 2; gap: 1px; }
+  .main-trade .trait-steps i { width: .1rem; }
+  .main-trade .trade-detail { grid-area: 2 / 1 / 2 / 3; white-space: nowrap; }
+  .main-trade .trade-cost { grid-area: 3 / 1 / 3 / 3; }
+  .vaccine-panel { right: calc(var(--sr) + var(--cw) + .1rem); bottom: calc(var(--sb) + .08rem); }
+  .pg-hud.lift .vaccine-panel { bottom: calc(var(--sb) + .42rem); }
   .c-h { top: calc(var(--st) + .11rem); }
+  .c-combo { font-size: max(.17rem, 12px); }
+  .c-partner-name { display: none; }
   .deck { top: calc(var(--st) + 1.61rem); }
   .card { height: min(4.75rem, calc(100vh - var(--st) - var(--sb) - 1.61rem - 56px)); }
+  .s-cards:has(.drop-rates) .deck { top: calc(var(--st) + 1.95rem); }
+  .s-cards:has(.drop-rates) .card { height: min(4.75rem, calc(100vh - var(--st) - var(--sb) - 1.95rem - 56px)); }
   .c-ic { width: 1rem; height: 1rem; margin: .04rem 0; }
   .trade strong { font-size: 12px; letter-spacing: -.04em; }
   .s-title .rack { width: min(8rem, 75vw); }
@@ -206,7 +289,15 @@
 .pg-ui .b-pt .pts .pt, .pg-ui .r-pt .pt { display: block; flex: 0 0 max(.57rem,44px); width: max(.57rem,44px); height: max(.57rem,44px); }
 .pg-ui[data-lay=land] .b-pt .pts { flex-wrap: wrap; max-height: calc(2 * var(--pt) + .08rem); overflow-y: auto; touch-action: pan-y; }
 .pg-ui[data-lay=land] .b-pt .pts .pt:nth-last-child(n+5) { display: block; }
-.pg-ui .r-pt .lab { flex: none; }
+.pg-ui .r-pt .lab { flex: none; } .r-pt .lab b { margin-left: .3em; color: var(--tx); }
+.pg-ui[data-lay=land] .s-result.lost .rs { padding: .035rem 0; } /* 낮은 가로: 장비 그림 한 줄(44px)이 들어갈 자리 */
+.pg-ui[data-lay=land] .r-h { padding-inline: calc(50% - 1.5rem); word-break: keep-all; text-wrap: balance; } /* 낮은 가로의 이긴 화면: 가운데 글이 양쪽 판에 닿지 않게 두 줄로 */
+/* 누르는 동안의 표시. 크기를 바꾸면 가장자리 클릭이 사라지므로 밝기만 낮춘다 */
+.pg-ui :is(.trade, .vaccine-panel button, .card, .ch-b, .choice-grade):enabled:active { filter: brightness(.78); }
+/* 세로 첫 화면: 옆에 「무기 조합」이 있어 좁으므로 안내를 제목 아래 한 줄로 둔다 */
+.pg-ui[data-lay=port] .title-actions .btn:first-child { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; }
+/* 낮은 가로의 등급창: 첫 S 보너스까지 굴리지 않고 보인다 */
+.pg-ui[data-lay=land] .grade-report { header { margin-bottom: 0; } .grade-summary { margin-bottom: 6px; } .grade-stamp { width: 76px; height: 76px; min-width: 76px; min-height: 76px; font-size: 50px; } ul { grid-template-columns: 1fr 1fr; gap: 8px 20px; } > p { padding: 3px 0; } }
 
 .pg-ui .save-error { position: absolute; z-index: 12; left: 50%; top: calc(var(--st, 0px) + 10px); transform: translateX(-50%); padding: 10px 16px; color: #ffd0bc; background: #381912; border: 1px solid #f0977c; font-size: max(14px,.21rem); white-space: nowrap; pointer-events: none; }
 
@@ -223,4 +314,19 @@
 .pg-ui[data-lay=wide] .pg-hint:not(.line) { bottom: calc(100% + .41rem); }
 .pg-ui[data-lay=wide] .pg-hint:not(.line) span { padding-block: .01rem; }
 .pg-ui[data-lay=wide] .w-n .sl { font-size: max(12px,.72em); }
+.pg-ui[data-lay=wide] .w-row { height: auto; min-height: .4rem; }
+.pg-ui:has(.pg-banner.show[data-kind=boss]) .t-wave.boss { visibility: hidden; }
+.pg-ui:has(.pg-banner.show[data-kind=wave]) .t-wave { visibility: hidden; }
+.pg-ui[data-lay=wide] .hp-row { height: auto; min-height: .64rem; }
+.pg-ui[data-lay=wide] .oc.now .tx small { visibility: hidden; }
+.pg-ui[data-lay=wide] .main-trade:has(.trade-detail:not([hidden])) { justify-items: start; }
+@media (max-height: 375px) {
+  .pg-ui[data-lay=land] .s-cards:has(.drop-rates) .deck { top: calc(var(--st) + 2.15rem); }
+}
+.pg-ui[data-lay=wide] .main-trade .trade-cost { justify-self: end; }
+.pg-ui[data-lay=wide] .s-result.won .rs i { min-width: 0; }
+.pg-ui[data-lay=wide] .s-result.won .rs dd { display: flex; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
 .pg-ui[data-lay=wide] .foe em { font-size: max(12px,.17rem); }
+
+/* 낮은 가로 첫 화면: 이어하기가 있으면 「새 게임」을 옆에 놓아 판이 화면 안에 든다 */
+.pg-ui[data-lay=land] .s-title .rack.has-continue { display: grid; grid-template-columns: 1.4fr 1fr; column-gap: .1rem; > * { grid-column: 1 / -1; min-width: 0; } > [data-act=continueRun] { grid-column: 1; } > [data-act=start] { grid-column: 2; } > .btn { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; .bh { white-space: nowrap; } } }

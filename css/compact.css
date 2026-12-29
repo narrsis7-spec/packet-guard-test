@@ -32,9 +32,9 @@
   .hbar { height: .17rem; margin-top: .02rem; }
   .b-pt .pts { margin: 0; gap: .05rem; } .pt, .pts.many .pt { width: var(--pt); height: var(--pt); border-bottom-width: .03rem; }
   .oc .why { font-size: max(.18rem, 12px); }
-  .pg-hint.line { bottom: auto; top: var(--st); width: auto; height: calc(var(--ct) + .04rem); } .pg-hud:has(.t-wave.boss) .pg-hint.line { height: calc(var(--ct) * .56); }
-  .pg-hint.line span { inset: 0; translate: none; white-space: normal; word-break: keep-all; text-align: center; line-height: 1.1; display: flex; align-items: center; justify-content: center; padding: 0 .08rem; font-size: max(.32rem, 13px); } .pg-hud:has(.t-wave.boss) .pg-hint.line span { font-size: max(.21rem, 12px); }
-  &:not(.tipping) .pg-hud:has(.pg-hint.line.show) :is(.w-row, .wbar) { visibility: hidden; } /* 도움말 판이 덮는 웨이브 글과 막대는 숨긴다: 글자가 판 가장자리로 비치거나 겹치지 않게. 보스 체력 막대는 그대로 */
+  .pg-hint.line { bottom: auto; top: var(--st); width: auto; height: calc(var(--ct) + .04rem); } .pg-hud.hud-boss .pg-hint.line { height: calc(var(--ct) * .56); }
+  .pg-hint.line span { inset: 0; translate: none; white-space: normal; word-break: keep-all; text-align: center; line-height: 1.1; display: flex; align-items: center; justify-content: center; padding: 0 .08rem; font-size: max(.32rem, 13px); } .pg-hud.hud-boss .pg-hint.line span { font-size: max(.21rem, 12px); }
+  &:not(.tipping) .pg-hud.hud-line-hint :is(.w-row, .wbar) { visibility: hidden; } /* 도움말 판이 덮는 웨이브 글과 막대는 숨긴다: 글자가 판 가장자리로 비치거나 겹치지 않게. 보스 체력 막대는 그대로 */
   .pg-strip { width: auto; height: .32rem; } .pg-strip b { font-size: max(.19rem, 12px); } .pg-strip span { font-size: max(.17rem, 12px); }
   .pg-combo { --cs: .34rem; } .cb-in span { font-size: max(.17rem, 12px); } .cb-t { width: 1.2rem; }
   .pg-combo[data-tier="1"] { --cs: .38rem; } .pg-combo[data-tier="2"] { --cs: .44rem; } .pg-combo[data-tier="3"] { --cs: .5rem; } .pg-combo[data-tier="4"] { --cs: .56rem; } .pg-combo[data-tier="5"] { --cs: .64rem; }
@@ -72,6 +72,7 @@
   .w-row { flex-wrap: wrap; height: auto; column-gap: .1rem; row-gap: 0; line-height: 1.2; } .w-n { font-size: max(.17rem, 12px); } .w-n b { font-size: .24rem; } .w-t { font-size: max(.2rem, 12px); } .w-p { font-size: max(.17rem, 12px); } .w-r { font-size: max(.17rem, 12px); } .w-r b { font-size: max(.2rem, 12px); }
   .w-r { flex-basis: auto; } .wbar { margin: .04rem 0 0; } .bbar { margin: .02rem 0 0; height: .13rem; }
   .t-wave.boss .w-p { order: 3; } .t-wave.boss .w-r i { display: none; }
+  .t-wave.boss .w-p { margin-left: 6px; } .t-wave.boss .phase-name { display: none; } .t-wave.boss .phase-steps { display: inline-flex; gap: 2px; vertical-align: middle; } .phase-steps i { display: block; width: 7px; height: 9px; border: 1px solid #f09a88; } .phase-steps i.on { background: #f09a88; }
   .b-hp { left: .14rem; width: 2.78rem; bottom: calc(var(--pan) - .56rem); }
   .heat { right: .14rem; width: 2.74rem; bottom: calc(var(--pan) - .56rem); height: .2rem; } .h-v { width: .5rem; font-size: max(.18rem, 12px); } .heat .lab { font-size: max(.18rem, 12px); }
   .ocs { position: absolute; left: .14rem; right: .14rem; bottom: calc(var(--sb) + var(--pt) + .18rem); margin: 0; grid-template-columns: 1fr 1fr; gap: .08rem; }
@@ -79,8 +80,8 @@
   .t-gold { left: .16rem; bottom: calc(var(--sb) + .08rem); height: var(--pt); }
   .b-pt { right: .14rem; bottom: calc(var(--sb) + .08rem); height: var(--pt); padding: 0; display: flex; align-items: center; } .pts { flex-wrap: nowrap; } .pt-e { position: static; font-size: max(.17rem, 12px); white-space: nowrap; }
   .oc .why, .oc.hinted .why { bottom: calc(100% + .06rem); }
-  .pg-hint.line { left: .06rem; right: calc(var(--ct) * 3 + .32rem); } .pg-hud:has(.t-wave.boss) .pg-hint.line { height: calc(var(--ct) * .42); right: calc(var(--ct) * 3 + .32rem + 50px); }
-  .pg-hud:has(.pg-hint.line.show) .t-wave.boss .w-r b { visibility: visible; position: absolute; right: 0; top: 0; line-height: 1; }
+  .pg-hint.line { left: .06rem; right: calc(var(--ct) * 3 + .32rem); } .pg-hud.hud-boss .pg-hint.line { height: calc(var(--ct) * .42); right: calc(var(--ct) * 3 + .32rem + 50px); }
+  .pg-hud.hud-line-hint .t-wave.boss .w-r b { visibility: visible; position: absolute; right: 0; top: 0; line-height: 1; }
   .pg-strip { left: 0; right: 0; bottom: var(--pan); }
   .arms { right: .14rem; top: calc(var(--st) + var(--ct) + 1.22rem); }
   .pg-combo { left: .14rem; top: calc(var(--st) + var(--ct) + .2rem); }
@@ -91,8 +92,9 @@
   .c-h { top: calc(var(--st) + .4rem); } .c-h h1 { font-size: .42rem; } .c-h p { font-size: max(.19rem, 12px); }
   .deck { top: calc(var(--st) + 1.5rem); flex-direction: column; align-items: center; gap: .16rem; }
   .card { width: 5.6rem; height: 2.72rem; }
-  .front .pcb { display: grid; grid-template: auto auto 1fr auto / 1.5rem 1fr; column-gap: .18rem; padding: .12rem .34rem .12rem .2rem; justify-items: start; text-align: left; }
+  .front .pcb { display: grid; grid-template: repeat(5, auto) / 1.5rem 1fr; align-content: center; column-gap: .18rem; row-gap: .05rem; padding: .12rem .34rem .12rem .2rem; justify-items: start; text-align: left; }
   .front .pcb > * { grid-column: 2; } .front .pcb > .c-ic { grid-column: 1; grid-row: 1 / -1; align-self: center; width: 1.5rem; height: 1.5rem; margin: 0; } .c-top { height: .28rem; } .c-d { margin-top: .04rem; } .c-s { margin: 0; padding: .03rem .12rem; }
+  .front .pcb > .c-top { padding-left: 0; } .c-combos { align-items: start; margin: 0; } .c-combo { font-size: max(.16rem, 12px); } .c-combo img { width: .24rem; height: .24rem; } .c-combos:not(:empty) + .c-s { margin-top: 0; }
   .res { width: 5.5rem; grid-template-columns: 1fr; gap: .12rem; align-items: start; } .s-result h1 { font-size: .74rem; } .r-l p { margin: 0 0 .14rem; }
   .s-result.won .res { left: .2rem; right: .2rem; top: auto; bottom: calc(var(--sb) + .2rem); transform: none; grid-template-columns: 1fr; gap: .1rem; } .r-h { top: calc(var(--st) + .3rem); }
   .blades { display: grid; gap: .1rem; } .blade { grid-template-columns: .9rem 1fr 1.9rem; } .b-ic { padding: 0 0 0 .2rem; width: .9rem; } .b-lv { grid-column: 2 / 4; grid-row: 2; } .b-ic { grid-row: 1 / 3; } .buy { width: 1.9rem; }
@@ -148,6 +150,6 @@
 /* 가로: 최고 기록과 점수는 보유 골드 아랫줄에 한 줄로 둔다 */
 .pg-ui[data-lay=land] { .ru-gold { flex-wrap: wrap; row-gap: 0; } .ru-gold .lab { white-space: nowrap; } }
 /* 낮은 가로: 「다음 적」 줄이 넘칠 때만(full은 ui.js의 _foes가 재서 붙인다) 더 뒤에 나올 적을 숨기고 사이를 좁힌다. 그래도 모자라면 그림부터 줄어든다(이름은 줄지 않는다) */
-@media (max-height: 375px) { .pg-ui[data-lay=land] { .c-next :is(.lab, .later) { white-space: nowrap; } .c-next.full { gap: .1rem; padding: 0 .1rem; .later { display: none; } .foe { gap: .03rem; } .foe img { width: 100%; max-width: .44rem; object-fit: contain; } }
+@media (max-height: 375px) { .pg-ui[data-lay=land] { .c-next :is(.lab, .later) { white-space: nowrap; } .c-next { gap: .06rem .15rem; } .c-next.full { gap: .1rem; padding: 0 .1rem; .later { display: none; } .foe { gap: .03rem; } .foe img { width: 100%; max-width: .44rem; object-fit: contain; } }
   .s-title .btn.big.pri { gap: .1rem; padding-left: .42rem; .bl { font-size: .27rem; } } /* 「방어 시작」의 설명 글이 단추 끝에 붙지 않게 */
-  .pg-hud:has(.t-wave.boss) .pg-hint.line { height: calc(var(--ct) * .44); } } } /* 보스 때 도움말 판이 체력 막대 위에서 끝나게 */
+  .pg-hud.hud-boss .pg-hint.line { height: calc(var(--ct) * .44); } } } /* 보스 때 도움말 판이 체력 막대 위에서 끝나게 */

@@ -290,7 +290,7 @@
     this._css = { w: 1920, h: 1080, dpr: 1 };
     this._fit = null; this.rot = 0; this.body = 1; this.deep = 0; this.weak = false; // 전장을 놓을 자리(setView), 바탕 회전, 약한 그래픽으로 볼지
     this._cam = { x: 0, y: 30, zoom: 1, rot: 0 }; this._time = 0;
-    this._bg = { danger: 0, pulse: 0, wave: 0, cold: 0, soon: null, look: null }; this._bgOn = false; this._waveS = 0;
+    this._bg = { danger: 0, dangerPulse: .2, pulse: 0, wave: 0, cold: 0, soon: null, look: null }; this._bgOn = false; this._waveS = 0;
     this._l = [new List(512), new List(1024), new List(4096), new List(1024)];
     this._big = new List(256); this._li = new List(256); this._keys = []; this.ground = null; // 그림자를 미는 큰 빛, 바닥 흔적
     // 층 2는 빛을 더하기만 해서 그리는 순서가 상관없다. 많이 쓰는 종류는 따로 모아 짧은 셰이더로 그린다(내장 그래픽에서 층 그리기가 훨씬 가볍다)
@@ -679,7 +679,7 @@
     this._bigR = 80 / this._s;                        // 이보다 큰 번짐은 반 해상도에 그린다
   };
   P.background = function (o) {
-    var b = this._bg; b.danger = o.danger || 0; b.pulse = o.pulse || 0; b.wave = o.wave || 0; b.cold = o.cold || 0; b.pc = o.pulseCol || null; b.soon = o.soon || null; // look: StageBg.look()가 준 방과 색
+    var b = this._bg; b.danger = o.danger || 0; b.dangerPulse = o.dangerPulse == null ? .2 : o.dangerPulse; b.pulse = o.pulse || 0; b.wave = o.wave || 0; b.cold = o.cold || 0; b.pc = o.pulseCol || null; b.soon = o.soon || null; // look: StageBg.look()가 준 방과 색
     b.look = o.look || (this._stage0 || (this._stage0 = new (SB())())).look(); b.a = b.look.a; b.b = b.look.b; this._bgOn = true;
   };
 
@@ -903,7 +903,7 @@
       // 화면(위가 +y) → 월드(아래가 +y)
       gl.uniform4f(u.u_inv, k, -s, -s, -k); gl.uniform2f(u.u_cam, this._cam.x - (k * X - s * Y), this._cam.y - (-s * X - k * Y));
       gl.uniform2f(u.u_half, HALF_X, HALF_Y); gl.uniform2f(u.u_ires, 1 / rt.w, 1 / rt.h); gl.uniform3f(u.u_amb, ar, ag, ab); gl.uniform2f(u.u_isPic, RA.pic ? 1 : 0, RB && RB.pic ? 1 : 0);
-      gl.uniform1f(u.u_time, this._time % 3600); gl.uniform1f(u.u_danger, b.danger * (0.62 + 0.38 * Math.sin(this._time * 5))); gl.uniform1f(u.u_pulse, b.pulse); gl.uniform1f(u.u_wave, Math.min(12, this._waveS)); gl.uniform1f(u.u_cold, b.cold); gl.uniform1f(u.u_power, lk.power);
+      gl.uniform1f(u.u_time, this._time % 3600); gl.uniform1f(u.u_danger, b.danger * (0.8 + b.dangerPulse * Math.sin(this._time * 5))); gl.uniform1f(u.u_pulse, b.pulse); gl.uniform1f(u.u_wave, Math.min(12, this._waveS)); gl.uniform1f(u.u_cold, b.cold); gl.uniform1f(u.u_power, lk.power);
       v3('u_c0', lk.c0); v3('u_c1', lk.c1); v3('u_gc', lk.gate); v3('u_pc', b.pc || lk.c0); gl.uniform2f(u.u_F, RA.pic ? lk.flr[0] : 666.67, RA.pic ? lk.flr[1] : 325.93); gl.uniform4f(u.u_mist, lk.mist[0], lk.mist[1], lk.mist[2], lk.mist[3]);
       this._bind(7, gUse ? GR.tex : this._atlasTex); gl.uniform1i(u.u_gnd, 7); gl.uniform4f(u.u_gr, gUse ? 1 / GR.hx : 0, gUse ? 1 / GR.hy : 0, gUse ? 1 : 0, 0);
       this._full();

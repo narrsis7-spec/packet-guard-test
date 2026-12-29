@@ -5,10 +5,16 @@
   'use strict';
 
   var V = PG.View.prototype, F = PG.Fx.prototype, K = PG.Fx.K, TAU = Math.PI * 2, A = PG.ARM, rnd = Math.random;
+  var fxEvent = F.event;
+  F.event = function (ev, sim) { this.armEventSim = sim; return fxEvent.call(this, ev, sim); };
   function lerp(a, b, k) { return a + (b - a) * k; }
   function rr(a, b) { return a + (b - a) * rnd(); }
+  function discTrail(R, x, y, size, phase, c) { for (var j = 0; j < 3; j++) R.ring(2, x, y, size*.8, 2, c[0], c[1], c[2], .12 + j*.12, phase+j*1.3, phase+(j+1)*1.3); }
   var COL = { weapon_railgun: [1.3, 1.6, 2.1], weapon_laser: [3, 0.42, 0.3], weapon_plasma_shotgun: [2.6, 0.85, 0.8], weapon_chain_lightning: [1.6, 1.6, 2.4], weapon_homing_missile: [3, 1.35, 0.25], weapon_cryo_cannon: [0.9, 2.1, 3], weapon_emp_cannon: [1.1, 1.8, 1.7],
-    evo_shatter_rail: [1.5, 2.0, 2.4], evo_arc_storm: [1.8, 1.5, 2.4], evo_plasma_swarm: [2.8, 0.9, 0.6], evo_arc_laser: [2.8, 1.0, 0.8] };
+    evo_shatter_rail: [1.5, 2.0, 2.4], evo_arc_storm: [1.8, 1.5, 2.4], evo_plasma_swarm: [2.8, 0.9, 0.6], evo_arc_laser: [2.8, 1.0, 0.8],
+    weapon_mine: [1.2, 2.2, 0.4], weapon_disc: [2.4, 1.4, 0.6], weapon_gatling: [2.5, 1.5, 0.3], weapon_nanite: [0.7, 2.1, 1.5], weapon_bulwark: [0.8, 1.8, 2.3],
+    evo_blade_storm: [2.4, 1.4, 0.6], evo_hunter_mine: [1.2, 2.2, 0.4], evo_black_fog: [0.7, 2.1, 1.5], evo_aegis: [0.8, 1.8, 2.3],
+    syn_blast: [2.4, 1.2, .4], syn_cold: [.6, 1.7, 2.1], syn_volt: [1.2, 1.4, 2.2] };
   PG.ARM_COL = COL;
   var ARC = [1.7, 1.7, 2.5], ICE = [0.6, 0.95, 1];
   // 피해 종류 → 색
@@ -23,8 +29,9 @@
   // ───────── 명중·처치: fx.js의 hit·kill·blast가 먼저 물어본다 ─────────
   // 맞은 자리. true를 돌려주면 보통 탄의 불꽃을 그리지 않는다
   F.armHit = function (ev, e) {
-    var c = BY[ev.kind], a, i, n = this.armN = (this.armN || 0) + 1, few = n > 10; if (!c) return false;
-    if (ev.kill) { this.kills.push({ x: ev.x, y: ev.y, type: ev.type, k: this.iced[ev.id] && ev.kind !== 'missile' ? 'ice' : ev.kind, a: Math.atan2(-ev.ny, -ev.nx) }); if (this.kills.length > 200) this.kills.shift(); }
+    var c = COL[ev.src] || BY[ev.kind], a, i, n = this.armN = (this.armN || 0) + 1, few = n > 10; if (!c) return false;
+    if (ev.kill) { this.kills.push({ x: ev.x, y: ev.y, type: ev.type, k: this.iced[ev.id] && ev.kind !== 'missile' ? 'ice' : ev.kind, src: ev.src, a: Math.atan2(-ev.ny, -ev.nx) }); if (this.kills.length > 200) this.kills.shift(); }
+    if (COL[ev.src] && !few) { a = this.dazzle(.025); this.ring(ev.x, ev.y, 3, 20, .16, 2, c[0]*a, c[1]*a, c[2]*a, .5); }
     if (e) { a = this.vis(e); a.fl = Math.max(a.fl, TICK[ev.kind] ? 0.3 : 1); a.fc = 0; if (!TICK[ev.kind] && ev.type !== 'ransom_boss') this.squash(e, ev.type === 'ddos_tank' ? 0.14 : 0.26, Math.atan2(ev.ny, ev.nx)); }
     if (ev.kind === 'railgun') { // 꿰뚫고 나간 쪽으로 길게 튄다
       a = Math.atan2(-ev.ny, -ev.nx); jet(this, ev.x, ev.y, a, few ? 70 : 150, 13, 0.16, c, 0.95);
@@ -44,10 +51,11 @@
   // 무엇에 죽었는지로 처치 그림과 처치 폭발의 색을 고른다. kill 사건에는 적 번호가 없어, 마지막으로 맞은 자리가 가장 가까운 것과 짝을 짓는다
   F.armKill = function (ev, pow) {
     var l = this.kills, m = -1, c, i, x = ev.x, y = ev.y, n, z = ev.r + 16; for (i = 0; i < l.length; i++) if (l[i].type === ev.type && (n = Math.hypot(l[i].x - x, l[i].y - y)) < z) { z = n; m = i; } if (m < 0) return false; m = l.splice(m, 1)[0];
-    this.booms.push({ x: x, y: y, c: c = BY[m.k], k: m.k }); if (this.booms.length > 40) this.booms.shift();
-    if (pow > 2 || m.k === 'missile' || m.k === 'burn') return false; // 큰 적과 폭발에 죽은 적은 원래의 불덩이로
+    this.booms.push({ x: x, y: y, c: c = COL[ev.src] || COL[m.src] || BY[m.k], k: m.k }); if (this.booms.length > 40) this.booms.shift();
+    if (pow > 2 || m.k === 'missile' || m.k === 'burn') { if ((COL[ev.src] || COL[m.src]) && (this.killN = (this.killN || 0) + 1) <= 12) { z = this.dazzle(.08); this.ring(x, y, 4, 40, .22, 3, c[0]*z, c[1]*z, c[2]*z, .55); } return false; } // 큰 적과 폭발에 죽은 적은 원래의 불덩이로
     n = this.killN = (this.killN || 0) + 1; if (n > 12) { this.sparks(x, y, 0, Math.PI, 5, 160, 460, c[0], c[1], c[2], 0.3); return true; }
     z = this.dazzle(0.16); this.light(x, y, 170 + pow * 60, 0.26, c[0] * 0.5 * z, c[1] * 0.5 * z, c[2] * 0.5 * z);
+    if (COL[ev.src] || COL[m.src]) { var source = ev.src || m.src; this.ring(x, y, 5, 35 + pow*8, .24, 3, c[0]*z, c[1]*z, c[2]*z, .6); if (/shatter|cryo/.test(source)) for (i = 0; i < 3; i++) flake(this, x, y, 90, 8, .4); else if (/storm|lightning|aegis|laser/.test(source)) this.zap(x, y, 25, .25, c); else this.sparks(x, y, 0, Math.PI, 5, 100, 300, c[0]*z, c[1]*z, c[2]*z, .2); }
     if (m.k === 'ice' || m.k === 'frost') { // 얼음 조각으로 흩어진다
       for (i = 0; i < 6; i++) flake(this, x, y, rr(80, 260), rr(9, 18), rr(0.4, 0.9));
       this.sparks(x, y, 0, Math.PI, 10, 180, 560, 1.4, 2.4, 3.2, 0.36); mist(this, x, y, 0, 0, 0.6, 18, 52, [0.6, 1.0, 1.4], 0.4); this.flare(x, y, 60, 0.12, 1.4, 2.5, 3.2, 0.3 + 0.6 * z, 1);
@@ -69,7 +77,35 @@
   V.armOf = function (id) { var l = this.armSim && this.armSim.arms || [], i; for (i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return { x: 0, y: 0, a: 0 }; };
   V.armEvent = function (ev) {
     var f = this.fx, c, i, n, a, x, y, z, o, dx, dy, d, ca, sa, evo, k;
+    this.armSim = f.armEventSim || this.armSim;
     switch (ev.t) {
+      case 'vaccineEquip': z = f.dazzle(.06); f.ring(0, 0, 15, 80, .3, 4, .8*z, 1.7*z, 1.7*z, .45); break;
+      case 'vaccineCapture': if (!this.armSim) break; for (i = 0; i < Math.min(3, ev.targets.length); i++) { o = this.foeAt(this.armSim, ev.targets[i], 1); if (o) { z = f.dazzle(.025); f.ring(o.x, o.y, 5, o.e.b.r*1.6, .25, 4, .8*z, 1.8*z, 2.2*z, .6); } } break;
+      case 'vaccineMark': if (!this.armSim || !(o = this.foeAt(this.armSim, ev.target, 1))) break; z = f.dazzle(.025); c = ev.id === 'vac_redbear' ? [2.2, .5, .4] : [.7, 1.6, 1.5]; f.ring(o.x, o.y, 5, o.e.b.r*1.6, .2, 3, c[0]*z, c[1]*z, c[2]*z, .55); if (ev.id === 'vac_redbear') { a = Math.atan2(o.y, o.x); jet(f, 0, 0, a, Math.hypot(o.x,o.y), 5, .2, c, .45*z); } break;
+      case 'vaccineActivate': if (!this.armSim || !(o = this.foeAt(this.armSim, ev.target, 1))) break; z = f.dazzle(.06); f.ring(o.x, o.y, o.e.b.r*1.6, 5, .22, 4, 2*z, .5*z, .3*z, .6); f.sparks(o.x, o.y, 0, Math.PI, 6, 100, 300, 2*z, .5*z, .3*z, .2); break;
+      case 'vaccineCleanse': z = f.dazzle(.1); f.ring(0, 0, 20, 180, .55, 14, .45*z, 2.1*z, 2*z, .8); f.sparks(0, 0, 0, Math.PI, 12, 120, 280, .6*z, 2*z, 1.9*z, .42); f.slabs(0, 0, 6, 4, 9, .3, .5, [.4, 1.7, 1.6]); break;
+      case 'vaccineReflect': z = f.dazzle(.12); f.ring(0, 0, 40, 180, .3, 7, 2*z, 1.4*z, .4*z, .6); f.sparks(0, 0, 0, Math.PI, Math.min(8, ev.count || 1), 140, 400, 2*z, 1.4*z, .4*z, .2); break;
+      case 'vaccinePatch': z = f.dazzle(.1); f.ring(0, 0, 20, 300, .45, 6, .6*z, 1.8*z, 2.2*z, .65); break;
+      case 'synergyFrost': case 'cryoLine': n = this.armHits = (this.armHits || 0) + 1; if (n > 12) break; z = f.dazzle(.05); f.ring(ev.x, ev.y, 5, ev.r, .3, 4, .6*z, 1.7*z, 2.1*z, .5); for (i = 0; i < 3; i++) flake(f, ev.x, ev.y, 70, 7, .4); break;
+      case 'synergyLink': n = this.armHits = (this.armHits || 0) + 1; if (n > 12) break; z = f.dazzle(.04); f.chainArc([ev.x, ev.y, ev.x2, ev.y2], [1.2*z, 1.4*z, 2.2*z], 3, 0, .18); break;
+      case 'synergyBolt': n = this.armHits = (this.armHits || 0) + 1; if (n > 12 || !this.armSim) break; z = f.dazzle(.08); for (i = 0; i < Math.min(6, ev.ids.length); i++) { o = this.armSim.enemies.find(function (e) { return e.id === ev.ids[i]; }); if (o) f.zap(o.b.x, o.b.y, 35, .3, [1.2*z, 1.4*z, 2.2*z]); } break;
+      case 'blast': if (ev.kind === 'synergyBlast') { n = this.armHits = (this.armHits || 0) + 1; if (n <= 12) { z = f.dazzle(.08); f.ring(ev.x, ev.y, 5, ev.r, .25, 5, 2.2*z, 1.2*z, .3*z, .6); } } break;
+      case 'minePlace': f.ring(ev.x, ev.y, 4, 23, .22, 3, 1.2, 2.2, .4, .5); break;
+      case 'mineHit': z = f.dazzle(.18); f.ring(ev.x, ev.y, 6, ev.r, .25, 6, 1.2, 2.2, .4, .65); f.sparks(ev.x, ev.y, 0, Math.PI, 8, 120, 360, 1.2*z, 2.2*z, .4*z, .25); break;
+      case 'mineEnd': f.ring(ev.x, ev.y, 16, 3, .18, 2, 1.2, 2.2, .4, .35); break;
+      case 'discLaunch': f.ring(ev.x, ev.y, 5, 24, .18, 3, 2.4, 1.4, .6, .6); break;
+      case 'discHit': f.sparks(ev.x, ev.y, 0, Math.PI, 5, 90, 260, 2.4, 1.4, .6, .2); break;
+      case 'discEnd': f.ring(ev.x, ev.y, 12, 3, .15, 2, 2.4, 1.4, .6, .5); break;
+      case 'gatlingShot': z = f.dazzle(.05); a = Math.atan2(ev.y2-ev.y, ev.x2-ev.x); o = this.armOf(ev.id); k = Math.min(1, (o.heat || 0)/3); n = Math.min(1, Math.max(0, (o.heat || 0)-3)); jet(f, ev.x, ev.y, a, 45, 9, .1, COL.weapon_gatling, .6*z); f.flare(ev.x, ev.y, 70+12*k, .1, 2.2*z, (1.2+1.1*n)*z, (.2+1.8*n)*z, .55, .4, a); f.sparks(ev.x2, ev.y2, a, .3, 2, 80, 180, 2*z, 1.2*z, .3*z, .12); this.tracers = this.tracers || []; if (this.tracers.length < 16) this.tracers.push({ x:ev.x, y:ev.y, x2:ev.x2, y2:ev.y2, at:this.t, heat:k, hot:n, z:z }); this.gatN = (this.gatN || 0) + 1; if (this.gatN%3 === 0) f.shell(ev.x, ev.y, a, 5); break;
+      case 'nanoInfect': o = this.armOf('weapon_nanite'); a = Math.atan2(ev.y-o.y, ev.x-o.x); d = Math.hypot(ev.x-o.x, ev.y-o.y); jet(f, o.x, o.y, a, d, 8, .22, COL.weapon_nanite, .55); f.ring(ev.x, ev.y, 5, 35, .28, 4, .7, 2.1, 1.5, .7); break;
+      case 'nanoHit': f.ring(ev.x, ev.y, 4, 20, .2, 2, .7, 2.1, 1.5, .5); break;
+      case 'nanoSpawn': f.sparks(ev.x, ev.y, 0, Math.PI, 4, 50, 140, .7, 2.1, 1.5, .2); break;
+      case 'nanoEnd': f.ring(ev.x, ev.y, 12, 2, .18, 2, .7, 2.1, 1.5, .4); break;
+      case 'fogPlace': f.ring(ev.x, ev.y, 5, ev.r, .3, 4, .7, 2.1, 1.5, .4); break;
+      case 'fogEnd': f.ring(ev.x, ev.y, ev.r, 4, .3, 3, .7, 2.1, 1.5, .35); break;
+      case 'bulwarkAbsorb': f.ring(ev.x, ev.y, 4, 20, .16, 3, .8, 1.8, 2.3, .5); break;
+      case 'bulwarkFire': z = f.dazzle(.16); a = Math.atan2(ev.y2-ev.y, ev.x2-ev.x); f.fan(ev.x, ev.y, a, .5, 170, [.8*z, 1.8*z, 2.3*z]); f.band(ev.x, ev.y, a, 1100, this.armOf(ev.id).lv > 2 ? 160 : 100, [.8*z, 1.8*z, 2.3*z]); f.sparks(ev.x, ev.y, a, .42, 10, 200, 500, .8*z, 1.8*z, 2.3*z, .28); break;
+      case 'aegisPulse': z = f.dazzle(.2); f.ring(ev.x, ev.y, 8, ev.r, .3, 8, .8*z, 1.8*z, 2.3*z, .7); break;
       case 'rail':
         evo = ev.evo; c = COL[evo ? 'evo_shatter_rail' : 'weapon_railgun']; dx = ev.x2 - ev.x; dy = ev.y2 - ev.y; d = Math.hypot(dx, dy) || 1; ca = dx / d; sa = dy / d; a = Math.atan2(dy, dx); z = f.dazzle(0.35);
         f.lance(ev.x, ev.y, ev.x2, ev.y2, ev.w, c);
@@ -143,6 +179,18 @@
   V.armGround = function (sim, k, t) {
     var R = this.R, fx = this.fx, l = sim.fields || [], i, f, c, q, a, j, s, x, y, m, h, dt;
     this.armSim = sim; this.armDt = dt = Math.max(0, Math.min(0.05, t - (this.armT === undefined ? t : this.armT))); this.armT = t; this.armHits = 0; fx.armN = fx.killN = 0; fx.kills.length = 0;
+    (sim.fogs || []).forEach(function (fog) {
+      for (var j = 0; j < 5; j++) { var a = j*TAU/5+t*.22, d = fog.r*(.15 + .3*(j%3)); R.puff(1, fog.x+Math.cos(a)*d, fog.y+Math.sin(a)*d, fog.r*.65, .35, (j*.19)%1, .45, .9, .24, .4, .2, .12, .3, .05); }
+      R.ring(0, fog.x, fog.y, fog.r, 2, .4, .8, .2, .2);
+      var shown = 0; (sim.enemies || []).forEach(function (e) { if (shown >= 8 || e.dead || Math.hypot(e.b.x-fog.x, e.b.y-fog.y) > fog.r) return; shown++; var a = t*2+e.id; R.glow(1, e.b.x+Math.cos(a)*e.b.r*.5, e.b.y+Math.sin(a)*e.b.r*.5, 4, .5, 1, .2, .45); });
+    });
+    (sim.syFrost || []).forEach(function (frost) { R.disc(0, frost.x, frost.y, 90, .18, .55, .7, .22); R.ring(0, frost.x, frost.y, 90, 2, .6, 1.4, 1.8, .35); });
+    if ((sim.vaccines && sim.vaccines.length) || (sim.vaccinePatch && sim.vaccinePatch.captureLeft > 0)) {
+      if (sim.has.vac_sentry) R.ring(0, 0, 0, 260, 2, .4, 1, .9, .22);
+      var shownVac = 0; (sim.enemies || []).forEach(function (e) { if (e.dead || shownVac >= 32) return; var x = lerp(e.b.px, e.b.x, k), y = lerp(e.b.py, e.b.y, k), r = e.b.r, patch = sim.vaccinePatch && sim.vaccinePatch.captureLeft > 0 && e.frozen > 0 && !e.hidden && !e.own && !e.def.boss && !e.def.block && e.def.mass < 8 && Math.hypot(e.b.x,e.b.y) <= 300; if (e.vaccineCapture > sim.time || patch) { shownVac++; R.quad(1, x, y, 0, r*2.7, r*1.9, .35, 1.1, 1.3, .07, .45); R.ring(2, x, y, r*1.35, 2, .8, 1.8, 2.2, .4); } else if (e.vaccineSentry) { shownVac++; R.ring(2, x, y, r*1.3, 1.5, .5, 1.2, 1.1, .35); } });
+      if (sim.vaccineState && sim.vaccineState.markLeft > 0) { var mark = this.foeAt(sim, sim.vaccineState.mark, k); if (mark) { var ma = sim.vaccineState.markAngle || 0, mr = mark.e.b.r, mx = mark.x + Math.cos(ma)*mr*.55, my = mark.y + Math.sin(ma)*mr*.55, radius = Math.max(35,mr*.7); R.ring(2, mx, my, radius+4, 6, 1.8, .18, .15, .8); R.ring(2, mx, my, radius, 4, 2, 2, 1.8, .95, t*2, t*2+4.7); R.line(2, mx-12, my, mx+12, my, 3, 2, 2, 1.8, .95, 0); R.line(2, mx, my-12, mx, my+12, 3, 2, 2, 1.8, .95, 0); for (var vi=0; vi<7; vi++) { var va=Math.atan2(my,mx)+(vi-3)*.065; R.line(2, 0, 0, Math.cos(va)*Math.hypot(mx,my), Math.sin(va)*Math.hypot(mx,my), 2, 1.6, 1.3, 1.2, .35, 0); } } }
+      if (sim.vaccineState && sim.vaccineState.shield > 0) { var shield=sim.vaccineState.shield, plates=Math.ceil(Math.min(1,shield/(sim.core.maxHp*.5))*8), pr=sim.core.r*1.48; for (var pi=0; pi<plates; pi++) { var pa=pi*TAU/8; R.quad(2, Math.cos(pa)*pr, Math.sin(pa)*pr, pa, 19, 31, 1.8, 1.1, .25, .88, .25); R.quad(2, Math.cos(pa)*pr, Math.sin(pa)*pr, pa, 11, 22, 2.3, 1.6, .5, .85, .2); } if (this.vacShieldSim === sim && shield < this.vacShield) this.fx.ring(0, 0, sim.core.r, sim.core.r*2, .22, 8, 2.3, 1.7, .35, .75); this.vacShieldSim=sim; this.vacShield=shield; }
+    }
     for (i = 0; i < l.length; i++) {
       f = l[i]; q = Math.max(0, Math.min(1, (f.dur - f.t) / 0.4, f.t / 0.1)); c = COL[f.kind === 'emp' ? 'weapon_emp_cannon' : f.kind === 'storm' ? 'evo_arc_storm' : 'evo_plasma_swarm'];
       if (f.kind === 'burn') { // 불길: 바닥이 달아오르고 불꽃이 핀다
@@ -190,6 +238,8 @@
 
   V.arms = function (sim, k, t, rdt) {
     var R = this.R, fx = this.fx, dt = this.armDt || 0, l = sim.arms || [], i, o, id, sh, w, fire, rec, big, c, a, q, j, x, y, ca, sa, p, s, n, d, evo;
+    this.tracers = (this.tracers || []).filter(function (v) { return t-v.at < .2; });
+    this.tracers.forEach(function (v) { var q = Math.max(0, (t-v.at)/.2); R.line(2, v.x, v.y, v.x2, v.y2, 1.5, 1.4*v.z, .65*v.z, .15*v.z, .12*(1-q), 0); for (var j = 0; j < 5; j++) { var u = Math.min(1, q*(j+1)/3), v0 = Math.max(0, u-.12); R.line(2, lerp(v.x,v.x2,v0), lerp(v.y,v.y2,v0), lerp(v.x,v.x2,u), lerp(v.y,v.y2,u), 4, 2.5*v.z, (1.3+1.1*v.hot)*v.z, (.25+1.9*v.hot)*v.z, .8, 0); } });
     for (i = 0; i < l.length; i++) {
       o = l[i]; id = o.def.sheet || o.id; sh = this.at.sheet(id); if (!sh) continue; c = COL[o.id]; ca = Math.cos(o.a); sa = Math.sin(o.a);
       w = this.B * 24 / sh.meta.radius; fire = o.fireT < this.at.animLen(id, 'fire'); big = /rail/.test(o.id), rec = o.on ? 0 : big ? fx.recoil(o.fireT, 27, 0.12) : /plasma_sh/.test(o.id) ? fx.recoil(o.fireT, 21, 0.1) : /emp/.test(o.id) ? fx.recoil(o.fireT, 17, 0.1) : fx.recoil(o.fireT, 9, 0.06); rec *= this.B; // 포신이 받침 위에서 통째로 밀린다
@@ -197,10 +247,16 @@
       R.glow(0, o.x, o.y + 5, 34, 0, 0, 0, 0.5); R.quad(1, o.x - ca * 5, o.y - sa * 5, o.a, 46 * this.B, 17 * this.B, 0.10, 0.105, 0.12, 1, 0.12); R.quad(1, o.x - ca * 5, o.y - sa * 5, o.a, 40 * this.B, 3 * this.B, 0.30, 0.30, 0.31, 0.9, 0.3); // 받침 레일: 포신이 물러나면 드러난다
       if (o.def.kind === 'evo') for (j = 0; j < 3; j++) { a = t * 1.6 + j * TAU / 3; R.ring(2, o.x, o.y, 31, 2.6, c[0], c[1], c[2], 0.9, a, a + 1.2); }
       else for (j = 1; j < o.lv; j++) R.glow(2, o.x - ca * 18 + sa * (j * 12 - 18), o.y - sa * 18 - ca * (j * 12 - 18), 6, c[0], c[1], c[2], 0.9);
-      R.sprite(1, this.at.frame(id, fire ? 'fire' : 'idle', fire ? o.fireT : t), o.x - ca * rec, o.y - sa * rec, o.a, w, w, 1.1, 1.1, 1.1, 1, 0, 1, 1, 1, 7);
+      R.sprite(1, this.at.frame(id, o.id === 'evo_shatter_rail' && o.charge > 0 ? 'charge' : fire ? 'fire' : 'idle', fire && !(o.id === 'evo_shatter_rail' && o.charge > 0) ? o.fireT : t), o.x - ca * rec, o.y - sa * rec, o.a, w * (o.def.kind === 'evo' ? 1.2 : 1), w * (o.def.kind === 'evo' ? 1.2 : 1), 1.1, 1.1, 1.1, 1, 0, 1, 1, 1, 7);
+      if (o.id === 'weapon_bulwark' || o.id === 'evo_aegis') for (j = 0; j < 4; j++) R.glow(2, o.x - ca*10 + sa*(j*7-10), o.y - sa*10 - ca*(j*7-10), 4, .5, o.charge > j ? 1.8 : .2, o.charge > j ? 2.3 : .2, .8);
+      if (sim.boss && (sim.boss.debuffs || []).some(function (d) { return d.kind === 'lock' && d.slot === i && d.left > 0; })) {
+        R.ring(2, o.x, o.y - 8, 12, 4, 2.5, 1.8, 0.4, 1, Math.PI, TAU);
+        R.quad(2, o.x, o.y + 5, 0, 26, 20, 2.5, 1.8, 0.4, 0.95, 0.15);
+        R.quad(2, o.x, o.y + 5, 0, 5, 9, 0.1, 0.08, 0.05, 1, 0);
+      }
       if (big && !(o.charge > 0) && o.fireT < 0.9) { q = 1 - o.fireT / 0.9; for (j = 0; j < 3; j++) R.glow(2, o.x + ca * (14 + j * 8 - rec), o.y + sa * (14 + j * 8 - rec), 9, 2.4 * q * q, 0.8 * q * q, 0.2 * q * q, 0.6 * q); } // 달아오른 포신이 식는다
       x = o.x + ca * 30; y = o.y + sa * 30;
-      if (o.charge > 0) { // 레일건: 조준선이 가늘게 뜨고 빛이 포구로 모인다
+      if (/rail/.test(o.id) && o.charge > 0) { // 레일건: 조준선이 가늘게 뜨고 빛이 포구로 모인다
         q = 1 - o.charge / A.railgun.charge; R.line(2, x, y, x + ca * 1900, y + sa * 1900, 1.4 + q * 1.6, c[0], c[1], c[2], 0.15 + 0.4 * q, 0.05);
         for (j = 1; j < 4; j++) { s = 46 * j * (1.5 - q * 0.8); R.ring(2, x + ca * s, y + sa * s, 5 + (1 - q) * 20, 2, c[0], c[1], c[2], 0.8 * q); }
         R.flare(2, x, y, 22 + 60 * q * q, o.a, 0.2, c[0], c[1], c[2], 0.9, 0.7); R.light(x, y, 200 * q, c[0] * 0.4, c[1] * 0.4, c[2] * 0.4);
@@ -211,6 +267,14 @@
       if (/chain|storm/.test(o.id) && !fire && rnd() < 0.3) this.bolt(x + sa * 9, y - ca * 9, x - sa * 9, y + ca * 9, c, 0.8, 2.2); // 두 극 사이가 늘 지직거린다
       if (/emp/.test(o.id)) R.ring(2, o.x + ca * 6, o.y + sa * 6, 9 + 3 * Math.sin(t * 5), 1.6, c[0], c[1], c[2], 0.7);
     }
+    sh = this.at.sheet('mine_shot');
+    if (sh) (sim.mines || []).forEach(function (m) { var x = lerp(m.px === undefined ? m.x : m.px, m.x, k), y = lerp(m.py === undefined ? m.y : m.py, m.y, k), moving = m.hunter && (m.px !== m.x || m.py !== m.y), pulse = .18 + .08*Math.sin(t*4 + m.n); R.ring(1, x, y, 24*this.B, 1.3, .5, 1, .3, .18); for (var j = 0; j < 3; j++) { var a = j*TAU/3 + (moving ? Math.sin(t*12+j)*.2 : 0); R.line(1, x+Math.cos(a)*13*this.B, y+Math.sin(a)*13*this.B, x+Math.cos(a)*48*this.B, y+Math.sin(a)*48*this.B, 4, .9, 1.05, 1.15, .95, 0); } R.sprite(1, this.at.frame('mine_shot', 'move', 0), x, y, 0, 84*this.B, 84*this.B, moving ? 1.25 : 1, 1, moving ? .6 : 1, .95, 0, 1, 1, 1, 7); R.glow(2, x, y, 5*this.B, moving ? 2 : .8, 1.5, .3, pulse); }, this);
+    sh = this.at.sheet('disc_shot');
+    if (sh) {
+      (sim.discs || []).forEach(function (m) { var size = m.r*2.5*this.B, x = lerp(m.px === undefined ? m.x : m.px, m.x, k), y = lerp(m.py === undefined ? m.y : m.py, m.y, k); R.line(2, m.px === undefined ? x : m.px, m.py === undefined ? y : m.py, x, y, 4, 1.7, 1.2, .6, .45, 0); discTrail(R, x, y, size, m.age*12, [1.5, 1.2, .8]); R.sprite(1, this.at.frame('disc_shot', 'move', 0), x, y, m.age*12, size, size, 1, 1, 1, 1, 0, 1, 1, 1, 7); }, this);
+      (sim.arms || []).forEach(function (m) { if (m.id !== 'evo_blade_storm') return; (m.blades || []).forEach(function (b) { var x = lerp(b.px, b.x, k), y = lerp(b.py, b.y, k), size = 65*this.B; R.line(2, b.px, b.py, x, y, 5, 2.2, 1.1, .3, .45, 0); discTrail(R, x, y, size, t*12, [2.2, 1.1, .3]); R.sprite(1, this.at.frame('disc_shot', 'move', 0), x, y, t*12, size, size, 1, 1, 1, 1, 0, 1, 1, 1, 7); }, this); }, this);
+    }
+    (sim.nanobots || []).forEach(function (m) { var x = lerp(m.px, m.x, k), y = lerp(m.py, m.y, k); R.poly(1, x, y, t*3, 10*this.B, 6, .35, .9, .65, .9, .7); }, this);
     l = sim.missiles || []; sh = this.at.sheet('homing_missile_shot'); s = this.locks || (this.locks = {}); for (i in s) s[i] = 0;
     for (i = 0; i < l.length; i++) {
       o = l[i]; evo = o.mode === 'swarm' || o.id === 'evo_plasma_swarm'; x = lerp(o.px, o.x, k); y = lerp(o.py, o.y, k); c = COL[evo ? 'evo_plasma_swarm' : 'weapon_homing_missile']; w = this.B * (o.kid ? 9 : 15) / (sh ? sh.meta.radius : 0.28); ca = Math.cos(o.a); sa = Math.sin(o.a); if (!o.kid) s[o.tid] = evo ? 2 : 1;
@@ -237,7 +301,8 @@
   // ───────── 적의 상태: 얼음 껍질, 서리, 육각 보호막, 교란 ─────────
   V.status = function (e, x, y, t) {
     var R = this.R, r = e.b.r, j, a, f, s;
-    if (e.frozen > 0) {
+    var vs = this.armSim, inCapsule = vs && (e.vaccineCapture > vs.time || (vs.vaccinePatch && vs.vaccinePatch.captureLeft > 0 && !e.hidden && !e.own && !e.def.boss && !e.def.block && e.def.mass < 8 && Math.hypot(e.b.x,e.b.y) <= 300));
+    if (e.frozen > 0 && !inCapsule) {
       f = e.frozen < 0.3 ? 1 + 0.06 * Math.sin(t * 70) : 1; R.poly(1, x, y, e.seed, r * 1.3 * f, 6, 0.30, 0.62, 0.86, 0.34); R.poly(1, x, y, e.seed, r * 1.34 * f, 6, 0.62, 0.95, 1.1, 0.95, 0.86); // 빛나지 않는 얼음이라 떼로 얼어도 하얗게 뭉치지 않는다
       for (j = 0; j < 5; j++) { a = e.seed + j * TAU / 5; s = 1.45 + 0.3 * ((j * 0.37 + e.seed) % 1); R.line(1, x + Math.cos(a) * r * 0.8, y + Math.sin(a) * r * 0.8, x + Math.cos(a) * r * s, y + Math.sin(a) * r * s, r * 0.24, 0.75, 1.0, 1.12, 1, 0.3); } R.flake(2, x, y, r * 0.6, e.seed, 0.7, 1.2, 1.5, 0.55);
     } else if (e.chill > 20) { f = Math.min(1, e.chill / 80); R.glow(2, x, y, r * 1.35, 0.12, 0.42, 0.7, 0.45 * f); R.ring(2, x, y, r * 1.2, 2, 0.8, 1.8, 2.5, 0.7 * f, e.seed, e.seed + TAU * f); }

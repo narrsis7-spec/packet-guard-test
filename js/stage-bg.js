@@ -210,6 +210,7 @@
     ' vec3 lb=mix(alb,alb*.55+vec3(.020,.022,.027),pic);',                                               // 그림은 이미 음영이 있어 번쩍임을 조금만 더 받는다
     ' vec3 col=mix(alb*u_amb*key,alb*u_amb*4.7,pic)*u_power+lb*L*max(0.,1.+1.25*dot(n,gd));',
     ' vec3 rd=vec3(1.,.045,.09);float dg=u_danger;vec3 c0=mix(u_c0,rd,dg*.8),c1=mix(u_c1,rd,dg*.5);',
+    ' col=mix(col,col*vec3(1.35,.55,.55)+vec3(.12,.003,.003),clamp(dg*.8,0.,1.));',
     ' vec2 aw=abs(p)-mix(W,u_F-vec2(5.),pic);float dout=max(aw.x,aw.y);',
     ' float gate=aw.x>aw.y?1.-smoothstep(60.,150.,abs(p.y)):1.-smoothstep(40.,130.,abs(abs(p.x)-450.));vec3 sc=mix(c0,u_gc,gate*(1.-pic));',
     ' float sd=dout-8.,fe=min(u_F.x-abs(p.x),u_F.y-abs(p.y));',

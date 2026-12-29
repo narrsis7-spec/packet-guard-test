@@ -27,7 +27,6 @@
       audio.prepare(); last = performance.now(); raf = requestAnimationFrame(frame);
     } catch (e) { fail(e); }
   }
-  // ---------- 그림 기다리기 ----------
   // g번 웨이브(0부터)까지 쓰는 그림이 다 있는지. 연결이 끊겨 더 기다릴 수 없으면 임시 그림으로 채우고 이어 간다(진짜 그림은 계속 받아 오는 대로 바꾼다)
   var loadAt = 0, queued = false;
   function artReady(g) { var l = atlas.missing(g); if (!l.length) return true; if (!PG.Loader.stuck(g)) return false; atlas.fill(l); atlas.upload(R); l.forEach(function (id) { ui.art(id); }); return !atlas.missing(g).some(function (id) { return atlas.sheets[id].meta.radius && id !== 'elite_ring'; }); }
@@ -55,7 +54,6 @@
 
   function titlePan() { return compact ? 0 : -0.1875 * innerWidth / PG.viewScale(innerWidth, innerHeight); } // 첫 화면: 코어를 제목 판의 오른쪽으로
 
-  // ---------- 화면 이동 ----------
   function newDemo() { // 첫 화면 뒤에서 혼자 도는 시범 전투
     demo = new PG.Sim({ seed: seed(), up: { cpu: 1, ram: 10, sink: 0, miner: 0 }, cards: ['dual_laser', 'chain_emp', 'knockback_pulse'], wave: artReady(2) ? 2 : 0 });
     for (var i = 0; i < 720 && demo.state === 'fight'; i++) { feedDemo(); demo.step(); demo.events.length = 0; }
@@ -80,7 +78,7 @@
     locks.request(run.key, { ifAvailable: true }, function (lock) {
       acquiring = false;
       if (document.hidden) return;
-      if (!lock) { home(); window.alert('다른 창에서 진행 중입니다. 그 창을 최소화한 뒤 다시 시도해 주세요.'); return; }
+      if (!lock) { home(); window.alert('다른 창에서 진행 중 · 그 창을 최소화한 뒤 다시 시도'); return; }
       var held = new Promise(function (resolve) { release = resolve; });
       fn();
       return held;
@@ -92,9 +90,10 @@
   function openRun(resume, confirmed) {
     audio.unlock();
     var info = run.peek();
-    if (resume && !info) { home(); return ui.saveError('이어하기 실패 · 저장소 확인 후 다시 시도하세요'); }
-    if (!resume && !confirmed && (info || mode === 'pause') && !window.confirm('진행 중인 판을 끝내고 새 게임을 시작할까요?')) return;
+    if (resume && !info) { home(); return ui.saveError('이어하기 실패 · 저장소 확인 후 다시 시도'); }
+    if (!resume && !confirmed && (info || mode === 'pause') && !window.confirm('진행 중인 판을 끝내고 새 게임 시작?')) return;
     var wave = resume ? info.wave - 1 : 0;
+    PG.Loader.stage(wave);
     if (!artReady(wave)) {
       if (mode !== 'title') home();
       queued = { wave: wave, resume: resume, confirmed: !!info }; loadAt = 0; return;
@@ -102,7 +101,7 @@
     claim(function () {
       if (resume) {
         var old = run.load();
-        if (!old) { home(); return ui.saveError('이어하기 실패 · 저장 공간과 권한을 확인하세요'); }
+        if (!old) { home(); return ui.saveError('이어하기 실패 · 저장 공간과 권한 확인'); }
         start(old, true);
       } else {
         if (sim && !ended) {
@@ -117,7 +116,11 @@
     });
   }
   function start(saved, resume) {
-    topScore = save.score; save.offlineChips = 0; fx.reset(); view.shieldA = 0; sim = saved || new PG.Sim({ seed: seed(), up: save.up, best: save.best, bossBest: save.bossBest, coreSkin: save.coreSkin }); demo = null; say.left = 0; told = {}; mark = 0; tapped = false; view.quiet = false; rookie = save.runs <= 1; acc = 0; wait = 0; comboBase = 0;
+    if (saved) {
+      saved._firstS = Object.assign({}, save.firstS, saved._firstS);
+      Object.keys(save.signatureDB).forEach(function (id) { saved.signatureDB[id] = Math.max(saved.signatureDB[id] || 0, save.signatureDB[id]); });
+    }
+    topScore = save.score; save.offlineChips = 0; fx.reset(); view.shieldA = 0; sim = saved || new PG.Sim({ seed: seed(), up: save.up, best: save.best, bossBest: save.bossBest, coreSkin: save.coreSkin, firstS: save.firstS, signatureDB: save.signatureDB, runSerial: save.runs }); PG.Loader.stage(sim.wave); demo = null; say.left = 0; told = {}; mark = 0; tapped = false; view.quiet = false; rookie = save.runs <= 1; acc = 0; wait = 0; comboBase = 0;
     ended = false; nextSave = performance.now() + 4000;
     mode = resume ? 'pause' : 'fight'; fx.panTo = fx.panX = 0;
     ui.screen(mode, { save: save, sim: sim }); audio.follow(sim); audio.music(PG.WAVES[sim.wave].boss ? 'boss' : 'fight');
@@ -137,7 +140,7 @@
   }
   function result() {
     bank(); releaseRun(); mode = 'result';
-    ui.screen('result', { saveFailed: !ended, won: sim.state === 'won', clears: sim.clears, chips: sim.payout(), wave: sim.wave + 1, kills: sim.kills, maxCombo: sim.maxCombo, gold: Math.floor(sim.gold), time: sim.time, score: sim.score(), bestScore: save.score, newScore: sim.score() > topScore, cards: sim.arms.map(function (t) { return t.id; }).concat(sim.cards), hurtBy: sim.hurt, lastHit: sim.lastHit, save: save,
+    ui.screen('result', { saveFailed: !ended, won: sim.state === 'won', clears: sim.clears, chips: sim.payout(), wave: sim.wave + 1, kills: sim.kills, maxCombo: sim.maxCombo, gold: Math.floor(sim.gold), time: sim.time, score: sim.score(), bestScore: save.score, newScore: sim.score() > topScore, cards: sim.arms.map(function (t) { return t.id; }).concat(sim.cards), hurtBy: sim.hurt, lastHit: sim.lastHit, save: save, gradeHistory: sim._gradeHistory, gradeReport: typeof sim.gradeReport === 'function' ? sim.gradeReport() : null,
       left: sim.state === 'lost' ? PG.OVERCLOCKS.filter(function (o) { return usable(o.id); }).map(function (o) { return o.name; }) : null });
     audio.music(sim.state === 'won' ? 'safe' : 'over'); if (sim.state !== 'won' || !sim.choice) audio.play(sim.state === 'won' ? 'win' : 'lose'); // 갈림길에서 돌아왔으면 팡파르는 이미 났다
   }
@@ -152,10 +155,11 @@
       saveRun(); say.left = 0; audio.play('cardPick'); mode = 'fight'; ui.screen('fight', {}); audio.music(PG.WAVES[sim.wave].boss ? 'boss' : 'fight');
     },
     oc: function (id) { audio.unlock(); if (mode === 'fight' && sim.state === 'fight') sim.overclock(id); },
+    vaccine: function () { audio.unlock(); if (mode === 'fight' && sim.state === 'fight' && typeof sim.useVaccine === 'function') return sim.useVaccine(); },
     speed: function () { if (mode === 'fight' || mode === 'cards') { speed = speed === 1 ? 2 : 1; audio.play('click'); } },
-    advance: function () { if (mode !== 'choice' || !sim.advance()) return; saveRun(); mode = 'fight'; wait = -1.5; ui.screen('fight', {}); }, // 카드 화면은 내려가는 장면을 보여 준 뒤에 띄운다
+    advance: function () { if (mode !== 'choice' || !sim.advance()) return; PG.Loader.stage(sim.wave + 1); saveRun(); mode = 'fight'; wait = -1.5; ui.screen('fight', {}); }, // 카드 화면은 내려가는 장면을 보여 준 뒤에 띄운다
     retreat: function () { if (mode !== 'choice' || !sim.retreat()) return; bank(); mode = 'fight'; ui.screen('fight', {}); },
-    pause: function () { if (mode === 'fight' && sim.state === 'fight') { mode = 'pause'; var saved = saveRun(); ui.screen('pause', { save: save, sim: sim }); if (!saved) ui.saveError('저장 실패 · 공간과 권한을 확인한 뒤 다시 일시정지하세요'); audio.play('click'); audio.hold(true); } },
+    pause: function () { if (mode === 'fight' && sim.state === 'fight') { mode = 'pause'; var saved = saveRun(); ui.screen('pause', { save: save, sim: sim }); if (!saved) ui.saveError('저장 실패 · 공간과 권한 확인 후 다시 일시정지'); audio.play('click'); audio.hold(true); } },
     resume: function () { if (mode === 'pause') { mode = 'fight'; ui.screen('fight', {}); say.on = false; if (say.left > 0 && !say.mark) show(); audio.play('click'); audio.hold(false); last = performance.now(); } },
     restart: function () { openRun(false, false); },
     quit: function () { if (bank() === false) return ui.saveError('데이터 칩 정산 실패'); home(); },
@@ -179,7 +183,6 @@
     sfx: function (n) { audio.play(n); }
   };
 
-  // ---------- 사건 → 소리 ----------
   // 콤보가 오르면 단조 5음을 따라 두 옥타브까지 오르고, 내려가는 일은 없다
   var PENT = [0, 3, 5, 7, 10];
   function comboPitch(n) { var i = Math.min(10, Math.floor(2.6 * Math.log2(1 + Math.max(0, n - 1) / 3))); return PENT[i % 5] + 12 * Math.floor(i / 5); }
@@ -241,16 +244,17 @@
   }
   var picked = null;
   function banner(ev) {
+    var powerLevel = typeof sim.dropRate === 'function' ? sim.picks : Math.min(sim.picks, PG.POWER.length - 1);
     if (ev.t === 'pick') picked = PG.card(ev.id);
     if (ev.t === 'wave' && picked) {
-      ui.banner({ title: '웨이브 ' + (ev.n + 1) + ' · 주포 ' + PG.POWER.indexOf(sim.power()) + '단계', card: picked, sub: picked.name, kind: 'wave' });
+      ui.banner({ title: '웨이브 ' + (ev.n + 1) + ' · 화력 ' + powerLevel + '단계', card: picked, sub: picked.name, kind: 'wave' });
       picked = null;
       return;
     }
     var root = sim.boss && sim.boss.type === 'rootkit_boss', zero = sim.boss && sim.boss.type === 'zero_day_boss';
     if (ev.t === 'wave' && ev.n > PG.MAIN_WAVES && ev.n % PG.STAGE_LEN === 0) ui.banner({ title: '무한 ' + (ev.n - PG.MAIN_WAVES + 1), sub: '적 체력·공격력 증가', kind: 'wave' });
     else if (ev.t === 'wave' && ev.n && ev.n % PG.STAGE_LEN === 0) ui.banner({ title: PG.stage(ev.n).endless ? '무한 ' + PG.stage(ev.n).name : '스테이지 ' + (ev.n / PG.STAGE_LEN + 1) + ' · ' + PG.stage(ev.n).name, sub: PG.stage(ev.n).say, kind: 'wave' });
-    else if (ev.t === 'wave') ui.banner({ title: '웨이브 ' + (ev.n + 1), sub: sim.power().say ? '주포 ' + PG.POWER.indexOf(sim.power()) + '단계 · ' + sim.power().say : PG.WAVES[ev.n].title, kind: 'wave' });
+    else if (ev.t === 'wave') ui.banner({ title: '웨이브 ' + (ev.n + 1), sub: sim.power().say ? '화력 ' + powerLevel + '단계 · ' + sim.power().say : PG.WAVES[ev.n].title, kind: 'wave' });
     else if (ev.t === 'bossSpawn' && root) ui.banner({ title: '경고 · 루트킷', sub: '은신 시 초록 신호 터치', kind: 'boss' });
     else if (ev.t === 'bossHide' && (told.hide = (told.hide || 0) + 1) < 3) ui.banner({ title: '은신', sub: '초록 신호 터치로 은신 해제', kind: 'boss' });
     else if (ev.t === 'trace') ui.banner({ title: '추적 성공', sub: '노출 중 받는 피해 증가', kind: 'clear' });
@@ -258,8 +262,23 @@
     else if (ev.t === 'bossSpawn' && zero) ui.banner({ title: '경고 · 제로데이', sub: '초록색 틈에 피해 100%', kind: 'boss' });
     else if (ev.t === 'bossPhase' && zero) ui.banner(ev.phase === 1 ? { title: '능력 탈취', sub: '이전 적의 능력 사용', kind: 'boss' } : { title: '태양풍 호출', sub: '태양풍에 핵 노출 · 연사 기회', kind: 'boss' });
     else if (ev.t === 'bossAttack' && ev.kind === 'steal') ui.banner({ shield: { title: '훔침 · 보호막', sub: 'EMP · 레이저 · 태양풍으로 해제', kind: 'boss' }, mirror: { title: '훔침 · 거울', sub: '탄 반사 · 레이저로 대응', kind: 'boss' }, bomb: { title: '훔침 · 시한 폭탄', sub: '코어 도달 전 파괴', kind: 'boss' } }[ev.what]);
-    else if (ev.t === 'bossSpawn') ui.banner({ title: '경고 · 랜섬웨어', sub: '암호 블록이 탄 차단', kind: 'boss' });
-    else if (ev.t === 'bossPhase') ui.banner(ev.phase === 1 ? { title: '버튼 암호화', sub: '일부 오버클럭 일시 잠금', kind: 'boss' } : { title: '돌진', sub: '붉은 경로에 방화벽', kind: 'boss' });
+    else if (ev.t === 'bossSpawn' && sim.boss && sim.boss.type === 'lovebug_boss') ui.banner({ title: '경고 · 러브버그', sub: '금 간 봉투는 멀리서 파괴', kind: 'boss' });
+    else if (ev.t === 'bossPhase' && sim.boss && sim.boss.type === 'lovebug_boss') ui.banner({ title: '러브버그', sub: '금 간 봉투는 멀리서 파괴', kind: 'boss' });
+    else if (ev.t === 'bossSpawn' && sim.boss && sim.boss.type === 'chernobyl_boss') ui.banner({ title: '경고 · 체르노빌', sub: '칩 셋을 부숴 폭발 차단', kind: 'boss' });
+    else if (ev.t === 'bossPhase' && sim.boss && sim.boss.type === 'chernobyl_boss') ui.banner({ title: '체르노빌', sub: '칩 셋을 부숴 폭발 차단', kind: 'boss' });
+    else if (ev.t === 'bossSpawn' && sim.boss && sim.boss.type === 'stuxnet_boss') ui.banner({ title: '경고 · 스턱스넷', sub: '떨리는 제어기를 파괴', kind: 'boss' });
+    else if (ev.t === 'bossPhase' && sim.boss && sim.boss.type === 'stuxnet_boss') ui.banner({ title: '스턱스넷', sub: '떨리는 제어기를 파괴', kind: 'boss' });
+    else if (ev.t === 'bossSpawn' && sim.boss && sim.boss.type === 'wannacry_boss') ui.banner({ title: '경고 · 워너크라이', sub: '열쇠 블록을 먼저 파괴', kind: 'boss' });
+    else if (ev.t === 'bossPhase' && sim.boss && sim.boss.type === 'wannacry_boss') ui.banner({ title: '워너크라이', sub: '열쇠 블록을 먼저 파괴', kind: 'boss' });
+    else if (ev.t === 'bossSpawn' && sim.boss && sim.boss.type === 'slammer_boss') ui.banner({ title: '경고 · 슬래머', sub: '돌진 경로에 방화벽', kind: 'boss' });
+    else if (ev.t === 'bossPhase' && sim.boss && sim.boss.type === 'slammer_boss') ui.banner({ title: '슬래머', sub: '돌진 경로에 방화벽', kind: 'boss' });
+    else if ((ev.t === 'bossSpawn' || ev.t === 'bossPhase') && sim.boss && /^(codered|conficker|mirai)_boss$/.test(sim.boss.type)) {
+      var def = PG.ENEMIES[sim.boss.type], tips = { codered_boss: '막대가 차기 전에 집중 공격', conficker_boss: '복제기부터 파괴', mirai_boss: '켜지기 전에 장치 파괴' };
+      ui.banner({ title: (ev.t === 'bossSpawn' ? '경고 · ' : '') + def.name, sub: tips[sim.boss.type], kind: 'boss' });
+    }
+    else if (ev.t === 'bossSpawn' && sim.boss && sim.boss.type === 'ransom_boss') ui.banner({ title: '경고 · 랜섬웨어', sub: '암호 블록이 탄 차단', kind: 'boss' });
+    else if (ev.t === 'bossPhase' && sim.boss && sim.boss.type === 'ransom_boss') ui.banner(ev.phase === 1 ? { title: '버튼 암호화', sub: '일부 오버클럭 일시 잠금', kind: 'boss' } : { title: '돌진', sub: '붉은 경로에 방화벽', kind: 'boss' });
+    else if (ev.t === 'bossSpawn' || ev.t === 'bossPhase') { var id = (sim.boss && sim.boss.type) || ev.type, name = PG.ENEMIES[id] && PG.ENEMIES[id].name || id || '보스'; ui.banner({ title: (ev.t === 'bossSpawn' ? '경고 · ' : '') + name, kind: 'boss' }); }
     else if (ev.t === 'waveClear' && !PG.WAVES[ev.n].boss) ui.banner({ title: '방어 성공', sub: '무기 · 패치 선택', kind: 'clear' });
     else if (ev.t === 'lastStand') ui.banner({ title: '비상 차단', sub: '적 밀치기 · 오버클럭 충전', kind: 'clear' });
     else if (ev.t === 'revive') ui.banner({ title: '백업 복구', sub: '코어 부활 · 이번 판 1회', kind: 'clear' });
@@ -270,6 +289,8 @@
   var say = { id: '', p: 0, left: 0, on: false, mark: false }, told = {}, mark = 0, tapped = false;
   function show() { say.on = true; ui.hint({ id: say.id, text: say.text, sec: say.left }); }
   function tell(h, p) { if (say.left > 0 && p <= say.p) return false; say.id = h.id || ''; say.text = h.text; say.mark = !!h.mark; say.p = p; say.left = h.sec; show(); return true; }
+  // 그 적이 있는 자리를 누르면 전장이 눌리는지(단추에 가린 적은 눌러도 잡히지 않는다)
+  function reachable(e) { var p = R.toScreen(e.b.x, e.b.y); return document.elementFromPoint(p.x, p.y) === canvas; }
   function hush() { if (say.left > 0) { say.left = 0; say.on = false; ui.hint(null); } }
   function watch(ev) {
     if (ev.t === 'bossAttack' && ev.kind === 'dash' && usable('firewall')) tell({ id: 'firewall', text: '돌진 · 방화벽', sec: 1.6 }, 4);
@@ -287,12 +308,12 @@
     if (!rookie) { mark = 0; return; }
     if (!told.focus && s.wave === 0) {
       if (tapped) { told.focus = true; mark = 0; hush(); tell({ text: '집중 사격 중', sec: 2.2 }, 1); }
-      else if (s.waveTime > 12.5) { told.focus = true; mark = 0; if (say.mark) hush(); }
+      else if (told.mark && s.waveTime > told.mark + 10.7) { told.focus = true; mark = 0; if (say.mark) hush(); }
       else if (s.waveTime > 1.8) {
         var l = s.enemies, m = null, d, bd = 0, i;
-        for (i = 0; i < l.length; i++) { if (l[i].dead || Math.abs(l[i].b.x) > C.WALL_X || Math.abs(l[i].b.y) > C.WALL_Y) continue; if (l[i].id === mark) { m = l[i]; break; } d = Math.hypot(l[i].b.x, l[i].b.y); if (d > bd) { bd = d; m = l[i]; } }
-        mark = m ? m.id : 0; // 표시한 적이 죽으면 가장 먼 적으로 옮긴다
-        if (m && !told.mark) told.mark = tell({ mark: true, text: '표시된 적을 ' + (ui.keys ? '클릭' : '터치'), sec: 8 }, 1);
+        for (i = 0; i < l.length; i++) { if (l[i].dead || Math.abs(l[i].b.x) > C.WALL_X || Math.abs(l[i].b.y) > C.WALL_Y) continue; d = l[i].id === mark ? Infinity : Math.hypot(l[i].b.x, l[i].b.y); if (d > bd && reachable(l[i])) { bd = d; m = l[i]; } }
+        mark = m ? m.id : 0; // 표시한 적이 죽거나 단추에 가리면 누를 수 있는 가장 먼 적으로 옮긴다
+        if (m && !told.mark && tell({ mark: true, text: '표시된 적을 ' + (ui.keys ? '클릭' : '터치'), sec: 8 }, 1)) told.mark = s.waveTime; // 누를 수 있는 적이 나올 때까지 기다린다
         // 가리킬 적이 없는 동안에는 글도 감춘다
         if (say.mark && say.left > 0 && !!m !== say.on) { if (m) show(); else { say.on = false; ui.hint(null); } }
       }
@@ -309,7 +330,6 @@
     l.length = 0;
   }
 
-  // ---------- 루프 ----------
   // 배속 = 한 화면에서 도는 step 수. 히트스탑 = 실제 시간만큼 step을 미루는 것. 둘 다 step 결과는 바꾸지 않는다.
   function advance(s, rdt, rate, loud) {
     var use = rdt, n = 0, max = Math.ceil(6 * Math.max(1, rate)), t0 = performance.now();
@@ -369,12 +389,11 @@
   function flow(s, rdt) {
     if (s.state === 'fight') { wait = 0; if (ui.hint) guide(s, rdt); return; }
     wait += rdt * (noStop ? 6 : 1);
-    if (s.state === 'cards' && wait > 0.12) { if (!artReady(s.wave + 1)) { if (wait > 0.5) ui.load({ next: PG.Loader.stat(s.wave + 1) }); return; } ui.load(null); mode = 'cards'; wait = 0; ui.screen('cards', { offer: s.offer, sim: s }); }
+    if (s.state === 'cards' && wait > 0.12) { PG.Loader.stage(s.wave + 1); if (!artReady(s.wave + 1)) { if (wait > 0.5) ui.load({ next: PG.Loader.stat(s.wave + 1) }); return; } ui.load(null); mode = 'cards'; wait = 0; ui.screen('cards', { offer: s.offer, sim: s }); }
     else if (s.state === 'choice' && wait > 0.9) { mode = 'choice'; wait = 0; ui.screen('choice', { sim: s, save: save }); audio.music('choice'); audio.play('win'); }
     else if (s.state === 'won' && wait > 1.1 || s.state === 'lost' && wait > 1.9) { wait = 0; result(); }
   }
 
-  // ---------- 입력·창 ----------
   addEventListener('resize', function () { if (ui) resize(); });
   addEventListener('orientationchange', function () { setTimeout(function () { if (ui) resize(); }, 250); }); // 돌린 직후에는 크기가 덜 바뀌어 있을 때가 있다
   // 휴대폰: 두 번 눌러 확대, 두 손가락 확대, 당겨서 새로 고침, 길게 누르기 메뉴를 막는다

@@ -71,6 +71,11 @@
 
   // ── 거울 유령: 앞쪽 거울로 우리 탄을 코어로 되쏜다. 여러 번 되쏘면 과열로 열린다. 옆과 뒤, 탄이 아닌 무기, 교란에는 약하다 ──
   P._mirrorUp = function (e) { return (e.type === 'mitm_phantom' || e.mirror > 0) && !(e.open > 0) && !(e.jam > (e.type === 'mitm_phantom' && !(this.solar && this.solar.phase === 'blow') ? e.def.mirror.jam : 0)) && !(e.stun > 0) && !(e.frozen > 0) && e.b.inside; };
+  P._mirrorHeat = function (e, n) {
+    if (e.type !== 'mitm_phantom' || !this._mirrorUp(e)) return;
+    e.glare = (e.glare || 0) + n;
+    if (e.glare >= e.def.mirror.hits) { e.open = e.def.mirror.open; this._ev({ t: 'mirrorOpen', x: e.b.x, y: e.b.y, id: e.id, dur: e.open }); }
+  };
   P._mitm = function (e, d, ux, uy, tx, ty, sp, acc, dt) {
     this._linger(e, d, ux, uy, tx, ty, sp, acc, dt);
     if (e.open > 0 && (e.open -= dt) <= 0) { e.open = 0; e.glare = 0; this._ev({ t: 'mirrorClose', x: e.b.x, y: e.b.y, id: e.id }); }
@@ -80,6 +85,7 @@
     if (u.side !== 'ally' || !e || e.type !== 'mitm_phantom' && !(e.mirror > 0) || e.dead || !this._mirrorUp(e)) return old.apply(this, a);
     M = e.mirror > 0 ? PG.ZERODAY.mirror : e.def.mirror; // 제로데이가 훔친 거울도 같은 규칙이다
     if (a[4] * Math.cos(e.a) + a[5] * Math.sin(e.a) < Math.cos(M.arc)) return old.apply(this, a); // 옆이나 뒤에서 맞았다
+    if (e.type === 'mitm_phantom' && u.kind === 'plasma') { p.life = 0; p.pierce = 0; this._ev({ t: 'fizzle', x: a[2], y: a[3] }); this._mirrorHeat(e, 1); return true; }
     k = Math.atan2(-a[3], -a[2]) + (this.rand() - 0.5) * M.spread;
     p.ud = { side: 'foe', kind: e.mirror > 0 ? 'mirrorBoss' : 'mirror', dmg: M.dmg * waveDmg(this), crit: false };
     p.vx = Math.cos(k) * M.speed; p.vy = Math.sin(k) * M.speed; p.r = 9; p.mask = G.CORE; p.arcMask = G.BARRIER; p.pierce = 0; p.bounces = 0; p.life = 6; p.orb = false;

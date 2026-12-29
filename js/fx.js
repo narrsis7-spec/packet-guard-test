@@ -31,6 +31,7 @@
   Object.keys(GORE).forEach(function (k) { var c = GORE[k].c; c[0] = c[0] * 0.55 + 0.45; c[1] = c[1] * 0.55 + 0.20; c[2] = c[2] * 0.5 + 0.05; });
   GORE.spam_bot.c = [0.9, 0.30, 0.22];
   GORE.bug_worm.c = GORE.bug_mini.c = [0.58, 0.68, 0.30];
+  GORE.lovebug_mini = GORE.bug_mini;
   GORE.crawler.c = [0.66, 0.44, 0.69];
   var STEEL = [1, 0.5, 0.16], COOL = [0.5, 0.74, 0.76]; // COOL: EMP 고리의 눌러 둔 청록
 
@@ -86,7 +87,7 @@
   Fx.prototype.parts = function (w, o) {
     var sh = this.partSheet(o.type); if (!sh || !sh.meta.parts) return;
     var d0 = PG.ENEMIES[o.type], body = this.at.sheet((d0 && d0.sheet) || o.type), cw = o.r / body.meta.radius, k = cw / body.meta.frameWidth, ca = Math.cos(o.a), sa = Math.sin(o.a);
-    var boss = PG.isBoss(o.type), mini = o.type === 'bug_mini' || o.type === 'fork_shard', l = sh.meta.parts, pow = (GORE[o.type] || GORE.spam_bot).pow, full = this.scraps.length > 170; // 많이 깔려 있으면 절반만
+    var boss = PG.isBoss(o.type), mini = o.type === 'bug_mini' || o.type === 'lovebug_mini' || o.type === 'fork_shard', l = sh.meta.parts, pow = (GORE[o.type] || GORE.spam_bot).pow, full = this.scraps.length > 170; // 많이 깔려 있으면 절반만
     for (var i = 0; i < l.length; i++) {
       if (mini && i % 3 || full && !boss && i % 2) continue;
       var p = l[i], f = sh.frames[p.frame], ox = p.offset[0] * cw, oy = p.offset[1] * cw, m = Math.sqrt(p.mass || 1);
@@ -179,6 +180,14 @@
             for (i = 1; i < 4; i++) (function (f, x, y, q) { f.later(0.09 * q, function () { f.explode(x, y, 1.1, [1, 0.5, 0.15], false); f.shake(0.14); }); })(this, ev.x + rr(-46, 46), ev.y + rr(-46, 46), i);
           }
           else if (ev.crit) this.hitstop(26);
+        }
+        break;
+      case 'confickerRevive':
+        e = ev.revived && this.find(sim, ev.revived);
+        if (e) {
+          this.ring(e.b.x, e.b.y, 12, 110, 0.48, 12, 0.6, 3, 1, 0.95);
+          this.flare(e.b.x, e.b.y, 95, 0.18, 0.5, 2.8, 0.9, 0.9, 0.65);
+          this.sparks(e.b.x, e.b.y, 0, Math.PI, 12, 90, 280, 0.6, 3, 1, 0.35);
         }
         break;
       case 'split':
@@ -365,7 +374,7 @@
     if (!ev.crit && this.pops.length > 14) return; // 떼가 한꺼번에 맞을 때 작은 숫자가 적을 덮지 않게
     if (this.crowded(ev, old)) return;
     if (old && old.t < 0.16) old.d = 0; // 치명타가 이어 나오면 작은 숫자는 물러난다
-    var small = !ev.crit && ev.type && (ev.type === 'spam_bot' || ev.type === 'bug_mini'); this.side = -this.side;
+    var small = !ev.crit && ev.type && (ev.type === 'spam_bot' || ev.type === 'bug_mini' || ev.type === 'lovebug_mini'); this.side = -this.side;
     var c = ev.crit, big = clamp(ev.dmg / 40, 0, 1);
     var p = this.pop({
       x: ev.x + rr(-8, 8), y: this.ux ? ev.y : (e ? Math.min(ev.y, e.b.y) - Math.min(e.b.r, 60) * 0.7 : ev.y) - (c ? 26 : 10), up: this.ux ? (e ? Math.min(e.b.r, 60) * 0.9 : 0) + (c ? 26 : 10) : 0, vx: (ev.nx || 0) * 30 + this.side * rr(c ? 50 : 20, c ? 120 : 70), vy: c ? -300 : -220, g: c ? 720 : 600,

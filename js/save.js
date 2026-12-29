@@ -30,7 +30,7 @@
   function blank() {
     var up = {};
     PG.UPGRADES.forEach(function (u) { up[u.id] = 0; });
-    return { v: 2, chips: 0, up: up, best: 0, bossBest: 0, coreSkin: 0, score: 0, runs: 0, wins: 0, mute: false, vol: 0.7, flash: '', lastSeen: 0, offlineChips: 0 };
+    return { v: 2, chips: 0, up: up, best: 0, bossBest: 0, coreSkin: 0, score: 0, runs: 0, wins: 0, mute: false, vol: 0.7, flash: '', lastSeen: 0, offlineChips: 0, firstS: {}, signatureDB: {}, signatureProgress: null };
   }
 
   // 무엇이 들어와도 쓸 수 있는 저장으로 고친다. 살릴 수 있는 칸은 살린다
@@ -47,6 +47,17 @@
     s.score = Math.floor(num(raw.score, 0, 1e12, 0));
     s.runs = Math.floor(num(raw.runs, 0, 1e9, 0));
     s.wins = Math.floor(num(raw.wins, 0, s.runs, 0));
+    for (var i = 1; i <= 4; i++) if (raw.firstS && raw.firstS[i] === true) s.firstS[i] = true;
+    if (raw.signatureDB && typeof raw.signatureDB === 'object') Object.keys(raw.signatureDB).forEach(function (id) {
+      if (Object.hasOwn(PG.ENEMIES, id) && PG.ENEMIES[id].boss) s.signatureDB[id] = Math.floor(num(raw.signatureDB[id], 0, 5, 0));
+    });
+    if (raw.signatureProgress && typeof raw.signatureProgress.run === 'string' && raw.signatureProgress.run.length <= 64) {
+      var counts = {}, source = raw.signatureProgress.counts || {};
+      Object.keys(source).forEach(function (id) {
+        if (Object.hasOwn(PG.ENEMIES, id) && PG.ENEMIES[id].boss) counts[id] = Math.floor(num(source[id], 0, 1e6, 0));
+      });
+      s.signatureProgress = { run: raw.signatureProgress.run, counts: counts };
+    }
     s.mute = raw.mute === true;
     s.vol = num(raw.vol, 0, 1, s.vol);
     s.flash = /^(full|low|off)$/.test(raw.flash) ? raw.flash : ''; // 번쩍임. 빈 값은 아직 고르지 않음(기기 설정을 따른다)
@@ -138,8 +149,23 @@
       var pay = sim.payout(), add = pay - b.chips, best = sim.wave + 1;
       var pts = sim.score ? sim.score() : 0;
       var skin = sim.state === 'won' && sim.choice && sim.choice.skin;
-      if ((!skin || skin.level <= s.coreSkin) && b.run && !(add > 0) && won === b.won && best === b.best && !(pts > s.score)) return 0;
+      var earned = sim._signatureEarned || {}, credited = Object.assign({}, b.signature);
+      if (s.signatureProgress && s.signatureProgress.run === sim.signatureRun) Object.keys(s.signatureProgress.counts).forEach(function (id) {
+        credited[id] = Math.max(credited[id] || 0, s.signatureProgress.counts[id]);
+      });
+      var signatureChanged = Object.keys(earned).some(function (id) { return earned[id] > (credited[id] || 0); });
+      if ((!skin || skin.level <= s.coreSkin) && b.run && !(add > 0) && won === b.won && best === b.best && !(pts > s.score) && !signatureChanged) return 0;
       var next = Object.assign({}, s);
+      next.firstS = Object.assign({}, s.firstS, sim._earnedFirstS);
+      next.signatureDB = Object.assign({}, s.signatureDB);
+      Object.keys(earned).forEach(function (id) {
+        next.signatureDB[id] = Math.min(5, (next.signatureDB[id] || 0) + Math.max(0, earned[id] - (credited[id] || 0)));
+      });
+      if (Object.keys(earned).length) {
+        var signatureCounts = Object.assign({}, credited);
+        Object.keys(earned).forEach(function (id) { signatureCounts[id] = Math.max(signatureCounts[id] || 0, earned[id]); });
+        next.signatureProgress = { run: sim.signatureRun, counts: signatureCounts };
+      }
       next.chips = round(Math.min(MAX_CHIPS, s.chips + add));
       if (!b.run) next.runs += 1;
       if (won && !b.won) next.wins += 1;
@@ -148,7 +174,7 @@
       next.bossBest = Math.max(s.bossBest, sim.bossBest);
       if (!Save.store(next)) return false;
       Object.assign(s, next);
-      sim.banked = { chips: pay, run: true, won: won, best: best };
+      sim.banked = { chips: pay, run: true, won: won, best: best, signature: Object.assign({}, earned) };
       return add;
     }
   };

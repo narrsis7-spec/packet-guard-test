@@ -149,6 +149,14 @@
   // 부채꼴로 퍼지는 물결 셋. half 반각
   E.fan = function (x, y, a, half, r, c) { var o = this.stroke('fan', x, y, 0.3, c); o.q = a; o.w = half; o.r = r; o.s = 1 + rnd() * 6; return o; };
   S.fan = function (R, o, q) { var a = o.r * (0.2 + 0.8 * (1 - q * q)), c = o.c; for (var j = 0; j < 3; j++) R.ring(2, o.x, o.y, a * (1 - j * 0.16), (15 - j * 4) * q, c[0], c[1], c[2], (0.85 - j * 0.25) * q, o.q - o.w, o.q + o.w, o.s); };
+  // 폭이 고른 넓은 물결: 반폭 w의 띠가 len까지 밀고 나간다. 두 가장자리 줄이 실제로 닿는 폭이다. 안쪽 빛은 번쩍임 설정(fl.big)을 따라 옅어진다
+  E.band = function (x, y, a, len, w, c) { var o = this.stroke('band', x, y, 0.42, c); o.q = a; o.r = len; o.w = w; return o; };
+  S.band = function (R, o, q) {
+    var c = o.c, ca = Math.cos(o.q), sa = Math.sin(o.q), l = o.r * Eng.outExpo(Math.min(1, o.t / 0.3)), m = Math.max(0, l - o.w), j, s, x, y; // m: 둥근 앞머리가 시작하는 곳
+    R.quad(2, o.x + ca * m / 2, o.y + sa * m / 2, o.q, m, o.w * 2, c[0], c[1], c[2], 0.13 * q * this.fl.big, 4);
+    for (j = -1; j < 2; j += 2) { x = o.x - sa * o.w * j; y = o.y + ca * o.w * j; R.line(2, x, y, x + ca * m, y + sa * m, 4 * q, c[0], c[1], c[2], 0.25 * q, 0.8 * q); }
+    for (j = 0; j < 4; j++) { s = l - o.w - j * 150; if (s > 0) R.ring(2, o.x + ca * s, o.y + sa * s, o.w, (9 - j * 2) * q, c[0], c[1], c[2], (0.85 - j * 0.2) * q, o.q - Math.PI / 2, o.q + Math.PI / 2); }
+  };
   // 육각 막이 조각나 흩어진다
   E.shellBreak = function (x, y, r, full) { var o = this.stroke('hex', x, y, 0.35, null); o.r = r * 1.5; o.s = rnd() * TAU; if (full) { this.sparks(x, y, 0, Math.PI, 12, 200, 600, 0.8, 2.2, 3.1, 0.34); this.flare(x, y, 80, 0.12, 0.8, 2.2, 3.1, 0.6, 0.7); } };
   S.hex = function (R, o, q) { for (var j = 0; j < 6; j++) { var g = o.s + j * TAU / 6, a = o.r * (0.6 + 1.1 * (1 - q * q)); R.poly(2, o.x + Math.cos(g) * a, o.y + Math.sin(g) * a, g + o.t * 6, o.r * 0.42 * q, 6, 0.6, 2.0, 3.0, q, 0.7); } };
