@@ -250,73 +250,68 @@
     var powerLevel = typeof sim.dropRate === 'function' ? sim.picks : Math.min(sim.picks, PG.POWER.length - 1);
     if (ev.t === 'pick') picked = PG.card(ev.id);
     if (ev.t === 'wave' && picked) {
-      ui.banner({ title: '웨이브 ' + (ev.n + 1) + ' · 화력 ' + powerLevel + '단계', card: picked, sub: picked.name, kind: 'wave' });
+      ui.banner({ title: '웨이브 ' + (ev.n + 1) + ' · 화력 ' + powerLevel + '단계', kind: 'wave' });
       picked = null;
       return;
     }
     var root = sim.boss && sim.boss.type === 'rootkit_boss', zero = sim.boss && sim.boss.type === 'zero_day_boss';
-    if (ev.t === 'wave' && ev.n > PG.MAIN_WAVES && ev.n % PG.STAGE_LEN === 0) ui.banner({ title: '무한 ' + (ev.n - PG.MAIN_WAVES + 1), sub: '적 체력·공격력 증가', kind: 'wave' });
-    else if (ev.t === 'wave' && ev.n && ev.n % PG.STAGE_LEN === 0) ui.banner({ title: PG.stage(ev.n).endless ? '무한 ' + PG.stage(ev.n).name : '스테이지 ' + (ev.n / PG.STAGE_LEN + 1) + ' · ' + PG.stage(ev.n).name, sub: PG.stage(ev.n).say, kind: 'wave' });
-    else if (ev.t === 'wave') ui.banner({ title: '웨이브 ' + (ev.n + 1), sub: sim.power().say ? '화력 ' + powerLevel + '단계 · ' + sim.power().say : PG.WAVES[ev.n].title, kind: 'wave' });
-    else if (ev.t === 'bossSpawn' && root) ui.banner({ title: '경고 · 루트킷', sub: '은신 시 초록 신호 터치', kind: 'boss' });
-    else if (ev.t === 'bossHide' && (told.hide = (told.hide || 0) + 1) < 3) ui.banner({ title: '은신', sub: '초록 신호 터치로 은신 해제', kind: 'boss' });
-    else if (ev.t === 'trace') ui.banner({ title: '추적 성공', sub: '노출 중 받는 피해 증가', kind: 'clear' });
-    else if (ev.t === 'bossPhase' && root) ui.banner(ev.phase === 1 ? { title: '뿌리 내리기', sub: '마디 파괴 시 바깥 뿌리 절단', kind: 'boss' } : { title: '중력 우물', sub: '흡수한 탄 반격 · 방화벽으로 차단', kind: 'boss' });
-    else if (ev.t === 'bossSpawn' && zero) ui.banner({ title: '경고 · 제로데이', sub: '초록색 틈에 피해 100%', kind: 'boss' });
-    else if (ev.t === 'bossPhase' && zero) ui.banner(ev.phase === 1 ? { title: '능력 탈취', sub: '이전 적의 능력 사용', kind: 'boss' } : { title: '태양풍 호출', sub: '태양풍에 핵 노출 · 연사 기회', kind: 'boss' });
-    else if (ev.t === 'bossAttack' && ev.kind === 'steal') ui.banner({ shield: { title: '훔침 · 보호막', sub: 'EMP · 레이저 · 태양풍으로 해제', kind: 'boss' }, mirror: { title: '훔침 · 거울', sub: '탄 반사 · 레이저로 대응', kind: 'boss' }, bomb: { title: '훔침 · 시한 폭탄', sub: '코어 도달 전 파괴', kind: 'boss' } }[ev.what]);
-    else if (ev.t === 'bossSpawn' && sim.boss && sim.boss.type === 'lovebug_boss') ui.banner({ title: '경고 · 러브버그', sub: '금 간 봉투는 멀리서 파괴', kind: 'boss' });
-    else if (ev.t === 'bossPhase' && sim.boss && sim.boss.type === 'lovebug_boss') ui.banner({ title: '러브버그', sub: '금 간 봉투는 멀리서 파괴', kind: 'boss' });
-    else if (ev.t === 'bossSpawn' && sim.boss && sim.boss.type === 'chernobyl_boss') ui.banner({ title: '경고 · 체르노빌', sub: '칩 셋을 부숴 폭발 차단', kind: 'boss' });
-    else if (ev.t === 'bossPhase' && sim.boss && sim.boss.type === 'chernobyl_boss') ui.banner({ title: '체르노빌', sub: '칩 셋을 부숴 폭발 차단', kind: 'boss' });
-    else if (ev.t === 'bossSpawn' && sim.boss && sim.boss.type === 'stuxnet_boss') ui.banner({ title: '경고 · 스턱스넷', sub: '떨리는 제어기를 파괴', kind: 'boss' });
-    else if (ev.t === 'bossPhase' && sim.boss && sim.boss.type === 'stuxnet_boss') ui.banner({ title: '스턱스넷', sub: '떨리는 제어기를 파괴', kind: 'boss' });
-    else if (ev.t === 'bossSpawn' && sim.boss && sim.boss.type === 'wannacry_boss') ui.banner({ title: '경고 · 워너크라이', sub: '열쇠 블록을 먼저 파괴', kind: 'boss' });
-    else if (ev.t === 'bossPhase' && sim.boss && sim.boss.type === 'wannacry_boss') ui.banner({ title: '워너크라이', sub: '열쇠 블록을 먼저 파괴', kind: 'boss' });
-    else if (ev.t === 'bossSpawn' && sim.boss && sim.boss.type === 'slammer_boss') ui.banner({ title: '경고 · 슬래머', sub: '돌진 경로에 방화벽', kind: 'boss' });
-    else if (ev.t === 'bossPhase' && sim.boss && sim.boss.type === 'slammer_boss') ui.banner({ title: '슬래머', sub: '돌진 경로에 방화벽', kind: 'boss' });
+    if (ev.t === 'wave' && ev.n > PG.MAIN_WAVES && ev.n % PG.STAGE_LEN === 0) ui.banner({ title: '무한 ' + (ev.n - PG.MAIN_WAVES + 1), kind: 'wave' });
+    else if (ev.t === 'wave' && ev.n && ev.n % PG.STAGE_LEN === 0) ui.banner({ title: PG.stage(ev.n).endless ? '무한 ' + PG.stage(ev.n).name : '스테이지 ' + (ev.n / PG.STAGE_LEN + 1) + ' · ' + PG.stage(ev.n).name, kind: 'wave' });
+    else if (ev.t === 'wave') ui.banner({ title: '웨이브 ' + (ev.n + 1), kind: 'wave' });
+    else if (ev.t === 'bossSpawn' && root) ui.banner({ title: '경고 · 루트킷', kind: 'boss' });
+    else if (ev.t === 'bossHide' && (told.hide = (told.hide || 0) + 1) < 3) ui.banner({ title: '은신', kind: 'boss' });
+    else if (ev.t === 'trace') ui.banner({ title: '추적 성공', kind: 'clear' });
+    else if (ev.t === 'bossPhase' && root) ui.banner(ev.phase === 1 ? { title: '뿌리 내리기', kind: 'boss' } : { title: '중력 우물', kind: 'boss' });
+    else if (ev.t === 'bossSpawn' && zero) ui.banner({ title: '경고 · 제로데이', kind: 'boss' });
+    else if (ev.t === 'bossPhase' && zero) ui.banner(ev.phase === 1 ? { title: '능력 탈취', kind: 'boss' } : { title: '태양풍 호출', kind: 'boss' });
+    else if (ev.t === 'bossAttack' && ev.kind === 'steal') ui.banner({ shield: { title: '훔침 · 보호막', kind: 'boss' }, mirror: { title: '훔침 · 거울', kind: 'boss' }, bomb: { title: '훔침 · 시한 폭탄', kind: 'boss' } }[ev.what]);
+    else if (ev.t === 'bossSpawn' && sim.boss && sim.boss.type === 'lovebug_boss') ui.banner({ title: '경고 · 러브버그', kind: 'boss' });
+    else if (ev.t === 'bossPhase' && sim.boss && sim.boss.type === 'lovebug_boss') ui.banner({ title: '러브버그', kind: 'boss' });
+    else if (ev.t === 'bossSpawn' && sim.boss && sim.boss.type === 'chernobyl_boss') ui.banner({ title: '경고 · 체르노빌', kind: 'boss' });
+    else if (ev.t === 'bossPhase' && sim.boss && sim.boss.type === 'chernobyl_boss') ui.banner({ title: '체르노빌', kind: 'boss' });
+    else if (ev.t === 'bossSpawn' && sim.boss && sim.boss.type === 'stuxnet_boss') ui.banner({ title: '경고 · 스턱스넷', kind: 'boss' });
+    else if (ev.t === 'bossPhase' && sim.boss && sim.boss.type === 'stuxnet_boss') ui.banner({ title: '스턱스넷', kind: 'boss' });
+    else if (ev.t === 'bossSpawn' && sim.boss && sim.boss.type === 'wannacry_boss') ui.banner({ title: '경고 · 워너크라이', kind: 'boss' });
+    else if (ev.t === 'bossPhase' && sim.boss && sim.boss.type === 'wannacry_boss') ui.banner({ title: '워너크라이', kind: 'boss' });
+    else if (ev.t === 'bossSpawn' && sim.boss && sim.boss.type === 'slammer_boss') ui.banner({ title: '경고 · 슬래머', kind: 'boss' });
+    else if (ev.t === 'bossPhase' && sim.boss && sim.boss.type === 'slammer_boss') ui.banner({ title: '슬래머', kind: 'boss' });
     else if ((ev.t === 'bossSpawn' || ev.t === 'bossPhase') && sim.boss && /^(codered|conficker|mirai)_boss$/.test(sim.boss.type)) {
-      var def = PG.ENEMIES[sim.boss.type], tips = { codered_boss: '막대가 차기 전에 집중 공격', conficker_boss: '복제기부터 파괴', mirai_boss: '켜지기 전에 장치 파괴' };
-      ui.banner({ title: (ev.t === 'bossSpawn' ? '경고 · ' : '') + def.name, sub: tips[sim.boss.type], kind: 'boss' });
+      var def = PG.ENEMIES[sim.boss.type];
+      ui.banner({ title: (ev.t === 'bossSpawn' ? '경고 · ' : '') + def.name, kind: 'boss' });
     }
-    else if (ev.t === 'bossSpawn' && sim.boss && sim.boss.type === 'ransom_boss') ui.banner({ title: '경고 · 랜섬웨어', sub: '암호 블록이 탄 차단', kind: 'boss' });
-    else if (ev.t === 'bossPhase' && sim.boss && sim.boss.type === 'ransom_boss') ui.banner(ev.phase === 1 ? { title: '버튼 암호화', sub: '일부 오버클럭 일시 잠금', kind: 'boss' } : { title: '돌진', sub: '붉은 경로에 방화벽', kind: 'boss' });
+    else if (ev.t === 'bossSpawn' && sim.boss && sim.boss.type === 'ransom_boss') ui.banner({ title: '경고 · 랜섬웨어', kind: 'boss' });
+    else if (ev.t === 'bossPhase' && sim.boss && sim.boss.type === 'ransom_boss') ui.banner(ev.phase === 1 ? { title: '버튼 암호화', kind: 'boss' } : { title: '돌진', kind: 'boss' });
     else if (ev.t === 'bossSpawn' || ev.t === 'bossPhase') { var id = (sim.boss && sim.boss.type) || ev.type, name = PG.ENEMIES[id] && PG.ENEMIES[id].name || id || '보스'; ui.banner({ title: (ev.t === 'bossSpawn' ? '경고 · ' : '') + name, kind: 'boss' }); }
-    else if (ev.t === 'waveClear' && !PG.WAVES[ev.n].boss) ui.banner({ title: '방어 성공', sub: '무기 · 패치 선택', kind: 'clear' });
-    else if (ev.t === 'lastStand') ui.banner({ title: '비상 차단', sub: '적 밀치기 · 오버클럭 충전', kind: 'clear' });
-    else if (ev.t === 'revive') ui.banner({ title: '백업 복구', sub: '코어 부활 · 이번 판 1회', kind: 'clear' });
-    else if (ev.t === 'solarWarn') ui.banner({ title: '태양풍 ' + '→↘↓↙←↖↑↗'.charAt(Math.round(Math.atan2(-ev.x * view.ux - ev.y * view.uy, ev.y * view.ux - ev.x * view.uy) / Math.PI * 4 + 8) % 8), sub: ev.left + '초 뒤 적 보호막 해제', kind: 'warn' }); // 확인용 한 줄. 이펙트는 따로 붙는다
-    else if (ev.t === 'overheat') ui.banner({ title: '과열', sub: '발사 속도 감소 · 냉각 필요', kind: 'warn' });
+    else if (ev.t === 'waveClear' && !PG.WAVES[ev.n].boss) ui.banner({ title: '방어 성공', kind: 'clear' });
+    else if (ev.t === 'lastStand') ui.banner({ title: '비상 차단', kind: 'clear' });
+    else if (ev.t === 'revive') ui.banner({ title: '백업 복구', kind: 'clear' });
+    else if (ev.t === 'solarWarn') ui.banner({ title: '태양풍 ' + '→↘↓↙←↖↑↗'.charAt(Math.round(Math.atan2(-ev.x * view.ux - ev.y * view.uy, ev.y * view.ux - ev.x * view.uy) / Math.PI * 4 + 8) % 8), sub: ev.left + '초', kind: 'warn' });
+    else if (ev.t === 'overheat') ui.banner({ title: '과열', kind: 'warn' });
   }
   // 처음 두 판 동안의 짧은 안내. 한 번에 하나만 띄우고, 더 급한 것(p가 큰 것)만 앞의 글을 밀어낸다
   var say = { id: '', p: 0, left: 0, on: false, mark: false }, told = {}, mark = 0, tapped = false;
-  function show() { say.on = true; ui.hint({ id: say.id, text: say.text, sec: say.left }); }
-  function tell(h, p) { if (say.left > 0 && p <= say.p) return false; say.id = h.id || ''; say.text = h.text; say.mark = !!h.mark; say.p = p; say.left = h.sec; show(); return true; }
+  function show() { say.on = true; ui.hint(say.id ? { id: say.id, sec: say.left } : null); }
+  function tell(h, p) { if (say.left > 0 && p <= say.p) return false; say.id = h.id || ''; say.mark = !!h.mark; say.p = p; say.left = h.sec; show(); return true; }
   // 그 적이 있는 자리를 누르면 전장이 눌리는지(단추에 가린 적은 눌러도 잡히지 않는다)
   function reachable(e) { var p = R.toScreen(e.b.x, e.b.y); return document.elementFromPoint(p.x, p.y) === canvas; }
   function hush() { if (say.left > 0) { say.left = 0; say.on = false; ui.hint(null); } }
   function watch(ev) {
-    if (ev.t === 'bossAttack' && ev.kind === 'dash' && usable('firewall')) tell({ id: 'firewall', text: '돌진 · 방화벽', sec: 1.6 }, 4);
+    if (ev.t === 'bossAttack' && ev.kind === 'dash' && usable('firewall')) tell({ id: 'firewall', sec: 1.6 }, 4);
     if (ev.t === 'oc' && ev.id === say.id) hush();
-    if (rookie && ev.t === 'bossSpawn') tell({ id: 'firewall', text: '붉은 탄 차단 · 방화벽', sec: 4 }, 3);
-  }
-  // 까닭마다의 안내 글. 무엇을 언제 권할지는 규칙 쪽의 sim.advise()가 정한다
-  function advice(a) {
-    var k = { rapid_fire: 1, firewall: 2, repair: 3, cooling: 4 }[a.id];
-    return { lance: '창 차단 · 방화벽', release: '반격 차단 · 방화벽', exposed: '약점 노출 · 연사', hp: '수리로 체력 회복', near: '방화벽으로 밀치기', rush: '적 접근 · 연사', many: '적 밀집 · 연사', boss: '보스 집중 · 연사', heat: '자동 냉각 대기' }[a.why];
+    if (rookie && ev.t === 'bossSpawn') tell({ id: 'firewall', sec: 4 }, 3);
   }
   // 사건이 아니라 때를 보고 띄우는 안내: 적 누르기(1웨이브), 지금 눌러야 할 오버클럭(처음 두 판의 모든 웨이브)
   function guide(s, rdt) {
     say.left -= rdt; if (!(say.left > 0)) say.on = false;
     if (!rookie) { mark = 0; return; }
     if (!told.focus && s.wave === 0) {
-      if (tapped) { told.focus = true; mark = 0; hush(); tell({ text: '집중 사격 중', sec: 2.2 }, 1); }
+      if (tapped) { told.focus = true; mark = 0; hush(); tell({ sec: 2.2 }, 1); }
       else if (told.mark && s.waveTime > told.mark + 10.7) { told.focus = true; mark = 0; if (say.mark) hush(); }
       else if (s.waveTime > 1.8) {
         var l = s.enemies, m = null, d, bd = 0, i;
         for (i = 0; i < l.length; i++) { if (l[i].dead || Math.abs(l[i].b.x) > C.WALL_X || Math.abs(l[i].b.y) > C.WALL_Y) continue; d = l[i].id === mark ? Infinity : Math.hypot(l[i].b.x, l[i].b.y); if (d > bd && reachable(l[i])) { bd = d; m = l[i]; } }
         mark = m ? m.id : 0; // 표시한 적이 죽거나 단추에 가리면 누를 수 있는 가장 먼 적으로 옮긴다
-        if (m && !told.mark && tell({ mark: true, text: '표시된 적을 ' + (ui.keys ? '클릭' : '터치'), sec: 8 }, 1)) told.mark = s.waveTime; // 누를 수 있는 적이 나올 때까지 기다린다
+        if (m && !told.mark && tell({ mark: true, sec: 8 }, 1)) told.mark = s.waveTime; // 누를 수 있는 적이 나올 때까지 기다린다
         // 가리킬 적이 없는 동안에는 글도 감춘다
         if (say.mark && say.left > 0 && !!m !== say.on) { if (m) show(); else { say.on = false; ui.hint(null); } }
       }
@@ -324,7 +319,7 @@
     }
     mark = 0;
     var a = s.advise(); // 같은 단추는 9초에 한 번만 권한다
-    if (a && a.why !== 'dash' && a.id !== 'trace' && a.id !== 'cooling' && !(s.time - told[a.id] < 9) && tell({ id: a.id, text: advice(a), sec: 4 }, a.id === 'repair' || a.id === 'firewall' ? 3 : 2)) told[a.id] = s.time;
+    if (a && a.why !== 'dash' && a.id !== 'trace' && a.id !== 'cooling' && !(s.time - told[a.id] < 9) && tell({ id: a.id, sec: 4 }, a.id === 'repair' || a.id === 'firewall' ? 3 : 2)) told[a.id] = s.time;
   }
   function usable(id) { var o = sim.oc[id]; return !(o.cd > 0) && !(o.locked > 0) && !(sim.overheat > 0 && id !== 'cooling'); }
   function drain(s, loud) {

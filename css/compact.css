@@ -32,9 +32,6 @@
   .hbar { height: .17rem; margin-top: .02rem; }
   .b-pt .pts { margin: 0; gap: .05rem; } .pt, .pts.many .pt { width: var(--pt); height: var(--pt); border-bottom-width: .03rem; }
   .oc .why { font-size: max(.18rem, 12px); }
-  .pg-hint.line { bottom: auto; top: var(--st); width: auto; height: calc(var(--ct) + .04rem); } .pg-hud.hud-boss .pg-hint.line { height: calc(var(--ct) * .56); }
-  .pg-hint.line span { inset: 0; translate: none; white-space: normal; word-break: keep-all; text-align: center; line-height: 1.1; display: flex; align-items: center; justify-content: center; padding: 0 .08rem; font-size: max(.32rem, 13px); } .pg-hud.hud-boss .pg-hint.line span { font-size: max(.21rem, 12px); }
-  &:not(.tipping) .pg-hud.hud-line-hint :is(.w-row, .wbar) { visibility: hidden; } /* 도움말 판이 덮는 웨이브 글과 막대는 숨긴다: 글자가 판 가장자리로 비치거나 겹치지 않게. 보스 체력 막대는 그대로 */
   .pg-strip { width: auto; height: .32rem; } .pg-strip b { font-size: max(.19rem, 12px); } .pg-strip span { font-size: max(.17rem, 12px); }
   .pg-combo { --cs: .34rem; } .cb-in span { font-size: max(.17rem, 12px); } .cb-t { width: 1.2rem; }
   .pg-combo[data-tier="1"] { --cs: .38rem; } .pg-combo[data-tier="2"] { --cs: .44rem; } .pg-combo[data-tier="3"] { --cs: .5rem; } .pg-combo[data-tier="4"] { --cs: .56rem; } .pg-combo[data-tier="5"] { --cs: .64rem; }
@@ -80,8 +77,6 @@
   .t-gold { left: .16rem; bottom: calc(var(--sb) + .08rem); height: var(--pt); }
   .b-pt { right: .14rem; bottom: calc(var(--sb) + .08rem); height: var(--pt); padding: 0; display: flex; align-items: center; } .pts { flex-wrap: nowrap; } .pt-e { position: static; font-size: max(.17rem, 12px); white-space: nowrap; }
   .oc .why, .oc.hinted .why { bottom: calc(100% + .06rem); }
-  .pg-hint.line { left: .06rem; right: calc(var(--ct) * 3 + .32rem); } .pg-hud.hud-boss .pg-hint.line { height: calc(var(--ct) * .42); right: calc(var(--ct) * 3 + .32rem + 50px); }
-  .pg-hud.hud-line-hint .t-wave.boss .w-r b { visibility: visible; position: absolute; right: 0; top: 0; line-height: 1; }
   .pg-strip { left: 0; right: 0; bottom: var(--pan); }
   .arms { right: .14rem; top: calc(var(--st) + var(--ct) + 1.22rem); }
   .pg-combo { left: .14rem; top: calc(var(--st) + var(--ct) + .2rem); }
@@ -118,7 +113,7 @@
   .oc.now .oc-b > kbd { display: none; }
   .b-pt { right: calc(var(--sr) + .08rem); width: calc(var(--pt) * 2 + .05rem); top: calc(var(--st) + var(--ct) + .82rem); padding: 0; } .pt-e { display: none; }
   .oc .why, .oc.hinted .why { bottom: calc(100% + .06rem); } .oc:is([data-oc=rapid_fire], [data-oc=firewall]) .why { left: calc(50% + .8rem); } .oc:is([data-oc=repair], [data-oc=cooling]) .why { left: calc(50% - .8rem); }
-  .pg-hint.line { left: calc(var(--sl) + 2.2rem); right: calc(var(--sr) + var(--ct) * 3 + .42rem); } .pg-strip { left: calc(var(--sl) + var(--cw)); right: calc(var(--sr) + var(--cw)); bottom: var(--sb); }
+  .pg-strip { left: calc(var(--sl) + var(--cw)); right: calc(var(--sr) + var(--cw)); bottom: var(--sb); }
   .arms { right: calc(var(--sr) + var(--cw) + .1rem); top: calc(var(--st) + var(--ct) + .12rem); }
   .pg-combo { left: calc(var(--sl) + var(--cw) + .1rem); top: calc(var(--st) + var(--ct) + .2rem); }
 
@@ -136,20 +131,21 @@
   .blades { display: grid; grid-template-columns: 1fr 1fr; gap: .12rem; } .blade { grid-template-columns: .9rem 1fr 1.8rem; } .b-ic { width: .9rem; padding: 0 0 0 .2rem; grid-row: 1 / 3; } .b-lv { grid-column: 2 / 4; grid-row: 2; } .buy { width: 1.8rem; }
 }
 .pg-ui:is([data-lay=port], [data-lay=land]) :is(.w-n, .hp-v) :is(i, em, small, span) { font-size: max(.16rem, 12px); }
-.pg-ui:is([data-lay=port], [data-lay=land]) { .c-next { font-size: max(.2rem, 12px); margin-top: .02rem; } .foe img { width: .44rem; height: .44rem; } .foe em { font-size: max(.15rem, 12px); } .c-next .later { font-size: max(.17rem, 12px); } .worst .last { font-size: max(.2rem, 12px); } }
+.pg-ui:is([data-lay=port], [data-lay=land]) { .c-next { font-size: max(.2rem, 12px); margin-top: .02rem; } .foe img { width: .44rem; height: .44rem; } .foe em { font-size: max(.15rem, 12px); } .worst .last { font-size: max(.2rem, 12px); } }
 .pg-ui:is([data-lay=port], [data-lay=land]) { .oc .tx strong { font-size: max(.23rem, 13px); } .w-n b { font-size: max(.24rem, 13px); } }
-.pg-ui[data-lay=port] { .c-h { top: calc(var(--st) + .3rem); } .deck { top: calc(var(--st) + 2.68rem); } .card { width: min(6.6rem, calc(100vw - .5rem)); height: min(3.1rem, calc((100vh - var(--st) - var(--sb) - 3.2rem) / 3)); } .c-next { padding: 0 .2rem; } .c-next .later { border: 0; padding: 0; flex-basis: 100%; } }
+.pg-ui[data-lay=port] { .c-h { top: calc(var(--st) + .3rem); } .deck { top: calc(var(--st) + 2.68rem); } .card { width: min(6.6rem, calc(100vw - .5rem)); height: min(3.1rem, calc((100vh - var(--st) - var(--sb) - 3.2rem) / 3)); } .c-next { padding: 0 .2rem; } }
 .pg-ui[data-lay=land] { .c-h { top: calc(var(--st) + .08rem); } .deck { top: calc(var(--st) + 1.42rem); } .c-next { flex-wrap: nowrap; } }
 @media (max-height: 375px) { .pg-ui[data-lay=land] { .c-h { top: calc(var(--st) + .02rem); } .c-h h1 { font-size: .34rem; line-height: 1.1; } .card { height: 4.75rem; } } } /* 낮은 가로 화면: 아래 빈 자리만큼 카드를 늘린다 */
 /* 좁은 화면에서는 어떤 글자도 12px 아래로 줄지 않는다(카드 설명은 14px) */
 .pg-ui:is([data-lay=port], [data-lay=land]) { .lab, .w-r, .h-v, .btn .bh, .btn.sm, .r-gold .lab, .cb-in em { font-size: max(.18rem, 12px); } .sl { font-size: max(.72em, 12px); } .pg-banner .sl { font-size: 1em; } .vol, .oc-help { font-size: max(.2rem, 12px); } .oc .tx small, .oc.weak .tx small { font-size: max(.18rem, 12px) !important; } }
+.pg-ui:is([data-lay=port], [data-lay=land]) .oc-help li { grid-template-columns: .3rem max(.72rem, 4.5em) 1fr; }
 
 .pg-ui:is([data-lay=port], [data-lay=land]) { .ch-g, .ch-s, .ch-r, .ch-b li, .r-lost { font-size: max(.2rem, 13px); } .ch-g { flex-wrap: wrap; } .ch-b strong { font-size: .36rem; } .ch-b kbd { display: none; } }
 .pg-ui[data-lay=port] { .s-choice h1 { font-size: .46rem; white-space: nowrap; } .s-choice .rack { left: .2rem; right: .2rem; width: auto; top: 50%; transform: translateY(-50%); padding: .26rem .26rem .3rem; } .ch { grid-template-columns: 1fr; gap: .18rem; } .ch-b li { flex-wrap: wrap; justify-content: space-between; gap: 0 .2rem; } }
 .pg-ui[data-lay=land] { .s-choice .rack { top: 50%; width: min(13rem, calc(100vw - var(--sl) - var(--sr) - .3rem)); padding: .14rem .3rem .2rem; } .s-choice h1 { font-size: .4rem; } .ch-g { margin: 0 0 .1rem; } .ch-b { padding: .14rem .22rem .16rem; gap: .02rem; } .ch-b ul { margin-top: .04rem; } .ch-b li { padding-top: .03rem; } }
 /* 가로: 최고 기록과 점수는 보유 골드 아랫줄에 한 줄로 둔다 */
 .pg-ui[data-lay=land] { .ru-gold { flex-wrap: wrap; row-gap: 0; } .ru-gold .lab { white-space: nowrap; } }
-/* 낮은 가로: 「다음 적」 줄이 넘칠 때만(full은 ui.js의 _foes가 재서 붙인다) 더 뒤에 나올 적을 숨기고 사이를 좁힌다. 그래도 모자라면 그림부터 줄어든다(이름은 줄지 않는다) */
-@media (max-height: 375px) { .pg-ui[data-lay=land] { .c-next :is(.lab, .later) { white-space: nowrap; } .c-next { gap: .06rem .15rem; } .c-next.full { gap: .1rem; padding: 0 .1rem; .later { display: none; } .foe { gap: .03rem; } .foe img { width: 100%; max-width: .44rem; object-fit: contain; } }
+/* 낮은 가로: 「다음 적」 줄이 넘칠 때만(full은 ui.js의 _foes가 재서 붙인다) 사이를 좁힌다. 그래도 모자라면 그림부터 줄어든다(이름은 줄지 않는다) */
+@media (max-height: 375px) { .pg-ui[data-lay=land] { .c-next .lab { white-space: nowrap; } .c-next { gap: .06rem .15rem; } .c-next.full { gap: .1rem; padding: 0 .1rem; .foe { gap: .03rem; } .foe img { width: 100%; max-width: .44rem; object-fit: contain; } }
   .s-title .btn.big.pri { gap: .1rem; padding-left: .42rem; .bl { font-size: .27rem; } } /* 「방어 시작」의 설명 글이 단추 끝에 붙지 않게 */
-  .pg-hud.hud-boss .pg-hint.line { height: calc(var(--ct) * .44); } } } /* 보스 때 도움말 판이 체력 막대 위에서 끝나게 */
+} }

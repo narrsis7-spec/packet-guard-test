@@ -5,15 +5,6 @@
   var TAU = Math.PI * 2, C = PG.COL;
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function lerp(a, b, k) { return a + (b - a) * k; }
-  function targetLabel(R, text, x, y) {
-    var c = PG.C, corners = [[-c.WALL_X,-c.WALL_Y],[-c.WALL_X,c.WALL_Y],[c.WALL_X,-c.WALL_Y],[c.WALL_X,c.WALL_Y]].map(function (p) { return R.toScreen(p[0], p[1]); });
-    var xs = corners.map(function (p) { return p.x; }), ys = corners.map(function (p) { return p.y; }), p = R.toScreen(x, y), scale = R.viewScale() * R._cam.zoom, half = R.textWidth(text, 52) * scale / 2 + 6;
-    var left = Math.max(0, Math.min.apply(null, xs)) + half, right = Math.min(R._css.w, Math.max.apply(null, xs)) - half;
-    var top = Math.max(0, Math.min.apply(null, ys)) + 16, bottom = Math.min(R._css.h, Math.max.apply(null, ys)) - 8;
-    var pos = R.toWorld(clamp(p.x, left, Math.max(left, right)), clamp(p.y - Math.max(22, 100 * scale), top, Math.max(top, bottom)));
-    R.text(3, text, pos.x, pos.y, 52, -R._cam.rot, 2, 3, 2, 1, 0.5, 1);
-  }
-
   function View(R, atlas, fx) { this.R = R; this.B = 1; this.at = atlas; this.fx = fx; fx.R = R; this.crowd = 0; this.near = []; this.mark = 0; this.shieldA = 0; this.coolA = 0; this.slowA = 0; this.heatA = 0; this.t = 0; }
 
   View.prototype.size = function (sheet, r) { return r * 2 / (sheet.meta.radius * 2); };
@@ -320,8 +311,6 @@
       var corpse = this.bossSim && this.bossSim._byId(e.corpse), replica = this.bossSim && this.bossSim._byId(e.replicator);
       if (corpse && !corpse.dead && replica && !replica.dead) {
         R.line(3, corpse.b.x, corpse.b.y, replica.b.x, replica.b.y, 8, 1, 3, 1, 0.9);
-        targetLabel(R, '폭발로 제거', corpse.b.x, corpse.b.y);
-        targetLabel(R, '복제기 파괴', replica.b.x, replica.b.y);
       }
     }
     if (e.type === 'mirai_boss' && e.baseWind > 0) R.ring(2, x, y, br * 1.5, 8, 0.5, 2, 3, 1);

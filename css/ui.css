@@ -125,10 +125,6 @@ html { font-size: min(5.208333vw, 9.259259vh); }
 .pg-hud.lift .oc .why, .lift .oc .why { bottom: calc(100% + .86rem + var(--up)); }
 .oc.hinted .why { bottom: calc(100% + 1.12rem + var(--up)); }
 /* 도움말은 전장 밖에만 둔다. PC는 전장과 계기판 사이의 빈 띠(약 .4rem), 휴대폰은 위 막대(compact.css) */
-.pg-hint { position: absolute; z-index: 3; left: 50%; bottom: calc(100% + .32rem); width: 0; height: 0; display: none; pointer-events: none; } .pg-hint.show { display: block; animation: pg-bob .9s ease-in-out infinite; } .tipping .pg-hint { opacity: 0; }
-.pg-hint span { position: absolute; bottom: 0; left: 0; translate: -50% 0; white-space: nowrap; padding: .04rem .2rem; font-size: .23rem; line-height: 1.15; font-weight: 700; color: #17130B; background: #EAE3D2; border-bottom: .04rem solid var(--cy); }
-.pg-hint::after { content: ""; position: absolute; left: -.13rem; top: 0; width: .26rem; height: .15rem; background: var(--cy); clip-path: polygon(0 0, 100% 0, 50% 100%); }
-.pg-hint.line { bottom: 1.31rem; animation: none; } .pg-hint.line::after { display: none; } .pg-hint.line span { border: 0; border-left: .08rem solid var(--cy); }
 .pg-strip { position: absolute; left: calc(50% - 4.32rem); width: 8.64rem; bottom: 1.3rem; height: .34rem; display: flex; align-items: center; justify-content: center; gap: .16rem; opacity: 0; transition: opacity .15s; white-space: nowrap; background: #45170F; border-top: .03rem solid var(--rd); }
 .pg-strip.show { opacity: 1; } .pg-strip b { font-size: .21rem; font-weight: 800; color: #fff; } .pg-strip span { font-size: .18rem; color: #F6CFC6; }
 .pg-strip::before, .pg-strip::after { content: ""; flex: 1; align-self: stretch; background: repeating-linear-gradient(115deg, rgba(224,80,60,.55) 0 .1rem, transparent .1rem .22rem); }
@@ -272,7 +268,7 @@ html { font-size: min(5.208333vw, 9.259259vh); }
 .pg-ui[data-lay=wide][data-screen=cards] .hp-row { height: .64rem; }
 .c-next { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: .06rem .2rem; margin-top: .08rem; font-size: .22rem; } .c-next .lab { color: #CFCABF; }
 .foe { display: inline-flex; align-items: center; gap: .06rem; font-weight: 700; white-space: nowrap; } .foe img { width: .52rem; height: .52rem; margin: -.06rem 0; filter: brightness(1.35); } .foe em { font: 700 .17rem/1 "Noto Sans KR", "Malgun Gothic", sans-serif; padding: .04rem .07rem; color: #0D0E0F; background: var(--am); }
-.c-next .later { color: #A8A49A; font-size: .19rem; padding-left: .2rem; border-left: var(--hair) solid var(--s6); }
+
 .worst .last { display: block; font-size: .22rem; color: #fff; margin-top: .04rem; }
 /* 연속 처치 골드 배수, 남긴 오버클럭, 일시정지의 오버클럭 설명 */
 .cb-in em { font-style: normal; font-size: .2rem; font-weight: 700; color: #FFD166; }
@@ -297,6 +293,8 @@ html { font-size: min(5.208333vw, 9.259259vh); }
 
 /* ---------- 그림 받는 진행률 ---------- */
 .ru-load, .pg-load { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .04rem .2rem; font-size: max(.17rem, 12px); }
-.ru-load { padding: .08rem .3rem .12rem; } .ldbar { grid-column: 1 / -1; height: max(.08rem, 6px); } .ldbar .fl { transform: scaleX(0); transition: transform .25s linear; }
+.ru-load { position: absolute; left: 0; right: 0; bottom: 100%; padding: .08rem .3rem .12rem; } .ldbar { grid-column: 1 / -1; height: max(.08rem, 6px); } .ldbar .fl { transform: scaleX(0); transition: transform .25s linear; }
 .ru-load.is-hidden { visibility: hidden; }
 .pg-load { position: absolute; left: 50%; top: 40%; width: min(4.6rem, 80vw); margin-left: calc(min(4.6rem, 80vw) / -2); padding: .18rem .26rem .22rem; background: var(--bg); border: var(--hair) solid var(--s6); }
+
+.s-title [data-act=start] .bh:empty { display: none; }

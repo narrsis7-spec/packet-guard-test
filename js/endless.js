@@ -10,7 +10,7 @@
     { dmg: 15.914, pierce: 5, boom: { r: 148, mul: 1.1, push: 230 }, say: '폭발 범위 증가' },
     { dmg: 19.264, pierce: 6, boom: { r: 152, mul: 1.2, push: 230 }, say: '관통 6명' },
     { dmg: 23,     pierce: 6, boom: { r: 156, mul: 1.2, push: 230 }, say: '최대 화력' });
-  PG.STAGES.push(Object.assign({}, PG.STAGES[2], { name: '오버드라이브', say: '5웨이브마다 보스', endless: true }));
+  PG.STAGES.push(Object.assign({}, PG.STAGES[2], { name: '오버드라이브', say: '', endless: true }));
 
   // 무한 오버드라이브(16웨이브부터): 같은 번호는 늘 같은 웨이브. 다섯마다 보스가 온다
   PG.MAIN_WAVES = PG.WAVES.length;

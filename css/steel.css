@@ -52,7 +52,6 @@
 /* 제어 단추, 패치 칸, 무기 목록 */
 .pg-ui .ctl { --face: #303435; } .pg-ui .ctl.on { --face: #4A3A1E; --ln: var(--och); } .pg-ui .ctl:hover:not(:disabled) { --ln: #A5A79F; }
 .pt { background: #0C0D0E; box-shadow: var(--well); } .arm { background: rgba(17,18,19,.82); } .pg-tip { border-top-color: var(--och); }
-.pg-hint span { border-bottom-color: var(--och); } .pg-hint::after { background: var(--och); } .pg-hint.line span { background: var(--och); border-left-color: #EAE3D2; } /* 흰빛 판은 휴대폰 화면의 2.7%를 L 0.70 위로 올려 폭발 밝기 기준을 넘긴다 */
 
 /* 덮는 화면의 판과 단추 */
 .scr h1 { letter-spacing: 0; } .c-h h1, .s-pause h1, .up-h h1 { color: #ECE8DE; }
@@ -311,8 +310,6 @@
 .pg-ui .pg-banner .grade { color: #101419; font-weight: 800; }
 .pg-ui[data-lay=land] .gun-level { letter-spacing: -.04em; }
 
-.pg-ui[data-lay=wide] .pg-hint:not(.line) { bottom: calc(100% + .41rem); }
-.pg-ui[data-lay=wide] .pg-hint:not(.line) span { padding-block: .01rem; }
 .pg-ui[data-lay=wide] .w-n .sl { font-size: max(12px,.72em); }
 .pg-ui[data-lay=wide] .w-row { height: auto; min-height: .4rem; }
 .pg-ui:has(.pg-banner.show[data-kind=boss]) .t-wave.boss { visibility: hidden; }
