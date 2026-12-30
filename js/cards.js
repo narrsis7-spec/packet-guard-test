@@ -127,7 +127,14 @@
   P._cardOc = function (id) {
     var k, o;
     if (!this.has.oc_sync) return;
-    for (k in this.oc) { o = this.oc[k]; if (k !== id && o.cd > 0) o.cd *= 1 - N.sync.cut; }
+    for (k in this.oc) {
+      if (k === id) continue;
+      o = this.oc[k];
+      if (k === 'firewall') {
+        o.recharge *= 1 - N.sync.cut;
+        o.cd = o.charges ? 0 : o.recharge;
+      } else if (o.cd > 0) o.cd *= 1 - N.sync.cut;
+    }
     this._ev({ t: 'sync', id: id });
   };
   // 발열이 끝까지 찼을 때 한 웨이브에 한 번 대신 덜어 낸다

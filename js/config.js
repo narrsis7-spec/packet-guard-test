@@ -237,7 +237,7 @@
   // 오버클럭 4개 (순서 = icons_overclock 순서). heat: 쓸 때 오르는 발열(0~100)
   PG.OVERCLOCKS = [
     { id: 'rapid_fire', key: '1', name: '연사',   desc: '5초 동안 발사 속도 2.2배',              cd: 14, dur: 5, heat: 42, mul: 2.2 },
-    { id: 'firewall',   key: '2', name: '방화벽', desc: '4초 무적 · 적 밀치기', cd: 20, dur: 4, heat: 34, r: 185, blast: 420 },
+    { id: 'firewall',   key: '2', name: '방화벽', desc: '2초 무적 · 적 밀치기 · 2회 충전', cd: 10, dur: 2, heat: 17, r: 185, blast: 420 },
     { id: 'repair',     key: '3', name: '수리',   desc: '코어 체력 25% 회복',                    cd: 22, dur: 0, heat: 28, heal: 0.25 },
     { id: 'cooling',    key: '4', name: '냉각',   desc: '발열 제거 · 3초간 적 속도 -55%', cd: 18, dur: 3, heat: 0,  slow: 0.45 }
   ];
@@ -250,7 +250,7 @@
       wave <= 15 ? { common: 42, rare: 37, epic: 17, legend: 4 } :
       { common: 30, rare: 40, epic: 23, legend: 7 };
   };
-  PG.SHOP = { reroll: 60, repair: 150, main_up: 40, heal: 0.10, damage: 0.02, gap: 2 };
+  PG.SHOP = { reroll: 60, repair: 100, main_up: 40, heal: 0.10, damage: 0.02, gap: 2 };
 
   // 영구 하드웨어 증설. cost(lv)=base*grow^lv
   PG.UPGRADES = [
@@ -285,15 +285,15 @@
     { title: '랜섬웨어 침투',  hp: 1.4,  dmg: 2.8, bonus: 0, boss: 'ransom_boss', groups: [
       { t: 0.5, type: 'spam_bot', n: 40, every: 0.05, pattern: 'cluster' }, { t: 4, type: 'ransom_boss', n: 1, every: 0, pattern: 'side' }, { t: 9, type: 'spam_bot', n: 260, every: 0.36, pattern: 'ring', cap: 42 }, { t: 18, type: 'spam_bot', n: 30, every: 0.05, pattern: 'cluster' }, { t: 24, type: 'bug_worm', n: 12, every: 5, pattern: 'side' }, { t: 34, type: 'crawler', n: 8, every: 7, pattern: 'ring' }, { t: 40, type: 'spam_bot', n: 35, every: 0.05, pattern: 'cluster' }, { t: 62, type: 'spam_bot', n: 35, every: 0.05, pattern: 'cluster' } ] },
     // 스테이지 2
-    { title: '트로이 잠입',    hp: 30,  dmg: 3.84, circle: 0.4, bonus: 60, groups: [
+    { title: '트로이 잠입',    hp: 24,  dmg: 3.84, circle: 0.4, bonus: 60, groups: [
       { t: 0.1, type: 'spam_bot', n: 40, every: 0.03, pattern: 'cluster' }, { t: 0.5, type: 'spam_bot', n: 120, every: 0.3, pattern: 'ring' }, { t: 5, type: 'trojan', n: 2, every: 0.6, pattern: 'side' }, { t: 7, type: 'spam_bot', n: 50, every: 0.03, pattern: 'cluster' }, { t: 15, type: 'bug_worm', n: 16, every: 0.1, pattern: 'cluster' }, { t: 22, type: 'trojan', n: 3, every: 0.5, pattern: 'side' }, { t: 24, type: 'spam_bot', n: 60, every: 0.03, pattern: 'cluster' }, { t: 34, type: 'spam_bot', n: 75, every: 0.03, pattern: 'cluster' } ] },
-    { title: '포크 폭탄',      hp: 36.5,  dmg: 4.8, circle: 0.45, bonus: 75, groups: [
+    { title: '포크 폭탄',      hp: 29,  dmg: 4.8, circle: 0.45, bonus: 75, groups: [
       { t: 0.1, type: 'spam_bot', n: 45, every: 0.03, pattern: 'cluster' }, { t: 0.5, type: 'spam_bot', n: 120, every: 0.32, pattern: 'ring' }, { t: 4, type: 'fork_bomb', n: 6, every: 3, pattern: 'ring' }, { t: 12, type: 'spam_bot', n: 55, every: 0.03, pattern: 'cluster' }, { t: 20, type: 'fork_bomb', n: 6, every: 0.25, pattern: 'side' }, { t: 28, type: 'crawler', n: 24, every: 0.12, pattern: 'side' }, { t: 36, type: 'fork_bomb', n: 5, every: 0.2, pattern: 'cluster' }, { t: 38, type: 'spam_bot', n: 70, every: 0.03, pattern: 'cluster' } ] },
-    { title: '크립토재킹',     hp: 39.2,  dmg: 5.76, circle: 0.45, bonus: 90, groups: [
+    { title: '크립토재킹',     hp: 32,  dmg: 5.76, circle: 0.45, bonus: 90, groups: [
       { t: 0.1, type: 'spam_bot', n: 50, every: 0.03, pattern: 'cluster' }, { t: 0.5, type: 'spam_bot', n: 140, every: 0.28, pattern: 'ring' }, { t: 5, type: 'cryptojacker', n: 2, every: 2, pattern: 'side' }, { t: 11, type: 'bug_worm', n: 20, every: 0.08, pattern: 'cluster' }, { t: 19, type: 'cryptojacker', n: 3, every: 1, pattern: 'side' }, { t: 21, type: 'spam_bot', n: 65, every: 0.03, pattern: 'cluster' }, { t: 30, type: 'crawler', n: 26, every: 0.1, pattern: 'ring' }, { t: 38, type: 'spam_bot', n: 90, every: 0.02, pattern: 'cluster' } ] },
-    { title: '복합 침투',      hp: 44.3,    dmg: 6.24, circle: 0.4, bonus: 120, groups: [
+    { title: '복합 침투',      hp: 36,    dmg: 6.24, circle: 0.4, bonus: 120, groups: [
       { t: 0.1, type: 'spam_bot', n: 60, every: 0.02, pattern: 'cluster' }, { t: 0.5, type: 'spam_bot', n: 160, every: 0.27, pattern: 'ring' }, { t: 5, type: 'trojan', n: 3, every: 0.5, pattern: 'side' }, { t: 8, type: 'spam_bot', n: 60, every: 0.02, pattern: 'cluster' }, { t: 14, type: 'fork_bomb', n: 6, every: 0.3, pattern: 'side' }, { t: 21, type: 'cryptojacker', n: 3, every: 0.6, pattern: 'side' }, { t: 23, type: 'bug_worm', n: 22, every: 0.06, pattern: 'cluster' }, { t: 32, type: 'ddos_tank', n: 9, every: 0.3, pattern: 'side', elite: 'fast' }, { t: 42, type: 'spam_bot', n: 100, every: 0.02, pattern: 'cluster' } ] },
-    { title: '루트킷 각성',    hp: 53.4,    dmg: 6.6, bonus: 0, boss: 'rootkit_boss', groups: [
+    { title: '루트킷 각성',    hp: 44,    dmg: 6.6, bonus: 0, boss: 'rootkit_boss', groups: [
       { t: 0.5, type: 'spam_bot', n: 45, every: 0.04, pattern: 'cluster' }, { t: 18, type: 'spam_bot', n: 45, every: 0.03, pattern: 'cluster' }, { t: 40, type: 'spam_bot', n: 45, every: 0.03, pattern: 'cluster' }, { t: 62, type: 'spam_bot', n: 45, every: 0.03, pattern: 'cluster' }, { t: 4, type: 'rootkit_boss', n: 1, every: 0, pattern: 'side' }, { t: 9, type: 'spam_bot', n: 260, every: 0.4, pattern: 'ring', cap: 40 }, { t: 20, type: 'fork_bomb', n: 8, every: 9, pattern: 'ring', cap: 46 }, { t: 32, type: 'trojan', n: 5, every: 16, pattern: 'side', cap: 50 } ] }
   ];
   // 단마다 다른 물리 규칙(js/rules.js). arm: 무기마다의 피해 보정(적의 수와 체력이 달라져 벌어진 차이를 메운다. balance --builds --from 6으로 맞춘다), cool: 발열이 식는 빠르기 배수, cd: 오버클럭 재사용 배수,
@@ -308,13 +308,13 @@
     { name: '사무실 서버실', say: '오버클럭 사용 시 발열', gold: 1, keep: 1, heal: 0, cool: 1, cd: 1, solo: 1, threat: { hp: 0.8, dmg: 0.7 }, emp: { boss: 0.2, soft: true },
       arm: { weapon_railgun: 0.25, weapon_laser: 3.2, weapon_plasma_shotgun: 2.2, weapon_chain_lightning: 2.5, weapon_homing_missile: 0.85, weapon_cryo_cannon: 0.6, weapon_emp_cannon: 0.6, evo_shatter_rail: 0.42, evo_arc_storm: 0.6, evo_plasma_swarm: 0.68, evo_arc_laser: 1.22, weapon_mine: 1, weapon_disc: 3.2, weapon_gatling: 1.5, evo_blade_storm: 1, evo_hunter_mine: 1, weapon_nanite: 0.52, weapon_bulwark: 0.5, evo_black_fog: 1, evo_aegis: 1 }, chain: null },
     { name: '수랭 데이터센터', say: '냉각 가속 · 밀집한 적 연쇄 폭발', gold: 1.6, keep: 0.5, heal: 0.5, cool: 2.4, cd: 0.7, threat: { hp: 0.55, dmg: 0.55 }, solo: 1.7,
-      arm: { weapon_railgun: 3.12, weapon_laser: 7.5, weapon_plasma_shotgun: 2.2, weapon_chain_lightning: 2.62, weapon_homing_missile: 3.4, weapon_cryo_cannon: 1.136, weapon_emp_cannon: 2, evo_shatter_rail: 2.325, evo_arc_storm: 0.6, evo_plasma_swarm: 0.68, evo_arc_laser: 1.65, weapon_mine: 1, weapon_disc: 4, weapon_gatling: 6.5, evo_blade_storm: 1.4, evo_hunter_mine: 5.5, weapon_nanite: 2.6, weapon_bulwark: 4, evo_black_fog: 1.5, evo_aegis: 1.2 },
+      arm: { weapon_railgun: 3.12, weapon_laser: 7.5, weapon_plasma_shotgun: 2.2, weapon_chain_lightning: 2.62, weapon_homing_missile: 3.4, weapon_cryo_cannon: 1.136, weapon_emp_cannon: 2, evo_shatter_rail: 2.325, evo_arc_storm: 0.6, evo_plasma_swarm: 1.02, evo_arc_laser: 1.65, weapon_mine: 1, weapon_disc: 4, weapon_gatling: 6.5, evo_blade_storm: 1.4, evo_hunter_mine: 5.5, weapon_nanite: 2.6, weapon_bulwark: 4, evo_black_fog: 2.25, evo_aegis: 1.8 },
       jam: 0.05, stun: 0.33, leak: 0.3, mire: 0.9, volt: 0.87, // 교란된 적이 더 아픈 몫, EMP 장판의 기절 시간, 레이저가 교란된 적에서 튀는 피해, 장판 위의 빠르기. EMP의 묶는 힘을 줄인다(떼가 촘촘해 늘 걸려 있으므로)
       chain: { crowd: 3, spread: 3, r: 130, delay: 0.1, blast: 100, mul: 1.6, decay: 0.8, max: 6, cap: 32, push: 150 } },
     // 3단의 물리(js/orbit.js). orbit.grip: 적이 스스로 움직이는 힘의 배수(작을수록 굼뜸), slip: 밀리거나 기절한 동안의 배수(작을수록 멀리 미끄러짐), damp: 몸의 감쇠, turn·shotTurn: 밀린 몸과 튕긴 탄이 코어 쪽으로 도는 빠르기(라디안/초), debris: 파편(lift 떠오름이 줄어드는 빠르기, stay 머무는 시간 배수)
     // solar: 태양풍. first·every: 웨이브의 첫 예고까지와 그 뒤의 간격(초), warn: 예고, dur: 부는 시간, ramp: 세지고 약해지는 시간, body·shot·debris: 미는 가속도, weak·weakFor: 처음 몇 초 동안의 발사 속도 배수, grow: 웨이브마다 더해지는 세기, bossGap: 보스 등장과 두는 사이
     { name: '궤도 서버실', say: '밀치기 거리 증가 · 태양풍에 적 보호막 해제', gold: 2.4, keep: 0.5, heal: 0.5, cool: 1, cd: 1, chain: null, threat: { hp: 0.4, dmg: 0.4 }, solo: 2.1, volt: 0.66,
-      arm: { weapon_railgun: 3.4, weapon_laser: 7.5, weapon_plasma_shotgun: 7.5, weapon_chain_lightning: 3.52, weapon_homing_missile: 3.4, weapon_cryo_cannon: 1.136, weapon_emp_cannon: 2.0, evo_shatter_rail: 2.5, evo_arc_storm: 0.6, evo_plasma_swarm: 0.82, evo_arc_laser: 2.75, weapon_mine: 1, weapon_disc: 5, weapon_gatling: 6.5, evo_blade_storm: 4, evo_hunter_mine: 5.5, weapon_nanite: 3.2, weapon_bulwark: 5, evo_black_fog: 7.5, evo_aegis: 4 },
+      arm: { weapon_railgun: 3.4, weapon_laser: 7.5, weapon_plasma_shotgun: 7.5, weapon_chain_lightning: 3.52, weapon_homing_missile: 3.4, weapon_cryo_cannon: 1.136, weapon_emp_cannon: 2.0, evo_shatter_rail: 2.5, evo_arc_storm: 0.6, evo_plasma_swarm: 1.23, evo_arc_laser: 2.75, weapon_mine: 1, weapon_disc: 5, weapon_gatling: 6.5, evo_blade_storm: 4, evo_hunter_mine: 5.5, weapon_nanite: 3.2, weapon_bulwark: 5, evo_black_fog: 7.5, evo_aegis: 4 },
       jam: 0.05, stun: 0.33, leak: 0.3, mire: 0.9, // 2단과 같은 뜻
       orbit: { grip: 0.35, slip: 0.15, damp: 0.05, turn: 0.9, shotTurn: 0.8, debris: { gravity: 30, rest: 0.75, fric: 0.12, drag: 0.8, wallRest: 0.8, lift: 3, stay: 2.2, turn: 0.35 } },
       solar: { first: 9, every: 15, warn: 3, dur: 4.5, ramp: 0.4, body: 170, shot: 260, debris: 240, weak: 0.6, weakFor: 1.8, grow: 0.08, bossGap: 4 } }

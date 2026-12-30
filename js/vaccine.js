@@ -7,7 +7,7 @@
   var shop = P.shop, buy = P.buy;
   var V = PG.VACCINE = { capsuleEvery: 10, capsuleCount: 3, capsuleTime: 2.5, capsuleRange: 450,
     sentryRange: 260, sentryDamage: 1.1, immunity: 6, vcoreCooldown: 20, vcoreHeal: 0.04,
-    scanEvery: 12, scanDuration: 4, scanDamage: 1.5, shield: 0.5, reflectLimit: 8, patchCost: 150, patchRange: 300, patchTime: 3 };
+    scanEvery: 12, scanDuration: 4, scanDamage: 1.5, shield: 0.5, reflectLimit: 8, patchCost: 80, patchRange: 300, patchTime: 3 };
 
   P._addCard = function (id) {
     var card = PG.card(id);
@@ -43,6 +43,12 @@
       !Number.isFinite(this.gold) || this.gold > Number.MAX_SAFE_INTEGER || this.gold + 1e-8 < cost ? 'gold' : '';
     return { count: p.count, cost: cost, canBuy: !why, canUse: active && p.count > 0, why: why };
   };
+
+  P.vaccineAction = function () {
+    var info = this.vaccineInfo(), use = info.count > 0;
+    return { mode: use ? 'use' : 'buy', count: info.count, cost: use ? 0 : info.cost, ok: use ? info.canUse : info.canBuy, why: use && !info.canUse ? 'closed' : use ? '' : info.why };
+  };
+  P.vaccineNow = function () { var action = this.vaccineAction(); return action.ok && (action.mode === 'use' ? this.useVaccine() : this.buy('vaccine')); };
 
   P.shop = function () {
     var rows = shop.apply(this, arguments), info = this.vaccineInfo();

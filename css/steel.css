@@ -330,3 +330,57 @@
 
 /* 낮은 가로 첫 화면: 이어하기가 있으면 「새 게임」을 옆에 놓아 판이 화면 안에 든다 */
 .pg-ui[data-lay=land] .s-title .rack.has-continue { display: grid; grid-template-columns: 1.4fr 1fr; column-gap: .1rem; > * { grid-column: 1 / -1; min-width: 0; } > [data-act=continueRun] { grid-column: 1; } > [data-act=start] { grid-column: 2; } > .btn { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; .bh { white-space: nowrap; } } }
+
+.pg-ui .choice-scores { list-style: none; margin: .12rem auto; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: .08rem; }
+.pg-ui .choice-scores li { display: grid; gap: .04rem; font-size: max(12px, .19rem); }
+.pg-ui .s-choice .ch-b { margin: .12rem auto 0; min-height: 44px; width: min(100%, 4rem); }
+.pg-ui .recipe-synergy { display: grid; gap: 6px; }
+.pg-ui .recipe-synergy span { white-space: normal; }
+
+.pg-ui .gun-level { pointer-events: auto; min-height: 44px; background: transparent; border: 0; cursor: pointer; }
+.pg-ui .vaccine-panel { position: relative; inset: auto; width: auto; opacity: 1; }
+.pg-ui .vaccine-panel .vaccine-use { width: 100%; min-width: 0; height: 100%; }
+.pg-ui .vaccine-panel.dim { opacity: .5; }
+.pg-ui .heat.auto-cooling .lab::after { content: ' · 자동 냉각'; color: #aee5ea; }
+.pg-ui .auto-main .btn { min-width: 54px; min-height: 44px; margin: 4px; }
+.pg-ui .auto-main [aria-pressed=true] { --ln: #ffc459; color: #ffc459; }
+.pg-ui .reroll { flex-wrap: wrap; }
+
+.pg-ui[data-lay] .vaccine-panel { position: relative; inset: auto; width: auto; }
+.pg-ui[data-lay=wide] .vaccine-panel .vaccine-use { width: 100%; min-width: 0; padding-right: 26px; }
+.pg-ui[data-lay=land] .vaccine-panel .vaccine-use { min-width: 44px; }
+
+.pg-ui .s-choice .choice-grade { border: 0; background: none; cursor: default; }
+.pg-ui .s-choice .choice-grade .grade-stamp { width: 100px; height: 100px; min-width: 100px; min-height: 100px; font-size: 66px; }
+.pg-ui[data-lay=land] .s-choice .choice-grade .grade-stamp { width: 76px; height: 76px; min-width: 76px; min-height: 76px; font-size: 50px; }
+
+.pg-ui .recipe-synergy { border: 1px solid #555b59; padding: .12rem; margin-bottom: .14rem; }
+
+.pg-ui[data-lay=land] .ocs .vaccine-panel { position: absolute; width: calc(var(--cw) - .16rem); height: var(--ob); right: calc(var(--sr) + .08rem); bottom: calc(var(--sb) + .1rem); }
+.pg-ui[data-lay=port] .reroll { flex-wrap: nowrap; gap: 4px; padding: 0 4px; }
+.pg-ui[data-lay=port] .reroll > span { display: none; }
+.pg-ui[data-lay=port] .reroll .trade { flex: 1; min-width: 0; padding: 0 3px; font-size: 12px; }
+
+.pg-ui .auto-main > div { display: flex; flex-wrap: wrap; gap: 4px; }
+.pg-ui .auto-main .btn { justify-content: center; }
+
+.pg-ui .s-choice .choice-grade .grade-stamp { width: 200px; height: 200px; min-width: 200px; min-height: 200px; font-size: 132px; }
+.pg-ui[data-lay=land] .s-choice .choice-grade .grade-stamp { width: 100px; height: 100px; min-width: 100px; min-height: 100px; font-size: 66px; }
+.pg-ui .s-choice .ch-b { align-items: center; text-align: center; }
+.pg-ui .gun-level { min-width: 44px; padding: 0 5px; border: 1px solid #719b9e; border-radius: 4px; }
+.pg-ui[data-lay=port] .reroll .trade strong { white-space: normal; line-height: 1.15; }
+.pg-ui .s-choice .choice-grade[data-grade=S] { --grade-color: #ffe48a; }
+.pg-ui .s-choice .choice-grade[data-grade=C] { --grade-color: #f2eee4; }
+.pg-ui .vaccine-panel button { display: flex; }
+ .pg-ui[data-lay=port] .t-gold { display: flex; gap: 4px; }
+.pg-ui[data-lay=land] .gun-level { position: absolute; top: calc(var(--ct) + 1.05rem); left: 0; width: calc(var(--cw) - .2rem); white-space: normal; line-height: 1.1; }
+
+.pg-ui[data-lay=port] .reroll .extra-cost { display: block; }
+.pg-ui[data-lay=port] .reroll .extra-cost i { display: none; }
+.pg-ui .oc[data-oc=repair] .tx small { white-space: normal; line-height: 1.05; }
+.pg-ui .reroll .ward-when { color: inherit; }
+.pg-ui[data-lay=port] .reroll .ward-when { display: none; }
+
+.pg-ui[data-lay=port] .reroll > span { display: block; position: absolute; right: 5px; bottom: 100%; font-size: 12px; line-height: 1; }
+.pg-ui .oc[data-oc=repair].now .tx small { visibility: visible; }
+.pg-ui .oc[data-oc=repair].now .nowt { top: 3px; right: 3px; left: auto; bottom: auto; translate: none; }

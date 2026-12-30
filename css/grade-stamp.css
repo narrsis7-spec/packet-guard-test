@@ -1,0 +1,533 @@
+/* 패킷 가드 — 웨이브 종료 등급 도장.
+   steel.css의 강철판·원형 도장(.grade-stamp)과 ui.css의 색·글꼴을 따른다. 새 그림 파일 없음. */
+
+.pg-ui .pg-grade-stamp,
+.pg-ui .pg-grade-stamp *,
+.pg-ui .pg-grade-live {
+  pointer-events: none !important;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* 화면 읽기 프로그램 전용 알림 영역 */
+.pg-ui .pg-grade-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* 기본 배치(wide): 화면 위 가운데, 웨이브 막대(.pg-top .7rem) 바로 아래 */
+.pg-ui .pg-grade-stamp {
+  --wgs-c: #f0ece2;
+  --wgs-sub: #e0ac5c;
+  --wgs-line: #c1852f;
+  --wgs-bg: #202325;
+  --wgs-glow: rgba(224, 172, 92, .24);
+  --wgs-cut: .12rem;
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: .82rem;
+  transform: translateX(-50%);
+  opacity: 0;
+  transition: opacity .16s ease-out;
+  will-change: opacity, transform;
+  contain: layout style;
+}
+
+.pg-ui .pg-grade-stamp.is-show {
+  opacity: 1;
+}
+
+.pg-ui .pg-grade-stamp.is-out {
+  opacity: 0;
+  transition: opacity .2s ease-in;
+}
+
+/* 일시정지·카드·갈림길·결과 등 덮는 화면과 겹치지 않게 전투 화면에서만 보인다 */
+.pg-ui[data-screen]:not([data-screen=fight]) .pg-grade-stamp {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  transition: none !important;
+}
+
+/* 등급별 색과 강도: S는 확실히 화려하게, C도 초라하지 않게 */
+.pg-ui .pg-grade-stamp[data-grade=S] {
+  --wgs-c: #ffe48a;
+  --wgs-sub: #ffe699;
+  --wgs-line: #f5b942;
+  --wgs-bg: #2c210d;
+  --wgs-glow: rgba(255, 198, 72, .72);
+}
+
+.pg-ui .pg-grade-stamp[data-grade=A] {
+  --wgs-c: #c1edff;
+  --wgs-sub: #a0e2ff;
+  --wgs-line: #6dc4ee;
+  --wgs-bg: #13222a;
+  --wgs-glow: rgba(110, 199, 240, .44);
+}
+
+.pg-ui .pg-grade-stamp[data-grade=B] {
+  --wgs-c: #b6f5c6;
+  --wgs-sub: #9ee8b2;
+  --wgs-line: #6cb87e;
+  --wgs-bg: #152219;
+  --wgs-glow: rgba(108, 184, 126, .32);
+}
+
+.pg-ui .pg-grade-stamp[data-grade=C] {
+  --wgs-c: #f2eee4;
+  --wgs-sub: #e6b463;
+  --wgs-line: #c1852f;
+  --wgs-bg: #222527;
+  --wgs-glow: rgba(224, 172, 92, .26);
+}
+
+/* 강철판 본체(잘린 모서리 + 강철 질감 + 등급색 테두리) */
+.pg-ui .wgs-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: .16rem;
+  padding: .1rem .22rem .1rem .16rem;
+  min-width: max(154px, 2.02rem);
+  background: var(--wgs-line);
+  clip-path: polygon(
+    var(--wgs-cut) 0, 100% 0,
+    100% calc(100% - var(--wgs-cut)), calc(100% - var(--wgs-cut)) 100%,
+    0 100%, 0 var(--wgs-cut)
+  );
+  filter: drop-shadow(0 .05rem .14rem rgba(0, 0, 0, .74)) drop-shadow(0 0 .12rem var(--wgs-glow));
+}
+
+.pg-ui .wgs-card::before {
+  content: "";
+  position: absolute;
+  inset: max(2px, .02rem);
+  clip-path: inherit;
+  background:
+    linear-gradient(90deg, var(--wgs-line), transparent 55%) 0 0 / 100% max(2px, .025rem) no-repeat,
+    var(--shade, linear-gradient(rgba(255, 255, 255, .08), transparent 48%, rgba(0, 0, 0, .24))),
+    var(--grain, none),
+    var(--wgs-bg);
+  box-shadow: inset 0 max(1px, .014rem) 0 rgba(255, 255, 255, .2), inset 0 calc(max(2px, .03rem) * -1) 0 rgba(0, 0, 0, .48);
+}
+
+/* S등급: 황금 이중 테두리 + 오른쪽 황금 빗금 띠 + 넓은 황금 광채 */
+.pg-ui .pg-grade-stamp[data-grade=S] .wgs-card {
+  padding: .11rem .34rem .11rem .16rem;
+  background: linear-gradient(135deg, #fff1b8, #f0ac30 48%, #ffe081);
+  filter: drop-shadow(0 .06rem .2rem rgba(0, 0, 0, .82)) drop-shadow(0 0 .32rem var(--wgs-glow));
+}
+
+.pg-ui .pg-grade-stamp[data-grade=S] .wgs-card::before {
+  inset: max(2px, .025rem);
+  background:
+    linear-gradient(90deg, #ffe89e, #d98a1f 60%, transparent) 0 0 / 100% max(3px, .038rem) no-repeat,
+    linear-gradient(90deg, transparent 25%, #f5b942 82%, #ffe89e) 0 100% / 100% max(2px, .024rem) no-repeat,
+    radial-gradient(circle at 22% 50%, rgba(255, 218, 114, .34), transparent 68%),
+    var(--shade, linear-gradient(rgba(255, 255, 255, .12), transparent 48%, rgba(0, 0, 0, .24))),
+    var(--grain, none),
+    var(--wgs-bg);
+}
+
+.pg-ui .pg-grade-stamp[data-grade=S] .wgs-card::after {
+  content: "";
+  position: absolute;
+  top: max(2px, .025rem);
+  right: max(2px, .025rem);
+  bottom: max(2px, .025rem);
+  width: max(8px, .12rem);
+  background: repeating-linear-gradient(135deg, #ffe081 0 .06rem, #3a2708 .06rem .12rem);
+  opacity: .85;
+  pointer-events: none;
+}
+
+/* C등급: 단단한 강철 인장 느낌의 은은한 황토 하단 라인 */
+.pg-ui .pg-grade-stamp[data-grade=C] .wgs-card::before {
+  background:
+    linear-gradient(90deg, #d8d4ca, var(--wgs-line) 55%, transparent) 0 0 / 100% max(2px, .025rem) no-repeat,
+    var(--shade, linear-gradient(rgba(255, 255, 255, .09), transparent 48%, rgba(0, 0, 0, .26))),
+    var(--grain, none),
+    var(--wgs-bg);
+}
+
+.pg-ui .wgs-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* 원형 이중 테두리 도장(steel.css .grade-stamp 문법) */
+.pg-ui .wgs-seal {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: max(46px, .66rem);
+  height: max(46px, .66rem);
+  border-radius: 50%;
+  border: 4px double var(--wgs-c);
+  background: radial-gradient(circle at 38% 32%, rgba(255, 255, 255, .14), rgba(0, 0, 0, .44) 72%);
+  box-shadow: inset 0 0 .12rem rgba(0, 0, 0, .72), 0 0 .16rem var(--wgs-glow);
+  transform: rotate(-8deg);
+}
+
+.pg-ui .pg-grade-stamp[data-grade=S] .wgs-seal {
+  width: max(50px, .74rem);
+  height: max(50px, .74rem);
+  border-width: 5px;
+  background: radial-gradient(circle at 36% 28%, rgba(255, 246, 198, .38), rgba(74, 46, 8, .8) 72%);
+  box-shadow: inset 0 0 .18rem rgba(255, 224, 129, .55), 0 0 .32rem var(--wgs-glow), 0 0 0 2px rgba(255, 224, 129, .28);
+}
+
+.pg-ui .pg-grade-stamp[data-grade=A] .wgs-seal {
+  box-shadow: inset 0 0 .12rem rgba(133, 207, 255, .3), 0 0 .2rem var(--wgs-glow);
+}
+
+.pg-ui .pg-grade-stamp[data-grade=C] .wgs-seal {
+  border-color: #e4e0d5;
+  background: radial-gradient(circle at 38% 32%, rgba(255, 244, 220, .16), rgba(14, 16, 18, .66) 72%);
+  box-shadow: inset 0 0 .12rem rgba(0, 0, 0, .78), 0 0 0 1px rgba(224, 172, 92, .48);
+}
+
+.pg-ui .wgs-grade {
+  font-size: max(28px, .45rem);
+  font-weight: 900;
+  line-height: 1;
+  color: var(--wgs-c);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, .75), 0 0 .12rem var(--wgs-glow);
+}
+
+.pg-ui .pg-grade-stamp[data-grade=S] .wgs-grade {
+  font-size: max(31px, .51rem);
+  color: #fff3c4;
+  text-shadow: 0 2px 0 rgba(62, 34, 0, .9), 0 0 .22rem rgba(255, 214, 102, .95);
+}
+
+/* 웨이브 번호 + 가장 잘한 항목 */
+.pg-ui .wgs-meta {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: .035rem;
+  min-width: 0;
+  line-height: 1.15;
+}
+
+.pg-ui .wgs-wave {
+  font-size: max(13px, .22rem);
+  font-weight: 800;
+  color: #ece8de;
+  letter-spacing: -.01em;
+  white-space: nowrap;
+}
+
+.pg-ui .pg-grade-stamp[data-grade=S] .wgs-wave {
+  color: #fff7e0;
+}
+
+.pg-ui .wgs-best {
+  display: inline-block;
+  align-self: flex-start;
+  padding: .02rem .08rem;
+  font-size: max(12px, .175rem);
+  font-weight: 700;
+  color: var(--wgs-sub);
+  background: rgba(8, 9, 10, .64);
+  border-left: max(2px, .03rem) solid var(--wgs-line);
+  white-space: nowrap;
+}
+
+.pg-ui .pg-grade-stamp[data-grade=S] .wgs-best {
+  background: rgba(54, 36, 6, .76);
+  border-left-color: #ffe081;
+}
+
+/* 광택·충격파·번쩍임(글자 아래 레이어 z-index: 0, 새 그림 없음) */
+.pg-ui .wgs-flash,
+.pg-ui .wgs-sheen,
+.pg-ui .wgs-ring {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.pg-ui .wgs-flash,
+.pg-ui .wgs-sheen {
+  z-index: 0;
+}
+
+.pg-ui .wgs-flash {
+  inset: 0;
+  background: radial-gradient(circle at 22% 50%, var(--wgs-c), transparent 72%);
+}
+
+.pg-ui .wgs-sheen {
+  top: -20%;
+  bottom: -20%;
+  left: -34%;
+  width: 26%;
+  background: linear-gradient(108deg, transparent 15%, rgba(255, 248, 224, .34) 50%, transparent 85%);
+  transform: translateX(0);
+}
+
+.pg-ui .wgs-ring {
+  inset: -5px;
+  border-radius: 50%;
+  border: 2px solid var(--wgs-c);
+}
+
+/* 진입 애니메이션 */
+.pg-ui .pg-grade-stamp.is-show .wgs-card {
+  animation: wgs-card-in .22s cubic-bezier(.2, 1.35, .4, 1) both;
+}
+
+.pg-ui .pg-grade-stamp.is-show[data-grade=S] .wgs-card {
+  animation: wgs-card-in-s .34s cubic-bezier(.2, 1.4, .35, 1) both;
+}
+
+.pg-ui .pg-grade-stamp.is-show .wgs-seal {
+  animation: wgs-seal-slam .32s cubic-bezier(.2, 1.5, .4, 1) both;
+}
+
+.pg-ui .pg-grade-stamp.is-show[data-grade=S] .wgs-seal {
+  animation: wgs-seal-slam-s .42s cubic-bezier(.18, 1.6, .35, 1) both;
+}
+
+.pg-ui .pg-grade-stamp.is-show[data-grade=S] .wgs-flash {
+  animation: wgs-flash-burst .38s ease-out both;
+}
+
+.pg-ui .pg-grade-stamp.is-show[data-grade=A] .wgs-flash {
+  animation: wgs-flash-soft .32s ease-out both;
+}
+
+.pg-ui .pg-grade-stamp.is-show:is([data-grade=S], [data-grade=A]) .wgs-sheen {
+  animation: wgs-sheen-sweep .58s ease-out .08s both;
+}
+
+.pg-ui .pg-grade-stamp.is-show[data-grade=S] .wgs-ring {
+  animation: wgs-ring-pop .56s ease-out .06s both;
+}
+
+.pg-ui .pg-grade-stamp.is-show[data-grade=A] .wgs-ring {
+  animation: wgs-ring-soft .44s ease-out .06s both;
+}
+
+/* 번쩍임 설정: low / off */
+.pg-ui .pg-grade-stamp[data-flash=low] .wgs-flash {
+  display: none;
+}
+
+.pg-ui .pg-grade-stamp[data-flash=low] .wgs-sheen,
+.pg-ui .pg-grade-stamp[data-flash=low] .wgs-ring {
+  opacity: 0;
+  filter: opacity(.38);
+}
+
+.pg-ui .pg-grade-stamp[data-flash=off] .wgs-flash,
+.pg-ui .pg-grade-stamp[data-flash=off] .wgs-sheen,
+.pg-ui .pg-grade-stamp[data-flash=off] .wgs-ring {
+  display: none !important;
+  animation: none !important;
+}
+
+.pg-ui .pg-grade-stamp[data-flash=off] .wgs-card {
+  filter: drop-shadow(0 .04rem .12rem rgba(0, 0, 0, .7));
+}
+
+.pg-ui .pg-grade-stamp[data-flash=off] .wgs-seal {
+  box-shadow: inset 0 0 .1rem rgba(0, 0, 0, .72);
+}
+
+.pg-ui .pg-grade-stamp[data-flash=off] .wgs-grade {
+  text-shadow: 0 2px 0 rgba(0, 0, 0, .72);
+}
+
+/* 움직임 줄이기: 흔들림·확대 없이 부드럽게 나타났다 사라짐 */
+.pg-ui .pg-grade-stamp[data-reduced="1"] .wgs-card,
+.pg-ui .pg-grade-stamp[data-reduced="1"] .wgs-seal,
+.pg-ui .pg-grade-stamp[data-reduced="1"] .wgs-flash,
+.pg-ui .pg-grade-stamp[data-reduced="1"] .wgs-sheen,
+.pg-ui .pg-grade-stamp[data-reduced="1"] .wgs-ring {
+  animation: none !important;
+}
+
+.pg-ui .pg-grade-stamp[data-reduced="1"] .wgs-ring,
+.pg-ui .pg-grade-stamp[data-reduced="1"] .wgs-sheen {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pg-ui .pg-grade-stamp .wgs-card,
+  .pg-ui .pg-grade-stamp .wgs-seal,
+  .pg-ui .pg-grade-stamp .wgs-flash,
+  .pg-ui .pg-grade-stamp .wgs-sheen,
+  .pg-ui .pg-grade-stamp .wgs-ring {
+    animation: none !important;
+  }
+  .pg-ui .pg-grade-stamp .wgs-ring,
+  .pg-ui .pg-grade-stamp .wgs-sheen {
+    display: none;
+  }
+}
+
+/* 좁은 화면(세로: 390x844) */
+.pg-ui[data-lay=port] .pg-grade-stamp {
+  top: calc(var(--st) + var(--ct) + .18rem);
+}
+
+.pg-ui[data-lay=port] .wgs-card {
+  gap: .13rem;
+  padding: .08rem .18rem .08rem .12rem;
+  min-width: 142px;
+}
+
+.pg-ui[data-lay=port] .pg-grade-stamp[data-grade=S] .wgs-card {
+  padding-right: .26rem;
+}
+
+.pg-ui[data-lay=port] .wgs-seal {
+  width: 40px;
+  height: 40px;
+  border-width: 3px;
+}
+
+.pg-ui[data-lay=port] .pg-grade-stamp[data-grade=S] .wgs-seal {
+  width: 44px;
+  height: 44px;
+  border-width: 4px;
+}
+
+.pg-ui[data-lay=port] .wgs-grade {
+  font-size: 25px;
+}
+
+.pg-ui[data-lay=port] .pg-grade-stamp[data-grade=S] .wgs-grade {
+  font-size: 28px;
+}
+
+.pg-ui[data-lay=port] .wgs-wave {
+  font-size: 13px;
+}
+
+.pg-ui[data-lay=port] .wgs-best {
+  font-size: 12px;
+  padding: 1px 6px;
+}
+
+/* 세로 화면에서 콤보가 왼쪽 위에 떠 있으면 겹치지 않도록 오른쪽 빈 자리(무기 목록 위)로 비킨다 */
+.pg-ui[data-lay=port]:has(.pg-combo.show) .pg-grade-stamp {
+  left: auto;
+  right: .14rem;
+  transform: none;
+}
+
+/* 낮은 가로(844x390) */
+.pg-ui[data-lay=land] .pg-grade-stamp {
+  top: calc(var(--st) + var(--ct) + .16rem);
+}
+
+.pg-ui[data-lay=land] .wgs-card {
+  gap: .12rem;
+  padding: .06rem .16rem .06rem .11rem;
+  min-width: 138px;
+}
+
+.pg-ui[data-lay=land] .pg-grade-stamp[data-grade=S] .wgs-card {
+  padding-right: .24rem;
+}
+
+.pg-ui[data-lay=land] .wgs-seal {
+  width: 36px;
+  height: 36px;
+  border-width: 3px;
+}
+
+.pg-ui[data-lay=land] .pg-grade-stamp[data-grade=S] .wgs-seal {
+  width: 40px;
+  height: 40px;
+  border-width: 4px;
+}
+
+.pg-ui[data-lay=land] .wgs-grade {
+  font-size: 23px;
+}
+
+.pg-ui[data-lay=land] .pg-grade-stamp[data-grade=S] .wgs-grade {
+  font-size: 26px;
+}
+
+.pg-ui[data-lay=land] .wgs-wave {
+  font-size: 13px;
+}
+
+.pg-ui[data-lay=land] .wgs-best {
+  font-size: 12px;
+  padding: 1px 6px;
+}
+
+@keyframes wgs-card-in {
+  0% { transform: translateY(-.14rem) scale(.92); }
+  65% { transform: translateY(.02rem) scale(1.02); }
+  100% { transform: none; }
+}
+
+@keyframes wgs-card-in-s {
+  0% { transform: translateY(-.18rem) scale(.88); }
+  45% { transform: translateY(.03rem) scale(1.05); }
+  64% { transform: translate(-.03rem, .015rem) scale(1.01); }
+  80% { transform: translate(.025rem, -.01rem) scale(1); }
+  100% { transform: none; }
+}
+
+@keyframes wgs-seal-slam {
+  0% { opacity: 0; transform: rotate(-18deg) scale(1.55); }
+  60% { opacity: 1; transform: rotate(-6deg) scale(.94); }
+  100% { opacity: 1; transform: rotate(-8deg) scale(1); }
+}
+
+@keyframes wgs-seal-slam-s {
+  0% { opacity: 0; transform: rotate(-24deg) scale(1.85); }
+  50% { opacity: 1; transform: rotate(-5deg) scale(.9); }
+  75% { opacity: 1; transform: rotate(-9.5deg) scale(1.06); }
+  100% { opacity: 1; transform: rotate(-8deg) scale(1); }
+}
+
+@keyframes wgs-flash-burst {
+  0% { opacity: .76; }
+  100% { opacity: 0; }
+}
+
+@keyframes wgs-flash-soft {
+  0% { opacity: .44; }
+  100% { opacity: 0; }
+}
+
+@keyframes wgs-sheen-sweep {
+  0% { opacity: 0; transform: translateX(0); }
+  20% { opacity: .75; }
+  80% { opacity: .55; }
+  100% { opacity: 0; transform: translateX(520%); }
+}
+
+@keyframes wgs-ring-pop {
+  0% { opacity: .95; transform: scale(.85); }
+  100% { opacity: 0; transform: scale(1.85); }
+}
+
+@keyframes wgs-ring-soft {
+  0% { opacity: .6; transform: scale(.9); }
+  100% { opacity: 0; transform: scale(1.45); }
+}
+
+/* 넓은 화면에서 웨이브 등급을 더 또렷하게 보인다. */
+.pg-ui[data-lay=wide] .pg-grade-stamp { transform: translateX(-50%) scale(1.3); transform-origin: top center; }

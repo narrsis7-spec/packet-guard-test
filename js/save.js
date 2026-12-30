@@ -30,7 +30,7 @@
   function blank() {
     var up = {};
     PG.UPGRADES.forEach(function (u) { up[u.id] = 0; });
-    return { v: 2, chips: 0, up: up, best: 0, bossBest: 0, coreSkin: 0, score: 0, runs: 0, wins: 0, mute: false, vol: 0.7, flash: '', lastSeen: 0, offlineChips: 0, firstS: {}, signatureDB: {}, signatureProgress: null };
+    return { v: 2, chips: 0, up: up, best: 0, bossBest: 0, coreSkin: 0, score: 0, runs: 0, wins: 0, mute: false, vol: 0.7, flash: '', autoMain: { on: true, reserve: 100 }, lastSeen: 0, offlineChips: 0, firstS: {}, signatureDB: {}, signatureProgress: null };
   }
 
   // 무엇이 들어와도 쓸 수 있는 저장으로 고친다. 살릴 수 있는 칸은 살린다
@@ -58,15 +58,18 @@
       });
       s.signatureProgress = { run: raw.signatureProgress.run, counts: counts };
     }
+    if (raw.autoMain && typeof raw.autoMain === 'object') s.autoMain = { on: raw.autoMain.on !== false, reserve: [0, 100, 300, 500].includes(raw.autoMain.reserve) ? raw.autoMain.reserve : 100 };
     s.mute = raw.mute === true;
     s.vol = num(raw.vol, 0, 1, s.vol);
     s.flash = /^(full|low|off)$/.test(raw.flash) ? raw.flash : ''; // 번쩍임. 빈 값은 아직 고르지 않음(기기 설정을 따른다)
     s.lastSeen = num(raw.lastSeen, 0, 1e15, 0);
+    if (raw.resetAt) s.resetAt = num(raw.resetAt, 0, 1e15, 0);
     return s;
   }
 
+  var pendingSkin = new WeakSet();
   var Save = {
-    reset: function (s) { return Object.assign(blank(), { mute: s.mute, vol: s.vol, flash: s.flash }); },
+    reset: function (s) { return Object.assign(blank(), { mute: s.mute, vol: s.vol, flash: s.flash, resetAt: Math.max(Save.now(), (s.resetAt || 0) + 1) }); }, // resetAt: 다른 창이 초기화를 알아본다
     storage: null,                               // 시험용으로 바꿔 끼울 수 있다
     get temporary() { return storage() === memStore; },
     get database() { return storage(); },
@@ -93,7 +96,7 @@
     store: function (s) {
       Save.accrue(s);
       if (s.backupFailed) return false;
-      try { storage().setItem(PG.C.SAVE_KEY, JSON.stringify(s)); return true; } catch (e) { return false; }
+      try { storage().setItem(PG.C.SAVE_KEY, JSON.stringify(s)); pendingSkin.delete(s); return true; } catch (e) { return false; }
     },
 
     // 마지막으로 본 때부터 지금까지 캔 몫을 더하고 때를 옮긴다. 켜 둔 시간도 똑같이 센다. 더한 칩을 돌려준다
@@ -142,19 +145,34 @@
       return u.unit.replace('{v}', String(Math.round(e * 100))).replace('{g}', e.toFixed(1));
     },
 
+    // 아직 저장하지 못한 색. 다른 창의 값을 옮겨 올 때 덮이지 않게 본다
+    // 다른 창에서 기록을 초기화했으면(n.resetAt이 다름) 그 색도 버린다
+    heldSkin: function (s, n) {
+      if ((n.resetAt || 0) !== (s.resetAt || 0)) { pendingSkin.delete(s); s.resetAt = n.resetAt || 0; }
+      return pendingSkin.has(s) ? s.coreSkin : 0;
+    },
+
+    // 돌파 시 색만 저장하고 칩과 전적은 정산 때 처리한다.
+    unlockCoreSkin: function (s, sim) {
+      var skin = sim.choice && sim.choice.skin;
+      if (!skin) return true;
+      if (skin.level > s.coreSkin) { s.coreSkin = skin.level; pendingSkin.add(s); }
+      return !pendingSkin.has(s) || Save.store(s);
+    },
+
     // 중간 정산 뒤 같은 판을 이어도 칩과 전적은 증가분만 더한다.
     finish: function (s, sim) {
       var b = sim.banked || { chips: 0, run: false, won: false, best: 0 };
       var won = sim.clears > 0 || sim.state === 'won' || sim.state !== 'lost' && sim.outroT > 0; // 첫 스테이지를 막아 냈으면 그 뒤에 져도 이긴 판이다. 보스를 잡은 직후 여운 중에 나가도 이긴 것이다
       var pay = sim.payout(), add = pay - b.chips, best = sim.wave + 1;
       var pts = sim.score ? sim.score() : 0;
-      var skin = sim.state === 'won' && sim.choice && sim.choice.skin;
+      var skin = sim.choice && sim.choice.skin;
       var earned = sim._signatureEarned || {}, credited = Object.assign({}, b.signature);
       if (s.signatureProgress && s.signatureProgress.run === sim.signatureRun) Object.keys(s.signatureProgress.counts).forEach(function (id) {
         credited[id] = Math.max(credited[id] || 0, s.signatureProgress.counts[id]);
       });
       var signatureChanged = Object.keys(earned).some(function (id) { return earned[id] > (credited[id] || 0); });
-      if ((!skin || skin.level <= s.coreSkin) && b.run && !(add > 0) && won === b.won && best === b.best && !(pts > s.score) && !signatureChanged) return 0;
+      if ((!skin || skin.level <= s.coreSkin) && b.run && !(add > 0) && won === b.won && best === b.best && !(pts > s.score) && !signatureChanged && !pendingSkin.has(s)) return 0;
       var next = Object.assign({}, s);
       next.firstS = Object.assign({}, s.firstS, sim._earnedFirstS);
       next.signatureDB = Object.assign({}, s.signatureDB);
@@ -174,6 +192,7 @@
       next.bossBest = Math.max(s.bossBest, sim.bossBest);
       if (!Save.store(next)) return false;
       Object.assign(s, next);
+      pendingSkin.delete(s);
       sim.banked = { chips: pay, run: true, won: won, best: best, signature: Object.assign({}, earned) };
       return add;
     }

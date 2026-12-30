@@ -68,6 +68,23 @@
     if (!Object.hasOwn(data, 'syFrost')) data.syFrost = [];
     if (!Object.hasOwn(data, 'syVoltAt')) data.syVoltAt = 0;
     if (!Object.hasOwn(data, 'syUsed')) data.syUsed = 0;
+    var firewall = data.oc.firewall;
+    if (!Object.hasOwn(firewall, 'charges')) {
+      firewall.cdMax = s.oc.firewall.cdMax;
+      firewall.dur = s.oc.firewall.dur;
+      firewall.maxCharges = 2;
+      firewall.charges = firewall.cd > 0 ? 1 : 2;
+      firewall.recharge = Math.min(firewall.cdMax, Math.max(0, firewall.cd));
+      firewall.cd = 0;
+    }
+    if (!Object.hasOwn(data, '_waveGradeTrack')) data._waveGradeTrack = { combo: data.combo || 0, repairs: 0 };
+    if (!Object.hasOwn(data, 'biteImmune')) data.biteImmune = 0;
+    if (!Object.hasOwn(data, '_bitePending')) data._bitePending = null;
+    if (!Object.hasOwn(data, 'autoMain')) data.autoMain = { on: false, reserve: 0 };
+    if (!Object.hasOwn(data, 'baseMaxHp')) data.baseMaxHp = data.core.maxHp;
+    if (!Object.hasOwn(data, 'wardNext')) data.wardNext = false;
+    if (!Object.hasOwn(data.bought, 'max_hp')) data.bought.max_hp = 0;
+    if (!Object.hasOwn(data.bought, 'ward')) data.bought.ward = 0;
     Object.keys(s).forEach(function (k) {
       if (!['rand', 'rule', 'ocDef', '_gradeTrack', '_gradeReport', '_gradeHistory', '_gradePaid', '_firstS', '_earnedFirstS', 'vaccines', 'vaccineState', 'vaccinePatch', 'signatureDB', '_signatureEarned', 'signatureRun'].includes(k) && !Object.hasOwn(data, k)) throw Error('빠진 상태 ' + k);
     });

@@ -154,29 +154,28 @@
 
     _build() {
       const waves = PG.STAGE_LEN;
-      const oc = PG.OVERCLOCKS.map((o, i) =>
+      const oc = PG.OVERCLOCKS.filter(o => o.id !== 'cooling').map((o, i) =>
         '<div class="oc" data-st="ready" data-oc="' + o.id + '"><i class="beat"></i>' +
         '<button type="button" class="plate oc-b" data-act="oc" data-id="' + o.id + '" data-tip="oc:' + o.id + '">' +
         '<span class="sw"><span class="ic">' + (I[o.id] || '') + '</span></span>' +
         '<span class="tx"><strong>' + o.name + '</strong><small>준비됨</small></span><b class="nowt">지금!</b><kbd>' + (i + 1) + '</kbd>' + CHAIN + '<i class="gz"><i></i></i><i class="fx"></i></button>' +
         '<div class="why" role="status"></div></div>').join('');
-      const shop = ['repair', 'main_up'].map(id => '<button class="plate trade' + (id === 'main_up' ? ' main-trade' : '') + '" data-act="trade" data-id="' + id + '"><strong></strong>' + (id === 'main_up' ? '<span class="trade-detail" hidden></span><span class="trait-steps" hidden></span>' : '') + '<span class="trade-cost"></span></button>').join('');
+      const shop = ['main_up'].map(id => '<button class="plate trade' + (id === 'main_up' ? ' main-trade' : '') + '" data-act="trade" data-id="' + id + '"><strong></strong>' + (id === 'main_up' ? '<span class="trade-detail" hidden></span><span class="trait-steps" hidden></span>' : '') + '<span class="trade-cost"></span></button>').join('');
       const ctl = (act, label, ic) => '<button type="button" class="plate ctl" data-act="' + act + '" aria-label="' + label + '"><span class="ci">' + ic + '</span></button>';
       this.root.innerHTML =
         '<div class="pg-field" aria-hidden="true"></div><div class="pg-layer"></div>' +
         '<div class="pg-hud" hidden>' +
-          '<header class="pg-top"><div class="t-gold"><span class="gi">' + I.gold + '</span><b class="num g-n">0</b><span class="lab">골드</span><b class="gun-level"></b><div class="floats"><i></i></div></div>' +
+          '<header class="pg-top"><div class="t-gold"><span class="gi">' + I.gold + '</span><b class="num g-n">0</b><span class="lab">골드</span><button type="button" class="gun-level" data-act="autoMain" aria-label="주포 자동 구매 설정"></button><div class="floats"><i></i></div></div>' +
           '<div class="t-wave"><div class="w-row"><span class="w-n">웨이브 <b class="num">1</b><span class="num sl">/' + waves + '</span></span><span class="w-t"></span><span class="w-p" role="img"></span><span class="w-r"><i>남은 적</i> <b class="num">0</b></span></div>' +
           '<div class="bar wbar"><i class="fl"></i></div>' +
           '<div class="bar bbar"><i class="gh"></i><i class="fl"></i>' + PG.BOSS.phases.slice(1).map(p => '<u style="left:' + p.at * 100 + '%"></u>').join('') + '<i class="fx"></i></div></div></header>' +
           '<div class="pg-combo" data-tier="0"><div class="cb-in"><b class="num">0</b><span>연속 처치</span><em></em></div><div class="cb-t"><i></i></div></div>' +
           '<div class="arms"></div><div class="run-shop">' + shop + '</div>' +
-          '<div class="vaccine-panel" hidden><button type="button" class="plate vaccine-use" data-act="vaccine"><b>긴급 백신</b><span></span><kbd>5</kbd></button><button type="button" class="plate vaccine-buy" data-act="trade" data-id="vaccine"><b>구매</b><span></span></button></div>' +
           '<div class="pg-strip" role="status"><b></b><span></span></div>' +
           '<div class="pg-hint" role="status"><span></span></div>' +
           '<footer class="pg-bot"><section class="b-hp"><div class="hp-row"><span class="lab">코어 체력</span><span class="hp-s">정상</span><span class="hp-v"><b class="num">0</b><span class="num sl">/ 0</span></span></div>' +
           '<div class="bar hbar"><i class="gh"></i><i class="fl"></i><i class="sh"></i><i class="fx"></i></div></section>' +
-          '<section class="b-oc"><div class="heat"><span class="lab">발열</span><div class="bar tbar"><i class="fl"></i><i class="ho"></i></div><span class="num h-v">0%</span></div><div class="ocs">' + oc + '</div></section>' +
+          '<section class="b-oc"><div class="heat"><span class="lab">발열</span><div class="bar tbar"><i class="fl"></i><i class="ho"></i></div><span class="num h-v">0%</span></div><div class="ocs">' + oc + '<div class="oc vaccine-panel"><button type="button" class="plate oc-b vaccine-use" data-act="vaccine"><span class="sw"><span class="ic">' + I.repair + '</span></span><span class="tx"><strong>백신</strong><small></small></span><kbd>4</kbd></button></div></div></section>' +
           '<section class="b-pt"><span class="lab">적용한 패치 <b class="num">0</b></span><div class="pts"></div><span class="pt-e">웨이브 후 선택</span></section></footer>' +
         '</div>' +
         '<nav class="pg-ctl">' + ctl('speed', '배속 바꾸기', '<b class="num">1×</b>') + ctl('pause', '일시정지', I.pause) + ctl('settings', '설정', '⚙') + '</nav>' +
@@ -198,7 +197,7 @@
         level: q('.gun-level'), bSpeed: q('.ctl[data-act=speed]'), bPause: q('.ctl[data-act=pause]'), shop: q('.run-shop'), vaccine: q('.vaccine-panel'),
         banner: q('.pg-banner'), bnBg: q('.bn-bg'), bnS: Array.from(this.root.querySelectorAll('.pg-banner .sl'))
       };
-      this.oc = PG.OVERCLOCKS.map(o => {
+      this.oc = PG.OVERCLOCKS.filter(o => o.id !== 'cooling').map(o => {
         const w = q('.oc[data-oc=' + o.id + ']'), g = s => w.querySelector(s);
         return { id: o.id, name: o.name, w, b: g('.oc-b'), g: g('.gz i'), n: g('strong'), s: g('small'), fx: g('.fx'), beat: g('.beat'), why: g('.why'), chain: g('.chain'), st: 'ready', q: -1, txt: '', gl: 0, now: false, weak: false };
       });
@@ -219,7 +218,7 @@
       window.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') this._setKeys(false); }, true);
       // 손가락은 닿는 순간 오버클럭이 켜진다(두 손가락으로 함께 눌러도 된다). 뒤따르는 click은 버린다
       R.addEventListener('pointerdown', e => {
-        const b = e.pointerType === 'touch' && e.target.closest('.oc-b'); if (!b) return;
+        const b = e.pointerType === 'touch' && e.target.closest('.oc-b[data-act=oc]'); if (!b) return;
         this._ocAt = performance.now(); this._act('oc', b.dataset.id, b);
       });
       R.addEventListener('pointerdown', e => {
@@ -285,7 +284,7 @@
       if (s === 'fight') {
         if (c === 'Space' && onBtn) return;
         if (d >= 1 && d <= this.oc.length) { e.preventDefault(); return this._act('oc', this.oc[d - 1].id); }
-        if (d === 5 && !this.e.vaccine.hidden) { e.preventDefault(); return this._act('vaccine'); }
+        if (d === 4 && !this.e.vaccine.hidden) { e.preventDefault(); return this._act('vaccine'); }
         if (c === 'Space' || c === 'Escape' || c === 'KeyP') { e.preventDefault(); this._press(this.e.bPause); return this._act('pause'); }
         if (c === 'KeyF') { this._press(this.e.bSpeed); return this._act('speed'); }
       } else if (s === 'cards') {
@@ -296,7 +295,7 @@
           if (n) cs[i < 0 ? 0 : (i + (c === 'ArrowRight' ? 1 : n - 1)) % n].focus();
         }
       } else if (s === 'choice') {
-        if (d === 1 || d === 2) { e.preventDefault(); return this._act(d === 1 ? 'advance' : 'retreat'); }
+        if (d === 1 || c === 'Enter') { e.preventDefault(); return this._act('advance'); }
       } else if (s === 'pause') {
         if (c === 'Space' && onBtn) return; // 초점이 있는 단추를 누르는 것
         if (c === 'Space' || c === 'Escape' || c === 'KeyP') { e.preventDefault(); return this._act('resume'); }
@@ -310,7 +309,7 @@
       }
     }
     _act(act, id, b) {
-      if (act === 'oc') { if (this.name !== 'fight') return; const o = byId(this.oc, id); this._press(o.b); this._on('oc', id); return; }
+      if (act === 'oc') { if (this.name !== 'fight') return; const o = byId(this.oc, id); this._press(o.b); this._on(id === 'repair' ? 'repair' : 'oc', id); return; }
       if (act === 'vaccine') { if (this.name === 'fight' && !this.e.vaccine.hidden && !this.e.vaccine.querySelector('.vaccine-use').disabled) { this._on('vaccine'); this._sfx('click'); } return; }
       if (act === 'pick') return this._pick(id, b);
       if (act === 'start' && PG.RunSave && PG.RunSave.peek()) {
@@ -319,13 +318,13 @@
       }
       if (act === 'trade') {
         const s = this.sim;
-        if (id === 'reroll' ? !this._cardsReady() : this.name !== 'fight') return;
+        if (['reroll', 'ward', 'max_hp'].includes(id) ? !this._cardsReady() : this.name !== 'fight') return;
         const ok = this._on('trade', id);
         if (ok === null) return this.saveError('저장 실패 · 구매 취소');
         if (ok !== true) return this._sfx('deny');
         this.root.querySelector('.save-error')?.remove();
         this._sfx('buy');
-        if (id === 'reroll') this.screen('cards', { sim: s, offer: s.offer });
+        if (['reroll', 'ward', 'max_hp'].includes(id)) this.screen('cards', { sim: s, offer: s.offer });
         else this._shop(s);
         return;
       }
@@ -333,8 +332,9 @@
       if (b) this._press(b);
       if (act === 'mute') { const r = this._on('mute'); this._setMuted(typeof r === 'boolean' ? r : !this.muted); this._sfx('click'); return; }
       if (act === 'settings') return this._settings();
+      if (act === 'autoMain') return this._autoMain();
+      if (act === 'autoSet') { if (this._on('autoSet', id) === false) return this.saveError('저장 실패 · 다시 선택'); const a = this.sim.autoMain; this.dialog.querySelectorAll('[data-act=autoSet]').forEach(b => { const v = b.dataset.id; b.setAttribute('aria-pressed', String(v === 'on' ? a.on : v === 'off' ? !a.on : Number(v) === a.reserve)); }); return; }
       if (act === 'recipes') return this._recipes();
-      if (act === 'choiceGrade' && this.name === 'choice' && this._choiceGrade) return this._gradeReport(this._choiceGrade, false, this._choiceWave);
       if (act === 'close') return this.dialog.close();
       if (act === 'reset') {
         if (confirm('진행 중인 판과 기록, 데이터 칩, 영구 강화를 모두 지울까요?')) {
@@ -366,13 +366,13 @@
       this.root.classList.toggle('tipping', !!t);
       if (!t) { this.tip.classList.remove('show'); return; }
       const [k, id] = t.dataset.tip.split(':');
-      if (k === 'card') { const c = PG.card(id); if (!c) return; const f = t.classList.contains('card') ? this._face(id, this._cardSim) : c; const pairs = PG.WEAPONS.filter(w => w.kind === 'evo' && w.from.includes(id)).map(w => PG.weapon(w.from.find(v => v !== id)).name + ' → ' + w.name); this.tip.innerHTML = badge(c) + '<b>' + (c.main ? ' 주포 강화 · ' : ' ') + c.name + '</b><p>' + (f.detail || f.desc) + '</p><em>' + f.stat + (c.weak ? ' · 약점 ' + c.weak : '') + '</em>' + (pairs.length ? '<p>' + pairs.join(' · ') + '</p>' : ''); }
+      if (k === 'card') { const c = PG.card(id); if (!c) return; const f = this._face(id, t.classList.contains('card') ? this._cardSim : this.sim); const pairs = PG.WEAPONS.filter(w => w.kind === 'evo' && w.from.includes(id)).map(w => PG.weapon(w.from.find(v => v !== id)).name + ' → ' + w.name); this.tip.innerHTML = badge(c) + '<b>' + (c.main ? ' 주포 강화 · ' : ' ') + c.name + '</b><p>' + (f.detail || f.desc) + '</p><em>' + f.stat + (c.weak ? ' · 약점 ' + c.weak : '') + '</em>' + (pairs.length ? '<p>' + pairs.join(' · ') + '</p>' : ''); }
       else if (k === 'rates') this.tip.innerHTML = '<b>등급 확률</b><p>현재 선택지의 무작위 평균입니다. 확정 진화는 제외합니다.</p>';
       else {
         const o = byId(PG.OVERCLOCKS, id), s = this.sim && this.sim.oc && this.sim.oc[id];
-        const cd = Math.round((s && s.cdMax || o.cd) * 10) / 10;
+        const cd = Math.round((id === 'firewall' && this.sim && this.sim._firewallRecharge ? this.sim._firewallRecharge() : s && s.cdMax || o.cd) * 10) / 10;
         const free = this.sim && this.sim.cards && this.sim.cards.indexOf('hotfix') >= 0;
-        this.tip.innerHTML = '<b>' + o.name + '</b><p>' + o.desc + '</p><em>재사용 ' + cd + '초 · ' + (o.heat && !free ? '기본 발열 ' + o.heat : '발열 없음') + '</em>';
+        this.tip.innerHTML = '<b>' + o.name + '</b><p>' + (id === 'repair' ? '무료 25% · 골드 10%' : o.desc) + '</p><em>' + (id === 'firewall' ? '충전 ' : '재사용 ') + cd + '초 · ' + (o.heat && !free ? '기본 발열 ' + o.heat : '발열 없음') + '</em>';
       }
       const r = t.getBoundingClientRect(), w = this.tip.offsetWidth, hh = this.tip.offsetHeight, m = innerHeight * .012;
       // 아래 계기판의 풍선은 발열 막대와 과열 띠를 가리지 않게 그 위에 띄운다
@@ -479,7 +479,7 @@
         this._btn('quit', '그만두기', PG.Save.temporary ? '이 창에서만 사용' : '데이터 칩 전부 보관') +
         this._btn('settings', '설정') +
         this._btn('recipes', '무기 조합', '', 'sm') +
-        '<ul class="oc-help">' + PG.OVERCLOCKS.map(o => '<li data-oc="' + o.id + '">' + I[o.id] + '<b>' + o.name + '</b><span>' + o.desc + '</span></li>').join('') + '</ul></div></div>');
+        '<ul class="oc-help">' + PG.OVERCLOCKS.filter(o => o.id !== 'cooling').map(o => '<li data-oc="' + o.id + '">' + I[o.id] + '<b>' + o.name + '</b><span>' + (o.id === 'repair' ? '무료 25% · 골드 10%' : o.desc) + '</span></li>').join('') + '<li><span></span><b>백신</b><span>보스 충전 · 추가 80골드</span></li><li data-oc="cooling">' + I.cooling + '<b>자동 냉각</b><span>발열 65 이상</span></li></ul></div></div>');
     }
 
     _settings() {
@@ -489,7 +489,7 @@
         '<div class="ru vol"><span>볼륨</span><input type="range" aria-label="볼륨" min="0" max="100" step="1" data-act="volume" value="' + Math.round(this.vol * 100) + '" style="--v:' + this.vol + '"><b class="num vol-n">' + Math.round(this.vol * 100) + '</b>' +
         '<button type="button" class="plate btn sm" data-act="mute"><span class="p-mute">' + (this.muted ? '소리 켜기' : '소리 끄기') + '</span></button></div>' +
         '<div class="ru vol" role="group" aria-label="번쩍임"><span style="margin-right:auto">번쩍임</span>' + [['full', '보통'], ['low', '줄임'], ['off', '끔']].map(f => { const on = this._on('flash') === f[0]; return '<button type="button" class="plate btn sm' + (on ? ' pri' : '') + '" style="min-width:52px;justify-content:center" data-act="flash" data-id="' + f[0] + '" aria-pressed="' + on + '"><span>' + f[1] + '</span></button>'; }).join('') + '</div>' +
-        '<p>1~4 오버클럭 · 1~3 카드 · 1~2 갈림길<br>F 배속 · M 음소거<br>Space / P / Esc 일시정지 · R 재시작(일시정지·결과)</p>' +
+        '<p>1 연사 · 2 방화벽 · 3 수리 · 4 백신<br>냉각 자동 · 1~3 카드 · 1 / Enter 다음<br>F 배속 · M 음소거<br>Space / P / Esc 일시정지 · R 재시작(일시정지·결과)</p>' +
         (dev ? '<button class="plate btn sm" data-act="debug" aria-pressed="' + this.debug + '"><span>디버그 F3</span></button>' : '') +
         '<footer><p>진행 중인 판 · 기록 · 데이터 칩 · 영구 강화 삭제</p>' + this._btn('reset', '기록 초기화', '', 'sm') + '</footer></dialog>');
       this.root.appendChild(box);
@@ -500,6 +500,12 @@
       box.showModal();
     }
 
+    _autoMain() {
+      const a = this.sim && this.sim.autoMain || { on: true, reserve: 100 };
+      const box = this.dialog = el('<dialog class="settings plate auto-main" aria-label="주포 자동 구매"><header><h1>주포 자동 구매</h1>' + this._btn('close', '닫기', '', 'sm') + '</header><p>자동 구매</p><div>' + [['on', '켜기'], ['off', '끄기']].map(([id, label]) => '<button class="plate btn sm" data-act="autoSet" data-id="' + id + '" aria-pressed="' + (a.on === (id === 'on')) + '">' + '<span>' + label + '</span></button>').join('') + '</div><p>남길 골드</p><div>' + [0, 100, 300, 500].map(n => '<button class="plate btn sm" data-act="autoSet" data-id="' + n + '" aria-pressed="' + (a.reserve === n) + '">' + '<span>' + n + '</span></button>').join('') + '</div></dialog>');
+      this.root.appendChild(box); box.onclose = () => { this.dialog = null; box.remove(); }; box.showModal();
+    }
+
     _recipes() {
       const sim = this.name === 'pause' ? this.sim : null;
       const rows = PG.WEAPONS.filter(w => w.kind === 'evo').map(w => {
@@ -507,8 +513,18 @@
         return '<li><div>' + parts + '</div><b class="recipe-result">→ <img alt="" ' + this._art(w.id) + '>' + w.name + '</b></li>';
       }).join('');
       const sy = sim && typeof sim.synergy === 'function' ? sim.synergy() : [];
-      const families = [['blast', '폭발'], ['cold', '냉기'], ['volt', '전기'], ['pierce', '관통'], ['swarm', '군체']].map(([id, name]) => { const n = (sy.find(s => s.id === id) || {}).n || 0; return '<span>' + name + ' <b>' + n + '</b> <i' + (n >= 2 ? ' class="on"' : '') + '>2</i><i' + (n >= 4 ? ' class="on"' : '') + '>4</i></span>'; }).join('');
-      const box = this.dialog = el('<dialog class="settings recipes" aria-label="무기 조합"><header><h1>무기 조합</h1>' + this._btn('close', '닫기', '', 'sm') + '</header><p class="recipe-synergy">시너지 · 같은 계열 2개 / 4개 ' + families + '</p><ul class="recipe-list">' + rows + '</ul></dialog>');
+      const effects = [
+        ['blast', '폭발', '폭발에 맞은 적이 충돌하면 추가 피해', '폭발 처치 시 추가 폭발'],
+        ['cold', '냉기', '언 적이 부딪히면 얼음 파쇄', '파쇄한 자리에 냉기 지대'],
+        ['volt', '전기', '표식이 이어지며 추가 피해', '표식 여섯이 모이면 번개'],
+        ['pierce', '관통', '탄이 관통할수록 피해 증가', '세 번 관통하면 도탄'],
+        ['swarm', '군체', '드론 추가 · 군체 한도 증가', '군체가 같은 적을 집중 공격']
+      ];
+      const families = effects.map(([id, name, two, four]) => {
+        const n = (sy.find(s => s.id === id) || {}).n || 0, target = n < 2 ? 2 : 4;
+        return '<span>' + name + ' ' + Math.min(n, target) + '/' + target + ' · ' + (n >= 4 ? '다 모음' : (target - n) + '개 더 모으면 ' + (target === 2 ? two : four)) + '</span>';
+      }).join('');
+      const box = this.dialog = el('<dialog class="settings recipes" aria-label="무기 조합"><header><h1>무기 조합</h1>' + this._btn('close', '닫기', '', 'sm') + '</header><section class="recipe-synergy"><b>같은 계열</b>' + families + '</section><ul class="recipe-list">' + rows + '</ul></dialog>');
       this.root.appendChild(box);
       box.onclose = () => { this.dialog = null; box.remove(); };
       box.showModal();
@@ -516,26 +532,25 @@
 
     _end(wave) { return Math.min(PG.WAVES.length, (Math.floor(wave / PG.STAGE_LEN) + 1) * PG.STAGE_LEN); } // 이 웨이브가 든 스테이지의 마지막 웨이브
     _choice(d) {
-      const c = d.sim.choice, st = PG.stage(c.from - 1), g = v => '<b class="num">' + num(v) + '</b>', li = (k, v, cls) => '<li' + (cls ? ' class="' + cls + '"' : '') + '><span>' + k + '</span><em>' + v + '</em></li>';
-      const skin = c.skin && PG.CORE_SKINS[c.skin.level];
-      const reward = skin ? '<i class="skin-color" style="background:' + skin.color + '"></i>코어 색 해금' : '이번 판 종료';
-      const hasPreview = typeof d.sim.rewardPreview === 'function', preview = hasPreview ? d.sim.rewardPreview(c.to) : null;
-      const values = preview ? Object.values(preview) : [], low = values.length ? Math.min(...values) : c.moreChips, high = values.length ? Math.max(...values) : c.moreChips;
-      const more = hasPreview && !values.length ? '확인 전' : '+' + g(low) + (low !== high ? '~' + g(high) : '');
-      this._choiceWave = c.from - 1;
-      const r = this._choiceGrade = typeof d.sim.gradeReport === 'function' ? d.sim.gradeReport() : null;
-      const grade = r ? '<button type="button" class="choice-grade" data-act="choiceGrade" data-grade="' + r.grade + '" aria-label="등급 상세 보기"><b class="grade-stamp">' + r.grade + '</b><span>점수 ' + (r.score == null ? '기록 없음' : Math.round(r.score * 10) / 10) + ' · 칩 ×' + r.multiplier + (r.chips && r.chips.firstS ? ' · 첫 S +' + num(r.chips.firstS) : '') + (r.reason ? '<br>' + r.reason : '') + '</span></button>' : '';
-      return el('<div class="scr s-choice"><div class="rack"><h1>' + (c.from - 1 > PG.MAIN_WAVES ? '웨이브 ' + (c.from - 1) : '스테이지 ' + (c.stage - 1)) + ' 돌파</h1>' + grade + '<p class="ch-g"><span class="gi">' + I.chip + '</span><span>데이터 칩 ' + g(c.chips) + (PG.Save.temporary ? ' · 이 창에서만 사용' : ' · 계속해도 전부 보관') + '</span></p><div class="ch">' +
-        '<button type="button" class="plate ch-b go" data-act="advance" data-focus><kbd>1</kbd><strong>계속하기</strong><span class="ch-s">' + (c.endless ? '무한 ' : '스테이지 ' + c.stage + ' · ') + st.name + ' · ' + c.from + '~' + c.to + '웨이브</span><span class="ch-r">' + st.say + '</span><ul>' +
-          li('돌파 시 데이터 칩', more, 'up') + li('코어 회복', Math.round(c.heal * 100) + '%') + '</ul></button>' +
-        '<button type="button" class="plate ch-b" data-act="retreat"><kbd>2</kbd><strong>귀환하기</strong><span class="ch-s">' + reward + '</span><ul>' + li('데이터 칩', g(c.chips) + (PG.Save.temporary ? ' 임시' : ' 보관')) + li('기록', '방어 성공') + '</ul></button></div></div></div>');
+      const c = d.sim.choice, skin = c.skin && PG.CORE_SKINS[c.skin.level];
+      const r = typeof d.sim.gradeReport === 'function' ? d.sim.gradeReport() : null;
+      const labels = { hp: '체력', time: '시간', combo: '연속 처치', repair: '수리' };
+      const rows = Object.keys(labels).map(id => {
+        const item = r && r.items && r.items[id];
+        return '<li><span>' + labels[id] + '</span><b>' + (item && item.score != null ? Math.round(item.score * 10) / 10 + ' / ' + item.max : '기록 없음') + '</b></li>';
+      }).join('');
+      return el('<div class="scr s-choice"><div class="rack"><h1>' + (c.from - 1 > PG.MAIN_WAVES ? '웨이브 ' + (c.from - 1) : '스테이지 ' + (c.stage - 1)) + ' 돌파</h1>' +
+        '<div class="choice-grade" data-grade="' + (r ? r.grade : '') + '"><b class="grade-stamp">' + (r ? r.grade : '—') + '</b></div><ul class="choice-scores">' + rows + '</ul>' +
+        '<p class="ch-g">받은 칩 ' + num(c.chips) + (skin ? ' · <i class="skin-color" style="background:' + skin.color + '"></i> 새 코어 색' : '') + '</p>' +
+        '<button type="button" class="plate ch-b go" data-act="advance" data-focus><kbd>1</kbd><strong>다음</strong></button></div></div>');
     }
 
     _cards(d) {
       this._cardAt = performance.now(); this._picked = false; this._cardSim = d.sim;
       const row = d.sim && d.sim.shop && d.sim.shop().find(r => r.id === 'reroll');
       const none = row && row.why === 'none';
-      const reroll = row ? '<div class="reroll"><span>' + num(d.sim.gold) + ' 골드</span><button class="plate trade" data-act="trade" data-id="reroll"' + (row.ok ? '' : ' disabled') + '><strong>' + (none ? '바꿀 카드 없음' : row.name + ' · ' + num(row.cost) + ' 골드') + '</strong></button></div>' : '';
+      const extras = (d.sim && d.sim.shop ? d.sim.shop() : []).filter(r => ['ward', 'max_hp'].includes(r.id)).map(r => '<button class="plate trade" data-act="trade" data-id="' + r.id + '"' + (r.ok ? '' : ' disabled') + '><strong>' + (r.id === 'ward' ? '<span class="ward-when">다음 웨이브 </span>보호막 15%' : '최대 체력 +10%') + '<span class="extra-cost"><i> · </i>' + num(r.cost) + ' 골드</span></strong></button>').join('');
+      const reroll = row ? '<div class="reroll"><span>' + num(d.sim.gold) + ' 골드</span><button class="plate trade" data-act="trade" data-id="reroll"' + (row.ok ? '' : ' disabled') + '><strong>' + (none ? '바꿀 카드 없음' : row.name + ' · ' + num(row.cost) + ' 골드') + '</strong></button>' + extras + '</div>' : '';
       const offer = d.offer || [], w = d.sim ? d.sim.wave : -1, next = PG.WAVES[w + 1];
       const picks = d.sim ? d.sim.picks : 0, extended = d.sim && typeof d.sim.dropRate === 'function';
       const level = extended ? picks : Math.min(picks, PG.POWER.length - 1), pn = extended ? level + 1 : Math.min(level + 1, PG.POWER.length - 1), pw = PG.POWER[pn];
@@ -562,6 +577,8 @@
     _face(id, sim) {
       const c = PG.card(id) || { id, kind: 'eco', name: id, desc: '', stat: '' }, own = sim && sim.arm ? sim.arm(id) : null, nm = w => PG.weapon(w).name;
       const f = { kind: c.kind, name: c.name, desc: c.brief || c.desc, detail: c.desc, stat: c.stat, top: c.main ? '주포 강화' : PG.CARD_KIND[c.kind], line: c.briefStat || c.stat };
+      if (id === 'hotfix') { f.desc = '발열 0 · 방화벽 충전 -3초'; f.detail = '즉시 냉각 · 이번 판 발열 없음 · 방화벽 충전 -3초'; f.line = f.stat = '공격 +20% · 다른 재사용 -30%'; }
+      if (id === 'load_balancer') { f.desc = '과열 1회 방지 · 방화벽 충전 -2.5초'; f.detail = '웨이브당 과열 1회 방지 · 방화벽 충전 -2.5초'; f.line = f.stat = '발열 -60% · 다른 재사용 -25%'; }
       if (c.vaccine) {
         const v = PG.VACCINE, pct = n => Math.round(n * 100);
         const lines = { vac_capsule: v.capsuleEvery + '초마다 · 최대 ' + v.capsuleCount + '마리',
@@ -709,13 +726,14 @@
       const bought = sim.bought ? sim.bought.main_up : 0;
       if (level !== c.level || bought !== c.mainUp) {
         c.level = level; c.mainUp = bought;
-        e.level.textContent = '화력 ' + level + '단계' + (bought && typeof sim.dropRate !== 'function' ? ' · 주포 +' + Math.round(bought * PG.SHOP.damage * 100) + '%' : '');
+        e.level.textContent = '화력 ' + level + '단계 · 주포 Lv.' + (bought || 0);
       }
       const g = Math.floor(sim.gold), full = sim.core.hp >= sim.core.maxHp;
       if (sim.shop && (sim.wave !== c.shopWave || g !== c.gold || full !== c.full || c.closed !== !!sim.outroT || c.state !== sim.state)) {
         c.shopWave = sim.wave; c.full = full; c.closed = !!sim.outroT; c.state = sim.state; this._shop(sim);
       }
       this._vaccine(sim);
+      this.e.shop.hidden = this.name !== 'fight' || !!(sim.autoMain && sim.autoMain.on);
       if (g !== c.gold) {
         if (c.gold >= 0 && g > c.gold) { this._gain(g - c.gold, now); this._an(e.gold, 'pop', K.gain, 240); }
         c.gold = g; e.gold.textContent = num(g);
@@ -770,24 +788,19 @@
       const act = this.name === 'fight' && sim.state === 'fight' && !c.dead;
       c.uRep = act && hf < .5; c.uFire = act && hf < .3; c.uCool = act && (hot || sim.heat > PG.HEAT.max * .75);
       for (let i = 0; i < this.oc.length; i++) this._ocRow(this.oc[i], sim.oc[this.oc[i].id], sim, now);
+      if (sim.repairInfo) { const r = sim.repairInfo(), o = byId(this.oc, 'repair'); o.n.textContent = '수리'; o.s.textContent = r.ok ? (r.mode === 'free' ? '무료' : num(r.cost) + ' 골드') : r.why === 'full' ? '체력 최대' : r.why === 'gold' ? num(r.cost) + ' 골드 부족' : '사용 불가'; o.w.dataset.st = r.ok ? 'ready' : 'cd'; o.b.disabled = !r.ok; }
+      if (sim.oc.firewall && Number.isFinite(sim.oc.firewall.charges)) { const f = sim.oc.firewall, o = byId(this.oc, 'firewall'); o.s.textContent = '●'.repeat(f.charges) + '○'.repeat(Math.max(0, f.maxCharges - f.charges)); }
       if (sim.cards.length !== c.cards) this._patches(sim.cards);
       const ak = (sim.arms || []).map(t => t.id + t.lv).join(); if (ak !== c.arms) { c.arms = ak; this._arms(sim.arms || []); }
       this._armDebuffs(sim);
     }
     _vaccine(sim) {
-      const panel = this.e.vaccine, available = this.name === 'fight' && sim.vaccinePatch && typeof sim.useVaccine === 'function';
-      panel.hidden = !available; if (!available) return;
-      const state = sim.vaccinePatch, boss = !!(sim.boss || PG.WAVES[sim.wave] && PG.WAVES[sim.wave].boss);
-      const key = [state.count, state.bought, sim.gold, sim.wave, sim.state, !!sim.outroT, !!sim.clearT, boss].join('|');
-      if (this.c.vaccine === key) return;
-      this.c.vaccine = key;
-      const row = sim.shop().find(r => r.id === 'vaccine');
-      const use = panel.querySelector('.vaccine-use'), buy = panel.querySelector('.vaccine-buy');
-      panel.classList.toggle('boss', boss);
-      use.querySelector('span').textContent = '남은 ' + num(state.count);
-      use.disabled = typeof sim.vaccineInfo === 'function' ? !sim.vaccineInfo().canUse : state.count <= 0 || sim.state !== 'fight' || !!sim.outroT;
-      buy.querySelector('span').textContent = row ? num(row.cost) + ' 골드' : '구매 불가';
-      buy.disabled = !row || !row.ok;
+      const panel = this.e.vaccine, button = panel.querySelector('.vaccine-use');
+      panel.hidden = this.name !== 'fight';
+      if (!sim.vaccineAction) { button.disabled = true; return; }
+      const v = sim.vaccineAction(), boss = !!(sim.boss || PG.WAVES[sim.wave] && PG.WAVES[sim.wave].boss);
+      button.querySelector('small').textContent = v.mode === 'use' ? '남은 ' + v.count : num(v.cost) + ' 골드';
+      button.disabled = !v.ok; panel.classList.toggle('boss', boss); panel.classList.toggle('dim', !boss && !v.count);
     }
     _shop(sim) {
       const buttons = this.e.shop.children, rows = sim.shop();
@@ -826,6 +839,7 @@
       if (g.hold > 0) { g.hold -= dt; return; }
       g.v = Math.max(v, g.v - (.08 + (g.v - v) * 3.4) * dt);
     }
+    autoCooling() { this.e.heat.classList.add('auto-cooling'); this._later(() => this.e.heat.classList.remove('auto-cooling'), 1200); }
     _heat(f, hot) {
       const c = this.c, e = this.e; c.heat = this._bar(e.heatF, hot ? 0 : 1 - f, c.heat); // 열화상 띠는 그대로 두고 덮개를 걷는다
       if (hot !== c.hot) { if (c.hot) this._stripOff(); c.hot = hot; e.heat.classList.toggle('hot', hot); }
@@ -977,6 +991,7 @@
         case 'overheatEnd': this._stripOff(); this._an(e.heatV, 'pop', K.pop, 300); break;
         case 'bossPhase': this._an(e.bfx, 'flash', K.flash, 450); this._an(e.wave, 'jolt', K.jolt, 340, 'linear'); this._an(e.wp, 'pop', K.pop, 420); break;
         case 'gold': if (ev.amount >= 50) this._an(e.goldI, 'pop', K.bigpop, 520); break;
+        case 'waveGrade': if (PG.GradeStamp) PG.GradeStamp.show(this.root, ev, this._on('flash')); break;
       }
     }
     _deny(o, why) {
