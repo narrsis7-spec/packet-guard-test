@@ -53,7 +53,6 @@
     return '무한 파수꾼 ' + (1 + Math.floor((best - 25) / 5));
   };
 
-  // ── 정예 둘: 되살아남(back만큼의 체력으로 한 번 일어남), 분열(part만큼의 체력을 지닌 둘) ──
   PG.ELITE.revive = { name: '되살아나는 정예', speed: 1.1, hp: 1, gold: 2, boom: 1.2, shield: 0, back: 0.5, down: 1.1 };
   PG.ELITE.split = { name: '분열 정예', speed: 1, hp: 1.4, gold: 2, boom: 1.2, shield: 0, part: 0.4 };
   var P = PG.Sim.prototype, TAU = Math.PI * 2, dieFoe = P._dieFoe;
@@ -73,7 +72,6 @@
     }
   };
 
-  // ── 점수: 막아 낸 웨이브가 가장 크고, 처치와 연속 처치가 더해진다 ──
   P.score = function () { return (this.wave + (this.state === 'won' || this.state === 'choice' ? 1 : 0)) * 1000 + this.kills * 10 + this.maxCombo * 20; };
 
 

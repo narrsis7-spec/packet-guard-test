@@ -67,7 +67,7 @@
     if (!Object.hasOwn(data, '_hardwareRevivesUsed')) data._hardwareRevivesUsed = 0;
     if (!Object.hasOwn(data, '_freeRerolls')) { data._freeRerolls = 0; data._freeRerollsUsed = 0; }
     if (!Object.hasOwn(data, '_freeRerollsGranted')) data._freeRerollsGranted = data._freeRerolls + data._freeRerollsUsed;
-    if (!Object.hasOwn(data, '_vaccineGranted')) data._vaccineGranted = 0;
+    if (!Object.hasOwn(data, '_vaccineGranted')) data._vaccineGranted = data.legacyHardware ? 0 : Math.floor(PG.Hardware.effect('vaccine', data.hw.vaccine));
     if (!data.vaccinePatch) data.vaccinePatch = { count: 0 };
     var patch = data.vaccinePatch;
     if (patch.count == null) patch.count = 0;

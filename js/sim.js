@@ -50,9 +50,10 @@
     this.vaccines = []; this.vaccineState = { capsule: 0, vcore: 0, redbear: 0, mark: 0, markLeft: 0, markAngle: 0, shield: 0, shots: [], blocked: 0, immune: {} };
     this.vaccinePatch = { count: 0, lastGainWave: -1, rollIndex: 0, cooldownUntil: 0, gained: 0, used: 0, reasons: {}, supplyWave: -1 };
     if (!this.legacyHardware && PG.Hardware) this.vaccinePatch.count = Math.floor(PG.Hardware.effect('vaccine', this.hw.vaccine));
+    this.vaccinePatch.gained = this.vaccinePatch.count;
     this._hardwareRevivesUsed = 0;
     this._freeRerolls = this.legacyHardware ? 0 : Math.floor(this.hw.reroll || 0); this._freeRerollsUsed = 0; this._freeRerollsGranted = this._freeRerolls;
-    this._vaccineGranted = this.legacyHardware ? 0 : Math.floor(this.hw.vaccine || 0);
+    this._vaccineGranted = this.vaccinePatch.count;
     this.signatureDB = Object.assign({}, opt.signatureDB); this._signatureEarned = {};
     this.signatureRun = this.seed + ':' + Math.max(0, Math.floor(opt.runSerial || 0));
     this.heat = 0; this.overheat = 0;
@@ -1486,7 +1487,6 @@
     var B = PG.BOSS, b = e.b, ph = B.phases[e.phase], sp = e.def.speed * e.slow, i, c, x, y, r, k;
     e.bossT += DT;
     var rage = e.rage = 1 + clamp((e.bossT - (this.diff === 'extreme' && this.wave < 15 ? 55 : B.rageAt)) / B.rageRamp, 0, 3); // 오래 끌면 공격이 점점 잦고 아파진다
-    // 암호 블록 돌리기
     for (i = 0; i < this.enemies.length; i++) {
       c = this.enemies[i];
       if (c.type !== 'cipher' || c.dead) continue;
@@ -1501,7 +1501,6 @@
       this._coreHit(e.dmg * rage, -ux * this.core.r, -uy * this.core.r, e.type);
       b.vx = -ux * 300; b.vy = -uy * 300; e.bite = 1.2; e.dash = 0; e.recoil = 0.9;
     }
-    // 움직임
     if (e.dash > 0) { e.dash -= dt; this._steer(e, ux * B.dashSpeed * e.slow, uy * B.dashSpeed * e.slow, 2600); }
     else if (e.recoil > 0) { e.recoil -= dt; this._steer(e, 0, 0, 260); }
     else if (e.atk) { k = e.atk === 'dash' ? -70 : 0; this._steer(e, ux * k, uy * k, 500); }

@@ -233,7 +233,7 @@
     pause: function () { if (mode === 'fight' && sim.state === 'fight') { mode = 'pause'; var saved = saveRun(); ui.screen('pause', { save: save, sim: sim }); if (!saved) ui.saveError('저장 실패 · 공간과 권한 확인 후 다시 일시정지'); audio.play('click'); audio.hold(true); } },
     resume: function () { if (mode === 'pause') { mode = 'fight'; ui.screen('fight', {}); say.on = false; if (say.left > 0 && !say.mark) show(); audio.play('click'); audio.hold(false); last = performance.now(); } },
     restart: function () { openRun(false, false); },
-    quit: function () { if (bank() === false) return ui.saveError('데이터 칩 정산 실패'); home(); },
+    quit: function () { if (!window.confirm('진행 중인 판을 끝내고 그만두기?')) return; if (bank() === false) return ui.saveError('데이터 칩 정산 실패'); home(); },
     home: function () { if (sim && !ended) saveRun(); if (mode === 'upgrades' && back === 'result') { back = 'title'; } home(); },
     upgrades: function () { back = mode; PG.Save.store(save); save.offlineChips = 0; mode = 'upgrades'; ui.screen('upgrades', { save: save }); audio.play('click'); },
     buy: function (id) { var ok = PG.Hardware.buy(save, id); audio.play(ok ? 'buy' : 'deny'); if (ok) { if (id === 'cooling') changedCooling(); ui.screen('upgrades', { save: save, bought: id }); } return ok; },

@@ -377,6 +377,13 @@
 .pg-ui[data-lay=port] .reroll > span { display: block; position: absolute; right: 5px; bottom: 100%; font-size: 12px; line-height: 1; }
 .pg-ui .oc[data-oc=repair].now .tx small { visibility: visible; }
 .pg-ui .oc[data-oc=repair].now .nowt { top: 3px; right: 3px; left: auto; bottom: auto; translate: none; }
+.pg-ui .oc-help li { grid-template-columns: .3rem auto 1fr; }
+.pg-ui .oc-help b { white-space: nowrap; }
+.pg-ui .oc-help img { width: .28rem; height: .28rem; object-fit: contain; }
+.pg-ui[data-lay=land] .oc[data-oc=firewall].now .tx small { visibility: visible; }
+.pg-ui[data-lay=land] .oc[data-oc=firewall].now .nowt { top: 3px; right: 3px; left: auto; bottom: auto; translate: none; }
+.pg-ui[data-lay=land] .oc[data-oc=firewall].now .oc-b { padding-top: 4px; padding-bottom: 9px; gap: 0; }
+.pg-ui[data-lay=land] .oc[data-oc=firewall].now .sw { width: 32px; align-self: flex-start; margin-left: 9px; }
 
 /* 전투 단추가 다섯일 때(자동으로 켜 둔 것이 없을 때)만. 넷일 때의 자리는 그대로다 */
 .pg-ui[data-lay=wide] .ocs:not(:has(> .oc[hidden])) {
@@ -395,3 +402,8 @@
 
 .pg-ui .vaccine-message.detonation { position: fixed; left: 50%; top: calc(50% - 110px); right: auto; bottom: auto; transform: translateX(-50%); z-index: 20; font-size: max(16px, .24rem); }
 .pg-ui[data-lay=land] .ocs:not(:has(> .oc[hidden])) .vaccine-panel { left: calc(var(--sl) + .08rem); right: auto; bottom: calc(var(--sb) + 2 * var(--ob) + .3rem); }
+.pg-ui .b-pt .pts { width: 100%; height: max(.57rem, 44px); overflow: hidden; }
+.pg-ui[data-lay=port] .b-pt { width: calc(100% - max(3.5rem, 204px)); }
+.pg-ui[data-lay=land] .b-pt .pts { height: calc(2 * max(.57rem, 44px) + .05rem); max-height: none; }
+.pg-ui[data-lay=land] .pg-bot:not(:has(.oc[hidden])) .b-pt .pts { max-height: max(.57rem, 44px); }
+.pg-ui .b-pt .pts .pt-more { cursor: pointer; display: grid; place-items: center; color: #fff; font-size: max(.18rem, 12px); font-weight: 700; }

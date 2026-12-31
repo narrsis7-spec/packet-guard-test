@@ -49,7 +49,7 @@
     var p = this.vaccinePatch, c = this.core, reason = '', self = this;
     if (!p.count || this.state !== 'fight' || this.outroT > 0 || this.clearT > 0 || this.oc.firewall.on > 0 || this.graceT > 0 || this.time < p.cooldownUntil) return false;
     if (c.hp <= c.maxHp * V.criticalHp && c.hitT <= V.hitWindow) reason = 'hit';
-    else if (c.hp <= c.maxHp * V.dangerHp && this.boss && this.boss.debuffs && this.boss.debuffs.length) reason = 'debuff';
+    else if (c.hp <= c.maxHp * V.dangerHp && this.boss && this.boss.debuffs && this.boss.debuffs.length && !(this.has.vac_vcore && this.vaccineState.vcore <= DT)) reason = 'debuff';
     else if (c.hp <= c.maxHp * V.dangerHp && this.enemies.filter(function (e) { return !e.dead && !e.hidden && !e.def.block && !e.own && Math.hypot(e.b.x, e.b.y) <= V.crowdRange; }).length >= V.crowdCount) reason = 'crowd';
     if (!reason) return false;
     var debuffs = this.boss && this.boss.debuffs || [], shots = 0, enemies = 0;
@@ -62,7 +62,7 @@
       if (!e.elite && e.def.mass < 8) { e.hp = 0; e.dead = true; e.killBy = 'vaccine'; e.crit = false; self._dead.push(e); }
       else {
         e.hp -= e.maxHp * V.damage;
-        if (e.hp <= 0) { e.hp = 0; e.dead = true; e.killBy = 'vaccine'; e.crit = false; self._dead.push(e); }
+        if (e.hp <= 1e-9) { e.hp = 0; e.dead = true; e.killBy = 'vaccine'; e.crit = false; self._dead.push(e); }
         else { e.frozen = Math.max(e.frozen || 0, V.freeze); self._ev({ t: 'freeze', x: e.b.x, y: e.b.y, r: e.b.r, id: e.id, dur: V.freeze }); }
       }
     });

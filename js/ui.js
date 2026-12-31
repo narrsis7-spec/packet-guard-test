@@ -231,6 +231,8 @@
         return { id: o.id, name: o.name, w, b: g('.oc-b'), g: g('.gz i'), n: g('strong'), s: g('small'), fx: g('.fx'), beat: g('.beat'), why: g('.why'), chain: g('.chain'), st: 'ready', q: -1, txt: '', gl: 0, now: false, weak: false };
       });
       this._reset();
+      this._patchResize = new ResizeObserver(() => { if (this.sim && this.c.cards >= 0) this._patches(this.sim.cards); });
+      this._patchResize.observe(this.e.pts);
     }
     _reset() { // 새 판이면 지난 값을 비운다
       const c = this.c = { diff: '', gold: -1, wave: -1, rem: -1, wb: -1, bmode: -1, dead: false, bp: -1, bphase: -1, bf: -1, bg: -1, combo: -1, cg: null, tier: -1, ct: -1, hp: -1, max: -1, hf: -1, hg: -1, hs: '', shield: null, heat: -1, heatTxt: '', hot: null, cards: -1, floatAt: -1e9, floatSum: 0 };
@@ -503,7 +505,8 @@
       this.cur = make.call(this, data); this.layer.appendChild(this.cur); this.refreshKeys();
       if (name === 'upgrades') this._upFill(true);
       const f = this.cur.querySelector('[data-focus]'); if (f && D.hasFocus()) f.focus({ preventScroll: true }); // 다른 쪽에 끼워 넣은 창에서는 누르기 전에 초점을 뺏지 않는다
-      if (name === 'result') { this._count(); if (data.won && data.gradeReport) this._gradeReport(data.gradeReport, data.saveFailed, data.wave); }
+      if (name === 'choice' && data.sim && typeof data.sim.gradeReport === 'function') this._seenGrade = data.sim.gradeReport();
+      if (name === 'result') { this._count(); if (data.won && data.gradeReport && data.gradeReport !== this._seenGrade) this._gradeReport(data.gradeReport, data.saveFailed, data.wave); }
     }
     _btn(act, label, hint, cls, focus) {
       return '<button type="button" class="plate btn ' + (cls || '') + '" data-act="' + act + '"' + (focus ? ' data-focus' : '') + '><span class="bl">' + label + '</span>' + (hint || act === 'start' && this.name === 'title' ? '<span class="bh">' + (hint || '') + '</span>' : '') + '</button>';
@@ -564,7 +567,7 @@
         this._btn('quit', '그만두기', PG.Save.temporary ? '이 창에서만 사용' : '') +
         this._btn('settings', '설정') +
         '<div class="pause-more">' + this._btn('recipes', '무기 조합') + (PG.Slots ? this._btn('slots', '저장') : '') + '</div>' +
-        '<ul class="oc-help">' + PG.OVERCLOCKS.map(o => '<li data-oc="' + o.id + '">' + I[o.id] + '<b>' + (d.sim && d.sim.ocAuto && d.sim.ocAuto(o.id) ? '자동 ' : '') + o.name + '</b><span>' + (d.sim && d.sim.ocText ? d.sim.ocText(o.id) : o.desc) + '</span></li>').join('') + '</ul></div></div>');
+        '<ul class="oc-help">' + PG.OVERCLOCKS.map(o => '<li data-oc="' + o.id + '">' + I[o.id] + '<b>' + (d.sim && d.sim.ocAuto && d.sim.ocAuto(o.id) ? '자동 ' : '') + o.name + '</b><span>' + (d.sim && d.sim.ocText ? d.sim.ocText(o.id) : o.desc) + '</span></li>').join('') + '<li data-oc="vaccine"><img alt="" ' + this._art('vaccine_patch') + '><b>백신</b></li></ul></div></div>');
     }
 
     _settings() {
@@ -1044,11 +1047,15 @@
     }
     _vaccine(sim) {
       const panel = this.e.vaccine, indicator = panel.querySelector('.vaccine-use');
-      panel.hidden = this.name !== 'fight';
+      const hidden = this.name !== 'fight';
+      if (panel.hidden !== hidden) panel.hidden = hidden;
       const count = sim.vaccinePatch ? sim.vaccinePatch.count : 0;
-      indicator.querySelector('small').textContent = count;
-      indicator.setAttribute('aria-label', '백신 ' + count);
-      panel.classList.toggle('dim', !count);
+      if (this.c.vaccineCount !== count) {
+        this.c.vaccineCount = count;
+        indicator.querySelector('small').textContent = count;
+        indicator.setAttribute('aria-label', '백신 ' + count);
+        panel.classList.toggle('dim', !count);
+      }
     }
     _shop(sim) {
       const buttons = this.e.shop.children, rows = sim.shop();
@@ -1148,12 +1155,24 @@
       e.ptN.textContent = cards.length; e.pts.classList.toggle('many', cards.length > 7);
       if (this._tipFor && e.pts.contains(this._tipFor)) this._tip(null); // 가리키던 그림이 새로 그려진다
       e.pts.textContent = '';
-      cards.forEach((id, i) => {
+      const style = getComputedStyle(e.pts), size = Math.max(parseFloat(getComputedStyle(D.documentElement).fontSize) * .57, 44), gap = parseFloat(style.columnGap) || 0;
+      const columns = Math.max(1, Math.floor((e.pts.clientWidth + gap) / (size + gap)));
+      const rows = this.lay === 'land' ? Math.max(1, Math.floor((e.pts.clientHeight + gap) / (size + gap))) : 1;
+      const capacity = columns * rows, step = cards.length > capacity ? Math.max(1, capacity - 1) : cards.length;
+      if (had !== cards.length || (c.ptFrom || 0) >= cards.length) c.ptFrom = 0;
+      const from = step < cards.length ? c.ptFrom : 0, page = cards.slice(from, from + step), left = cards.length - page.length;
+      page.forEach((id, i) => {
         const k = byId(PG.CARDS, id) || { kind: 'eco', name: id };
         const n = el('<span class="pt k-' + k.kind + '" data-grade="' + k.tier + '" data-tip="card:' + id + '" data-id="' + id + '" tabindex="0" role="img" aria-label="' + rank(k) + ' ' + k.name + '"><img alt="" draggable="false" ' + this._art(id) + '></span>');
         if (id === 'backup_bot' && this.sim && this.sim.revived) n.classList.add('used');
-        e.pts.appendChild(n); if (had >= 0 && i >= had) this._an(n, 'drop', K.drop, 420, 'ease-out', { delay: 180, fill: 'backwards' });
+        e.pts.appendChild(n); if (had >= 0 && from + i >= had) this._an(n, 'drop', K.drop, 420, 'ease-out', { delay: 180, fill: 'backwards' });
       });
+      if (!left) return;
+      const more = el('<span class="pt pt-more" role="button" tabindex="0" aria-label="다른 패치 ' + left + '개">+' + left + '</span>');
+      const next = () => { c.ptFrom = from + step; this._patches(cards); };
+      more.addEventListener('click', next);
+      more.addEventListener('keydown', ev => { if (ev.key !== 'Enter') return; ev.preventDefault(); ev.stopPropagation(); next(); e.pts.lastElementChild.focus(); });
+      e.pts.appendChild(more);
     }
     _info(f, now) {
       if (f.muted !== undefined) this._setMuted(!!f.muted);
