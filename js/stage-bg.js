@@ -261,12 +261,13 @@
   Stage.prototype.want = function (sim) {
     var i = Stage.of(sim.wave);
     if (sim.boss) return Stage.key(i, true);
-    if (this.downWave === sim.wave) return this.downT > 2.1 && sim.state === 'cards' ? Stage.key(i + 1, false) : Stage.key(i, true);
+    if (this.downWave === sim.wave) return this.downT > 2.1 && (sim.state === 'cards' || sim.state === 'between') ? Stage.key(i + 1, false) : Stage.key(i, true);
+    if (sim.state === 'cards' || sim.state === 'between') i = Stage.of(sim.wave + 1); // 웨이브 사이에 이어 한 판
     return Stage.key(i, false);
   };
   // 곧 쓸 방을 미리 구워 둔다
   Stage.prototype.soon = function (sim) {
-    var i = Stage.of(sim.wave), w = PG.WAVES && PG.WAVES[sim.wave];
+    var i = Stage.of(sim.wave), w = sim.waveDef();
     if (this.b) return this.b;
     if (sim.boss || this.downWave === sim.wave) return Stage.key(i + 1, false);
     return w && w.boss || sim.wave % 5 >= 3 ? Stage.key(i, true) : null;

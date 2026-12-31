@@ -296,7 +296,7 @@
     // 층 2는 빛을 더하기만 해서 그리는 순서가 상관없다. 많이 쓰는 종류는 따로 모아 짧은 셰이더로 그린다(내장 그래픽에서 층 그리기가 훨씬 가볍다)
     this._solo = SOLO.map(function () { return new List(1024); });
     this._shock = new Float32Array(32); this._shockA = new Float32Array(8); this._ns = 0;
-    this._auto = { step: -1, ms: 0, gpu: 0, bad: 0, good: 0, hold: 0, ban: 0, banLen: 20, last: 0 };
+    this._auto = { step: -1, ms: 0, gpu: 0, bad: 0, good: 0, hold: 0, ban: 0, banLen: 20, longFrame: false };
     this._upload = new Float32Array(8192 * FL);
     var gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
     if (!gl) throw new Error('이 브라우저는 WebGL2를 지원하지 않습니다');
@@ -438,7 +438,7 @@
       this._gc = c.getContext('2d', { willReadFrequently: true });
     }
     // 자주 쓰는 글자는 미리 만들어 전투 중에 멈칫하지 않게 한다
-    var pre = '0123456789+-x×!%.,:/ KMGabcdefghijklmnopqrstuvwyzABCDEFHIJLNOPQRSTUVWXYZ치명타콤보골드막음수리냉각과열해제잠금', i;
+    var pre = '0123456789+-x×!%.,:/ KMGabcdefghijklmnopqrstuvwyzABCDEFHIJLNOPQRSTUVWXYZ치명타콤보골드막음수리냉각과열해제잠금만억조경자', i;
     for (i = 0; i < pre.length; i++) this._glyph(pre[i]);
   };
   P._glyph = function (ch) {
@@ -480,6 +480,7 @@
     if (this.canvas.width !== w) this.canvas.width = w;
     if (this.canvas.height !== h) this.canvas.height = h;
     this._auto.step = -1;
+    this._auto.longFrame = false;
     this._apply();
   };
   // 전장을 놓을 자리(css px)와 그 안에 꼭 들어가야 하는 월드 크기, 바탕 회전. null이면 화면 전체(배율은 PG.viewScale)
@@ -524,7 +525,9 @@
 
   // main이 매 프레임 앞 프레임 길이(ms)를 준다. GPU 시간을 잴 수 있으면 그쪽을 더 믿는다.
   P.frameTime = function (ms) {
-    var a = this._auto; if (!(ms > 0) || ms > 250 || this.lost) return;
+    var a = this._auto, previousLong = a.longFrame;
+    a.longFrame = !this.lost && ms > 250;
+    if (!(ms > 0) || this.lost || (a.longFrame && !previousLong)) return;
     a.ms += (Math.min(ms, 60) - a.ms) * 0.06;
     if (this.quality !== 'auto') return;
     var dt = ms / 1000; a.hold -= dt; a.ban -= dt;

@@ -12,7 +12,9 @@
     CAM_Y: 40,                       // 카메라 중심 y (아래 HUD 자리 때문에 살짝 내린다)
     PHONE_BODY: 1.3,                 // 휴대폰에서 본체·적·탄의 그림만 키우는 배수(맞는 판정은 그대로). 지금 값은 R.body
     DT: 1 / 60, SUBSTEPS: 2,         // 고정 시간 간격
-    SAVE_KEY: 'packet-guard.save.v1'
+    SAVE_KEY: 'packet-guard.save.v3', RUN_KEY: 'packet-guard.run.v3',
+    IMPORT_KEY: 'packet-guard.import.v3', // 파일을 가져오는 동안만 있는 되돌릴 기록
+    LEGACY_SAVE_KEY: 'packet-guard.save.v1', LEGACY_RUN_KEY: 'packet-guard.run.v1'
   };
 
   // PC 창 w x h(css px)에서 월드 1단위가 몇 픽셀인지
@@ -100,10 +102,10 @@
     { id: 'zero_day', briefStat: '대형+40%·장갑무시·블록½',         kind: 'eco', fam: [], tier: 'common', main: true, name: '제로데이 패치',   desc: '큰 적 첫 타 확정 치명타', stat: '보스·무거운 적 피해 +40% · 장갑 무시 · 블록 체력 절반' },
     // 스테이지 2부터(from) 나오는 것. need: 이 가운데 하나를 가져야 나온다, tier: 희귀도, pair: 함께면 좋은 것
     { id: 'swarm_drone',   kind: 'eco', fam: ['swarm'], from: 2, tier: 'rare', weight: 0.7, need: ['proxy_drone'], name: '드론 편대', desc: '드론별로 다른 적 조준', stat: '드론 3대 · 발당 +30%' },
-    { id: 'plasma_turret', kind: 'atk', fam: ['blast'], main: true, from: 2, tier: 'rare', weight: 0.7, need: ['weapon_plasma_shotgun', 'evo_plasma_swarm'], name: '플라즈마 포탑', desc: '주포 명중 지점에 불길 생성', stat: '네 발마다 불길 2초' },
-    { id: 'cryo_loop',     kind: 'def', fam: ['cold'], main: true, from: 2, tier: 'rare', weight: 0.7, need: ['weapon_cryo_cannon', 'evo_shatter_rail'], name: '냉각 순환', desc: '주포와 드론 적중 시 냉기 누적', stat: '냉기 누적 시 빙결' },
+    { id: 'plasma_turret', kind: 'atk', fam: ['blast'], main: true, from: 2, tier: 'rare', weight: 0.7, need: ['weapon_plasma_shotgun', 'awk_plasma_shotgun', 'evo_plasma_swarm'], name: '플라즈마 포탑', desc: '주포 명중 지점에 불길 생성', stat: '네 발마다 불길 2초' },
+    { id: 'cryo_loop',     kind: 'def', fam: ['cold'], main: true, from: 2, tier: 'rare', weight: 0.7, need: ['weapon_cryo_cannon', 'awk_cryo_cannon', 'evo_shatter_rail'], name: '냉각 순환', desc: '주포와 드론 적중 시 냉기 누적', stat: '냉기 누적 시 빙결' },
     { id: 'cryo_line',     kind: 'def', fam: ['cold'], main: true, from: 2, tier: 'rare', weight: 0.7, name: '액체 질소 배관', desc: '주포 치명타 자리에 냉기 누적', stat: '반경 80 · 냉기 35' },
-    { id: 'arc_storm',     kind: 'atk', fam: ['volt'], from: 2, tier: 'rare', weight: 0.7, need: ['weapon_chain_lightning', 'evo_arc_storm', 'evo_arc_laser'], name: '번개 폭주', desc: '번개로 처치 시 추가 번개', stat: '추가 대상 4명' },
+    { id: 'arc_storm',     kind: 'atk', fam: ['volt'], from: 2, tier: 'rare', weight: 0.7, need: ['weapon_chain_lightning', 'awk_chain_lightning', 'evo_arc_storm', 'evo_arc_laser'], name: '번개 폭주', desc: '번개로 처치 시 추가 번개', stat: '추가 대상 4명' },
     { id: 'shockwave',     kind: 'def', fam: ['blast'], from: 2, tier: 'common', name: '충격파',     desc: '처치 지점에 광역 충격파', stat: '8번 처치마다' },
     { id: 'packet_split',  kind: 'atk', fam: ['pierce'], main: true, from: 2, tier: 'rare', weight: 0.7, name: '패킷 분할',  desc: '주포 명중 시 2갈래로 분열', stat: '갈래마다 피해 60%' },
     { id: 'ricochet', brief: '벽 반사 후 가까운 적 추적',      kind: 'atk', fam: ['pierce'], main: true, from: 2, tier: 'common', name: '유도 도탄',  desc: '벽에서 2회 반사 · 가까운 적 추적', stat: '주포 피해 +12% · 튕기면 2배' },
@@ -144,40 +146,64 @@
     { id: 'evo_plasma_swarm', brief: '적 추적 · 폭발 지점 점화',  kind: 'evo', tier: 'evo', from: ['weapon_plasma_shotgun', 'weapon_homing_missile'], sheet: 'evo_plasma_swarm', name: '플라즈마 군집', role: '추적 폭격',       desc: '적 추적 · 폭발 지점에 불길 생성', stat: '미사일 7발 · 불길', up: ['미사일 11발', '불길 범위·지속 증가'] },
     { id: 'evo_arc_laser',     kind: 'evo', tier: 'evo', from: ['weapon_laser', 'weapon_chain_lightning'],       sheet: 'evo_arc_laser',           name: '방전 레이저',   role: '지속·떼 감전',    desc: '주변 적에 연쇄 방전', stat: '비추는 동안 넷에게 방전', up: ['방전 대상 7명', '동시 조준 2명'] },
     { id: 'evo_blade_storm', kind: 'evo', tier: 'evo', from: ['weapon_disc', 'weapon_gatling'], name: '블레이드 스톰', role: '왕복 회전', desc: '원반이 돌며 안팎 절단', stat: '원반 3개 · 2.5초 왕복', up: ['원반 추가', '최대 반경 520'] },
-    { id: 'evo_hunter_mine', brief: '연쇄 추적 · 주포 화력 유지', kind: 'evo', support: true, tier: 'evo', from: ['weapon_mine', 'weapon_homing_missile'], name: '추적 지뢰망', role: '추적 폭파', desc: '적을 쫓는 지뢰 둘 · 연쇄 폭발 · 주포 화력 유지', stat: '2.4초마다 2개 · 최대 24개', up: ['지뢰 3개 설치', '추적 범위 확대'] },
+    { id: 'evo_hunter_mine', brief: '연쇄 추적 · 주포 화력 유지', kind: 'evo', support: true, tier: 'evo', from: ['weapon_mine', 'weapon_homing_missile'], name: '추적 지뢰망', role: '추적 폭파', desc: '적을 쫓는 지뢰 둘 · 터지면 둘레 적 기절', stat: '2.4초마다 2개 · 최대 24개', up: ['지뢰 3개 설치', '추적 범위 확대'] },
     { id: 'evo_black_fog', kind: 'evo', tier: 'evo', from: ['weapon_nanite', 'weapon_plasma_shotgun'], name: '부식 안개', role: '감염·장갑 부식', desc: '감염 안개가 퍼지며 장갑 용해', stat: '3초마다 안개', up: ['안개 확대', '감염 확산'] },
-    { id: 'evo_aegis', kind: 'evo', tier: 'evo', from: ['weapon_bulwark', 'weapon_emp_cannon'], name: '이지스 방전막', role: '방어·밀침', desc: '탄 흡수 · 위급 시 약한 파동', stat: '5초 충전 · 고리 방전', up: ['파동 확대', '교란 연장'] }
+    { id: 'evo_aegis', kind: 'evo', tier: 'evo', from: ['weapon_bulwark', 'weapon_emp_cannon'], name: '이지스 방전막', role: '방어·밀침', desc: '탄 흡수 · 위급 시 약한 파동', stat: '2.5초 충전 · 고리 방전', up: ['파동 확대', '교란 연장'] },
+    // 진화(awk): 무기 3단계 + 촉매(cat). 그림(sheet)과 사건(events)은 바탕 무기의 것을 쓰고, 사건의 arm 또는 id에 진화 id가 들어간다
+    { id: 'awk_railgun', kind: 'awk', from: ['weapon_railgun'], cat: 'rail_packet', sheet: 'weapon_railgun', events: ['railCharge', 'rail'], name: '반사 관통 레일', role: '왕복 관통', desc: '벽에서 되돌아와 뒤쪽까지 관통', stat: '한 발에 앞뒤로 왕복', weak: '흩어진 떼', up: ['반대 벽에서 한 번 더 꺾임', '관통 폭 1.6배'] },
+    { id: 'awk_laser', kind: 'awk', from: ['weapon_laser'], cat: 'packet_split', sheet: 'weapon_laser', events: ['laserOn', 'laserTick', 'laserOff'], name: '갈래 레이저', role: '단일 지속·갈래', desc: '맞은 적에서 두 갈래로 갈라져 주변 공격', stat: '갈래 2개 · 피해 60%', weak: '흩어진 떼', up: ['갈래 3개', '갈래 4개'] },
+    { id: 'awk_plasma_shotgun', kind: 'awk', from: ['weapon_plasma_shotgun'], cat: 'plasma_turret', sheet: 'weapon_plasma_shotgun', events: ['plasma', 'field'], name: '잔불 산탄', role: '근접 광역·길막', desc: '산탄이 맞은 자리마다 짧은 불길 · 적 둔화', stat: '불길 최대 16곳', weak: '멀리서 쏘는 적', up: ['불길 범위 확대', '불길 지속 증가'] },
+    { id: 'awk_chain_lightning', kind: 'awk', from: ['weapon_chain_lightning'], cat: 'chain_emp', sheet: 'weapon_chain_lightning', events: ['zap'], name: '기절 연쇄선', role: '떼 연쇄·기절', desc: '번개가 옮겨 간 적을 모두 기절', stat: '11번 옮겨 감 · 기절', weak: '홀로 선 큰 적', up: ['14번 옮겨 감', '기절 시간 증가'] },
+    { id: 'awk_homing_missile', kind: 'awk', from: ['weapon_homing_missile'], cat: 'ricochet', sheet: 'weapon_homing_missile', events: ['missile', 'bounce', 'missileHit', 'missileEnd'], name: '반사 추적탄', role: '원거리 추적·반사', desc: '빗나간 미사일이 벽에서 돌아 다시 추적', stat: '반사 뒤 피해 1.6배', weak: '코앞의 떼', up: ['미사일 8발', '소형탄 3발'] },
+    { id: 'awk_cryo_cannon', kind: 'awk', from: ['weapon_cryo_cannon'], cat: 'cryo_loop', sheet: 'weapon_cryo_cannon', events: ['frost', 'freeze'], name: '빙결 순환포', role: '연속 빙결', desc: '냉기가 쌓여 계속 얼고 옆으로 번짐', stat: '5번 맞으면 빙결', weak: '멀리 있는 적', up: ['4번 맞으면 빙결', '냉기 번짐 2배'] },
+    { id: 'awk_emp_cannon', kind: 'awk', from: ['weapon_emp_cannon'], cat: 'knockback_pulse', sheet: 'weapon_emp_cannon', events: ['empShell', 'pulse', 'field'], name: '밀어내는 EMP', role: '장판 기절·밀침', desc: '장판이 터질 때 적을 밀고 탄 제거', stat: '장판 2개 · 바깥으로 밀침', weak: '장판 사이의 빈틈', up: ['밀치기 거리 증가', '장판 3개'] },
+    { id: 'awk_mine', kind: 'awk', support: true, from: ['weapon_mine'], cat: 'shockwave', sheet: 'weapon_mine', events: ['minePlace', 'mineHit', 'shock', 'mineEnd'], name: '연쇄 충격 지뢰', role: '길목 폭파·충격', desc: '폭발한 자리에서 충격파가 한 번 더', stat: '충격파 반경 200 · 최대 24개', weak: '보스·먼 적', up: ['충격파 반경 260', '연쇄 폭파 거리 2배'] },
+    { id: 'awk_disc', kind: 'awk', support: true, from: ['weapon_disc'], cat: 'legend_pierce', sheet: 'weapon_disc', events: ['discLaunch', 'discHit', 'discEnd'], name: '관통 회전날', role: '긴 줄 관통', desc: '더 멀리 날며 꿰뚫을수록 강해짐', stat: '사거리 980 · 적마다 피해 +8%', weak: '흩어진 적', up: ['회전날 3개', '회전날 확대'] },
+    { id: 'awk_gatling', kind: 'awk', from: ['weapon_gatling'], cat: 'dual_laser', sheet: 'weapon_gatling', events: ['gatlingShot'], name: '쌍열 개틀링', role: '두 줄 연사', desc: '나란한 두 줄기로 넓게 관통 사격', stat: '두 줄기 · 각각 3명 관통', weak: '흩어진 떼', up: ['각각 5명 관통', '가속 모두 유지'] },
+    { id: 'awk_nanite', kind: 'awk', from: ['weapon_nanite'], cat: 'swarm_drone', sheet: 'weapon_nanite', events: ['nanoInfect', 'nanoSpawn', 'nanoHit', 'nanoAttach', 'nanoEnd'], name: '분산 나노 편대', role: '분산 감염', desc: '나노봇이 서로 다른 적을 나눠 추적', stat: '감염 3명 · 나노봇 3기', weak: '홀로 선 적', up: ['나노봇 4기', '감염 4명 · 나노봇 5기'] },
+    { id: 'awk_bulwark', kind: 'awk', support: true, from: ['weapon_bulwark'], cat: 'reflect_firewall', sheet: 'weapon_bulwark', events: ['bulwarkAbsorb', 'bulwarkFire', 'aegisPulse'], name: '반사 축전막', role: '탄 반사·밀침', desc: '막은 탄을 적에게 되돌리고 접근한 적을 밀침', stat: '반사 범위 260 · 1.5초마다 밀침', weak: '탄 없는 떼', up: ['반사 범위 300', '밀침 1초마다'] }
   ];
   var weaponTiers = {
     weapon_railgun: 'common', weapon_plasma_shotgun: 'common', weapon_cryo_cannon: 'common', weapon_mine: 'common',
     weapon_laser: 'rare', weapon_chain_lightning: 'rare', weapon_homing_missile: 'rare', weapon_emp_cannon: 'rare', weapon_disc: 'rare',
     weapon_gatling: 'epic', weapon_nanite: 'epic', weapon_bulwark: 'epic'
   };
-  PG.WEAPONS.forEach(function (w) { w.tier = w.kind === 'evo' ? 'legend' : weaponTiers[w.id]; });
+  PG.WEAPONS.forEach(function (w) { w.tier = w.kind === 'wpn' ? weaponTiers[w.id] : 'legend'; });
   // 카드에 적는 「피해 +n%」. 레이저 3단계는 광선이 둘이라 둘을 더한 값이다
   PG.armGain = function (id, lv) { return Math.round((PG.armMul(id, lv + 1) * (id === 'weapon_laser' && lv === 2 ? 1 + PG.ARM.laser.second : 1) / PG.armMul(id, lv) - 1) * 100); };
   PG.armMul = function (id, lv) { return lv > 2 && PG.ARM.top[id] || PG.ARM.lv[lv - 1]; }; // 단계의 피해 배수
   PG.weapon = function (id) { for (var i = 0; i < PG.WEAPONS.length; i++) if (PG.WEAPONS[i].id === id) return PG.WEAPONS[i]; return null; };
-  PG.weaponFam = function (d) { return d.kind === 'evo' ? Array.from(new Set(d.from.reduce(function (a, id) { return a.concat(PG.weapon(id).fam || []); }, []))) : (d.fam || []); };
+  PG.weaponFam = function (d) { return d.from ? Array.from(new Set(d.from.reduce(function (a, id) { return a.concat(PG.weapon(id).fam || []); }, []))) : (d.fam || []); };
   PG.card = function (id) { for (var i = 0; i < PG.CARDS.length; i++) if (PG.CARDS[i].id === id) return PG.CARDS[i]; return PG.weapon(id); };
   // 무기 숫자(js/weapons.js). dmg는 공격력 배수, lv: 단계마다 피해 배수
   PG.ARM = {
-    r: 98, lv: [1, 2.6, 3], top: { weapon_railgun: 6.9, weapon_laser: 2.45, weapon_plasma_shotgun: 7.0, weapon_chain_lightning: 4.3, weapon_homing_missile: 2.7, weapon_cryo_cannon: 4.2, weapon_emp_cannon: 4.5, weapon_mine: 3, weapon_disc: 3, weapon_gatling: 3, weapon_nanite: 3, weapon_bulwark: 3 }, evo: [2.3, 3.4, 3.6], evoUp: [1, 1.6, 2.4], /* evoUp: 진화한 뒤 더 고른 횟수마다 */ /* top: 무기마다 다른 3단계 배수 */ chill: { slow: 0.55, fade: 16, freeze: 1.5, boss: 0.25, shatter: 2.5, blast: 90, shard: 0.7, hurt: [1.25, 1.4, 1.55], at: 30 }, // hurt: 차가운 적이 받는 피해(냉각포 단계마다)
+    r: 98, most: 1e200 /* 한 방 피해의 끝 */, over: { mul: 1.08, cap: 3000 }, lv: [1, 2.6, 3], top: { weapon_railgun: 6.9, weapon_laser: 2.45, weapon_plasma_shotgun: 7.0, weapon_chain_lightning: 4.3, weapon_homing_missile: 2.7, weapon_cryo_cannon: 4.2, weapon_emp_cannon: 4.5, weapon_mine: 3, weapon_disc: 3, weapon_gatling: 3, weapon_nanite: 3, weapon_bulwark: 3 }, evo: [2.3, 3.4, 3.6], evoUp: [1, 1.6, 2.4], /* evoUp: 진화한 뒤 더 고른 횟수마다 */ /* top: 무기마다 다른 3단계 배수 */ chill: { slow: 0.55, fade: 16, freeze: 1.5, boss: 0.25, shatter: 2.5, blast: 90, shard: 0.7, hurt: [1.25, 1.4, 1.55], at: 30 }, // hurt: 차가운 적이 받는 피해(냉각포 단계마다)
     jam: { hurt: [1.05, 1.37, 1.4], sec: 4 }, // EMP에 교란된 적이 받는 피해
     railgun: { every: 2.4, charge: 0.35, dmg: 5.5, w: 13, knock: 240 },
     laser: { range: 640, tick: 0.1, dmg: 0.0603, heat: 2, ramp: 3, shield: 4, keep: 0.6, turn: 7, second: 0.3, crack: 1.7, crackSec: 3, leak: 0.3 /* 2단계부터 교란된 적을 비추면 옆의 셋에게 튄다 */ /* 레일건이 꿰뚫은 적은 3초 동안 레이저에 더 녹는다 */ },
     plasma: { every: 1.25, range: 520, n: 9, n2: 13, arc: 0.95, dmg: 0.86, speed: 820, r: 8, knock: 170, burn: { r: 95, dur: 2.2, every: 0.4, dmg: 0.4 } },
     zap: { every: 1.5, range: 430, jump: 175, n: 7, n2: 11, dmg: 1.82, decay: 0.93, cold: 1.5, burst: 85, back: 0.12, mirrorHeat: 2 } /* back: 옮겨 갈 곳이 없으면 큰 적에게 되돌아가 주는 피해 */,
-    mine: { every: 0.3, n: 1, n2: 2, boss: 0.35 }, disc: { mirrorHeat: 1 }, hunter: { mirrorHeat: 2 },
+    mine: { every: 0.3, n: 1, n2: 2, boss: 0.35 }, disc: { mirrorHeat: 1 }, hunter: { mirrorHeat: 2, stun: 1 },
     gatling: { start: 0.28, fastest: 0.20, ramp: 0.07 },
-    aegis: { absorbMax: 12, absorbRefill: 5, absorbRange: 220, pulseDefense: 0.6, chargeRate: 0.8, chargeTime: 1.4 }, // 기본 흡수 한도와 파동 강도
-    missile: { every: 2.5, n: 4, n2: 6, dmg: 0.596, r: 9, blast: 62, splash: 0.7, v0: 240, v1: 640, acc: 700, turn: 5.5, life: 4, gap: 0.09, kids: 2, kid: 0.3, cold: 1.5 /* 차가운 적에게 더 세게 터진다 */ },
+    aegis: { absorbMax: 12, absorbRefill: 10.85, absorbRange: 220, pulseDefense: 0.6, chargeRate: 1.2, chargeTime: 1.4, r: 330, r2: 430 }, // 기본 흡수 한도와 파동 강도
+    missile: { every: 2.5, n: 4, n2: 6, dmg: 0.596, r: 9, blast: 62, splash: 0.7, v0: 240, v1: 640, acc: 700, turn: 5.5, life: 4, gap: 0.09, queue: 24, kids: 2, kid: 0.3, cold: 1.5 /* 차가운 적에게 더 세게 터진다 */ },
     cryo: { range: 310, range2: 420, arc: 0.42, tick: 0.2, dmg: 0.712, chill: 17, turn: 4.5, burst: 120, shot: { slow: 0.6, dmg: 0.85 } }, // shot: 냉기 안에 들어온 적 탄이 얼어 느려지고 약해진다
     emp: { n3: 2, every: 4.4, every3: 5.3, fly: 0.45, r0: 40, r: 185, grow: 0.35, dur: 2.4, stun: 1.2, slow: 0.6, dmg: 1.9, r2: 230, pulse: 0.4, boss: 0.7 }, // pulse·boss: 보스는 묶이지 않는 대신 장판 위에서 pulse초마다 피해의 boss배로 감전된다
     shatter: { every: 1.9, dmg: 11.5, w: 16, freeze: 2.6, band: 70, band2: 130, big: 1.6 } /* freeze는 every보다 길어야 다음 발에 깨진다. band: 광선 둘레에서 함께 어는 폭 */,
-    storm: { every: 4.6, r: 180, r2: 240, dur: 4, tick: 0.25, n: 5, dmg: 2.55, stun: 0.12 },
-    swarm: { every: 2.6, n: 7, n2: 11, dmg: 0.114, burn: { r: 70, dur: 1.8, every: 0.4, dmg: 0.4 }, burn2: { r: 110, dur: 2.6, every: 0.4, dmg: 0.4 } },
+    storm: { every: 4.6, r: 180, r2: 240, dur: 4, tick: 0.25, n: 5, dmg: 2.55, stun: 0.25 },
+    swarm: { every: 2.6, n: 7, n2: 11, dmg: 0.114, fields: 32, burn: { r: 70, dur: 1.8, every: 0.4, dmg: 0.4 }, burn2: { r: 110, dur: 2.6, every: 0.4, dmg: 0.4 } },
     prism: { dmg: 0.0924, n: 4, n2: 7, jump: 190, arc: 0.416, run: 6, vent: 1.1, fade: 3, mirrorHeat: 1 }, // run: 이만큼 이어 쏘면 vent초 꺼져 식는다
+    // 진화 무기. mul: 바탕 3단계에 곱하는 피해, up: 진화한 뒤 단계마다. 나머지는 무기마다 새 동작의 값
+    awk: { up: [1, 1.3, 1.7],
+      mul: { awk_railgun: 0.8, awk_laser: 1.1, awk_plasma_shotgun: 1.28, awk_chain_lightning: 1.2, awk_homing_missile: 1.15, awk_cryo_cannon: 1.2, awk_emp_cannon: 1.35, awk_mine: 1.05, awk_disc: 1.1, awk_gatling: 0.8, awk_nanite: 1.0, awk_bulwark: 1.1 },
+      wide: 1.6, fork: { n: 2, r: 260, dmg: 0.6 },
+      ember: { r: 46, r2: 62, dur: 1.2, dur2: 1.8, dmg: 0.34, max: 16, merge: 34 },
+      zap: { more: 3, stun: [0.9, 0.9, 1.4] }, rebound: { dmg: 1.6, life: 2.5 },
+      rime: { need: 5, need2: 4, sec: 1.5, r: 110, chill: 35, burst: 4 },
+      shove: { v: 340, v2: 460, r: 1.25, stun: 1.6 }, shock: { r: 200, r2: 260, dmg: 0.45, push: 160, chain: 130, chain2: 260 },
+      disc: { reach: 980, span: 1.05, ramp: 0.08, most: 10, r: 36, r2: 48 }, twin: { gap: 18, w: 8, pierce: 3, pierce2: 5 },
+      nano: { sick: [3, 3, 4], bots: [3, 4, 5] },
+      mirror: { r: 260, r2: 300, dmg: 1.2, speed: 1.6, near: 200, push: 300, wide: 250, hit: 0.6, every: 1.5, every2: 1 } },
     volt: { sec: 2.2, keep: 0.96, max: 5 } // 전기 내성(정예·보스·무거운 적): 거듭 감전될 때마다 피해 ×keep, max번까지. 2단부터는 STAGES의 volt
   };
 
@@ -211,10 +237,11 @@
   PG.APPROACH = { far: 1.15, full: 1.6, near: 300, slow: 0.75, bend: 0.6, gap: 95, windup: 0.5, dash: 2.1, back: 0.25, elite: 0.7, fork: 130, bomb: 0.7 };
   // 영구 강화: soft단계를 넘으면 한 단계의 효과가 tail배로 줄어든다(높은 강화로 앞 웨이브가 저절로 끝나지 않게)
   PG.UP_SOFT = { soft: 3, tail: 0.5 };
-  PG.CARD_KIND = { atk: '공격', def: '방어·제어', eco: '경제·특수', wpn: '무기', evo: '무기 진화' };
+  PG.CARD_KIND = { atk: '공격', def: '방어·제어', eco: '경제·특수', wpn: '무기', evo: '무기 합체', awk: '무기 진화' };
 
   PG.CARD_TIER = { common: { name: '일반' }, rare: { name: '희귀' }, epic: { name: '영웅' }, legend: { name: '전설' }, evo: { name: '진화' } };
 
+  PG.CAT_MULTIPLIER = [1, 1.25, 1.5];
   PG.CARD_NUM = {
     swarm: { n: 3, dmg: 1.3 }, plasmaTurret: { every: 4, r: 80, dur: 2, dmg: 0.8 }, cryoLoop: { chill: 24 }, arcStorm: { n: 4, jump: 260, dmg: 1.2, gap: 0.08 },
     shock: { every: 8, r: 240, dmg: 4, push: 720 }, split: { fan: 0.42, dmg: 0.6, life: 0.4 }, ricochet: { bounces: 2, seek: 700, dmg: 2, shot: 1.12 }, balancer: { heat: 0.4, cd: 0.75, to: 30 },
@@ -239,9 +266,11 @@
     { id: 'rapid_fire', key: '1', name: '연사',   desc: '5초 동안 발사 속도 2.2배',              cd: 14, dur: 5, heat: 42, mul: 2.2 },
     { id: 'firewall',   key: '2', name: '방화벽', desc: '2초 무적 · 적 밀치기 · 2회 충전', cd: 10, dur: 2, heat: 17, r: 185, blast: 420 },
     { id: 'repair',     key: '3', name: '수리',   desc: '코어 체력 25% 회복',                    cd: 22, dur: 0, heat: 28, heal: 0.25 },
-    { id: 'cooling',    key: '4', name: '냉각',   desc: '발열 제거 · 3초간 적 속도 -55%', cd: 18, dur: 3, heat: 0,  slow: 0.45 }
+    { id: 'cooling',    key: '5', name: '냉각',   desc: '발열 제거 · 3초간 적 속도 -55%', cd: 18, dur: 3, heat: 0,  slow: 0.45 }
   ];
+  PG.OC_MANUAL = 1.15;              // 손으로 누르면 지속 시간과 수리량이 이만큼 늘어난다
   PG.OC_BUFFER = 0.3;               // 준비되기 0.3초 전부터 누른 것을 받아 둔다
+  PG.OC_NEAR = { r: 230, n: 7 };    // 코어 가까이 몰린 적 기준(자동 냉각 2단·advise 공용)
   PG.HEAT = { max: 100, decay: 2.8, overheatTime: 5, overheatFire: 0.6, after: 45 }; // 100이면 과열: 발사 60%, 냉각 빼고 버튼 잠김
 
   PG.dropRate = function (wave) {
@@ -273,16 +302,16 @@
     { title: '스팸 폭주',      hp: 1,    dmg: 2.8, circle: 0.6, bonus: 20, groups: [
       { t: 0.1, type: 'spam_bot', n: 14, every: 0.125, pattern: 'cluster' }, { t: 1, type: 'spam_bot', n: 52, every: 0.46, pattern: 'ring' }, { t: 5, type: 'spam_bot', n: 18, every: 0.125, pattern: 'cluster' },
       { t: 12, type: 'spam_bot', n: 22, every: 0.125, pattern: 'cluster' }, { t: 21, type: 'spam_bot', n: 30, every: 0.125, pattern: 'cluster' } ] },
-    { title: '웜 감염',        hp: 1.15, dmg: 2.5, circle: 0.55, bonus: 35, groups: [
+    { title: '웜 감염',        hp: 1.23, dmg: 2.5, circle: 0.55, bonus: 35, groups: [
       { t: 0.1, type: 'spam_bot', n: 24, every: 0.1, pattern: 'cluster' }, { t: 0.5, type: 'spam_bot', n: 66, every: 0.5, pattern: 'ring' }, { t: 3, type: 'bug_worm', n: 9, every: 3, pattern: 'side' }, { t: 9, type: 'bug_worm', n: 6, every: 0.2, pattern: 'cluster' },
       { t: 18, type: 'spam_bot', n: 28, every: 0.1, pattern: 'cluster' }, { t: 28, type: 'bug_worm', n: 6, every: 0.15, pattern: 'cluster' }, { t: 32, type: 'spam_bot', n: 34, every: 0.1, pattern: 'cluster' } ] },
-    { title: '무단 크롤링',    hp: 1.25, dmg: 2.6, circle: 0.5, bonus: 50, groups: [
+    { title: '무단 크롤링',    hp: 1.4, dmg: 2.6, circle: 0.5, bonus: 50, groups: [
       { t: 0.2, type: 'spam_bot', n: 40, every: 0.085, pattern: 'cluster' }, { t: 0.5, type: 'spam_bot', n: 120, every: 0.3, pattern: 'ring' }, { t: 9, type: 'spam_bot', n: 45, every: 0.085, pattern: 'cluster' }, { t: 15, type: 'crawler', n: 18, every: 0.2, pattern: 'ring' }, { t: 24, type: 'bug_worm', n: 5, every: 0.3, pattern: 'side', elite: 'shield' }, { t: 21, type: 'bug_worm', n: 16, every: 0.12, pattern: 'cluster' },
       { t: 28, type: 'crawler', n: 20, every: 0.15, pattern: 'side' }, { t: 36, type: 'spam_bot', n: 65, every: 0.085, pattern: 'cluster' } ] },
-    { title: 'DDoS 공격',      hp: 1.4,  dmg: 2.8, circle: 0.4, bonus: 70, groups: [
+    { title: 'DDoS 공격',      hp: 2.1,  dmg: 2.8, circle: 0.4, bonus: 70, groups: [
       { t: 0.2, type: 'spam_bot', n: 55, every: 0.06, pattern: 'cluster' }, { t: 0.5, type: 'spam_bot', n: 170, every: 0.25, pattern: 'ring' }, { t: 8, type: 'spam_bot', n: 55, every: 0.06, pattern: 'cluster' }, { t: 14, type: 'ddos_tank', n: 8, every: 0.4, pattern: 'side' }, { t: 24, type: 'bug_worm', n: 16, every: 0.1, pattern: 'cluster' },
       { t: 29, type: 'crawler', n: 24, every: 0.15, pattern: 'ring' }, { t: 34, type: 'ddos_tank', n: 7, every: 0.35, pattern: 'side', elite: 'fast' }, { t: 19, type: 'crawler', n: 6, every: 0.3, pattern: 'side', elite: 'shield' }, { t: 43, type: 'spam_bot', n: 80, every: 0.06, pattern: 'cluster' } ] },
-    { title: '랜섬웨어 침투',  hp: 1.4,  dmg: 2.8, bonus: 0, boss: 'ransom_boss', groups: [
+    { title: '랜섬웨어 침투',  hp: 2.75,  dmg: 2.8, bossHp: 45000, bossDmg: 2, bonus: 0, boss: 'ransom_boss', groups: [
       { t: 0.5, type: 'spam_bot', n: 40, every: 0.05, pattern: 'cluster' }, { t: 4, type: 'ransom_boss', n: 1, every: 0, pattern: 'side' }, { t: 9, type: 'spam_bot', n: 260, every: 0.36, pattern: 'ring', cap: 42 }, { t: 18, type: 'spam_bot', n: 30, every: 0.05, pattern: 'cluster' }, { t: 24, type: 'bug_worm', n: 12, every: 5, pattern: 'side' }, { t: 34, type: 'crawler', n: 8, every: 7, pattern: 'ring' }, { t: 40, type: 'spam_bot', n: 35, every: 0.05, pattern: 'cluster' }, { t: 62, type: 'spam_bot', n: 35, every: 0.05, pattern: 'cluster' } ] },
     // 스테이지 2
     { title: '트로이 잠입',    hp: 24,  dmg: 3.84, circle: 0.4, bonus: 60, groups: [
@@ -306,25 +335,32 @@
   // solo: 무기를 하나도 달지 않은 코어의 주포 피해 배수. arm: 단마다 무기 피해 보정(test/gate.js의 표로 맞춤)
   PG.STAGES = [
     { name: '사무실 서버실', say: '오버클럭 사용 시 발열', gold: 1, keep: 1, heal: 0, cool: 1, cd: 1, solo: 1, threat: { hp: 0.8, dmg: 0.7 }, emp: { boss: 0.2, soft: true },
-      arm: { weapon_railgun: 0.25, weapon_laser: 3.2, weapon_plasma_shotgun: 2.2, weapon_chain_lightning: 2.5, weapon_homing_missile: 0.85, weapon_cryo_cannon: 0.6, weapon_emp_cannon: 0.6, evo_shatter_rail: 0.42, evo_arc_storm: 0.6, evo_plasma_swarm: 0.68, evo_arc_laser: 1.22, weapon_mine: 1, weapon_disc: 3.2, weapon_gatling: 1.5, evo_blade_storm: 1, evo_hunter_mine: 1, weapon_nanite: 0.52, weapon_bulwark: 0.5, evo_black_fog: 1, evo_aegis: 1 }, chain: null },
+      arm: { weapon_railgun: 0.25, weapon_laser: 3.2, weapon_plasma_shotgun: 2.2, weapon_chain_lightning: 2.5, weapon_homing_missile: 0.85, weapon_cryo_cannon: 0.6, weapon_emp_cannon: 0.6, evo_shatter_rail: 0.8, evo_arc_storm: 0.6, evo_plasma_swarm: 5.5, evo_arc_laser: 5.5, weapon_mine: 1, weapon_disc: 3.2, weapon_gatling: 1.5, evo_blade_storm: 1.7, evo_hunter_mine: 2.5, weapon_nanite: 0.52, weapon_bulwark: 0.5, evo_black_fog: 6.5, evo_aegis: 2 }, chain: null },
     { name: '수랭 데이터센터', say: '냉각 가속 · 밀집한 적 연쇄 폭발', gold: 1.6, keep: 0.5, heal: 0.5, cool: 2.4, cd: 0.7, threat: { hp: 0.55, dmg: 0.55 }, solo: 1.7,
-      arm: { weapon_railgun: 3.12, weapon_laser: 7.5, weapon_plasma_shotgun: 2.2, weapon_chain_lightning: 2.62, weapon_homing_missile: 3.4, weapon_cryo_cannon: 1.136, weapon_emp_cannon: 2, evo_shatter_rail: 2.325, evo_arc_storm: 0.6, evo_plasma_swarm: 1.02, evo_arc_laser: 1.65, weapon_mine: 1, weapon_disc: 4, weapon_gatling: 6.5, evo_blade_storm: 1.4, evo_hunter_mine: 5.5, weapon_nanite: 2.6, weapon_bulwark: 4, evo_black_fog: 2.25, evo_aegis: 1.8 },
+      arm: { weapon_railgun: 3.12, weapon_laser: 7.5, weapon_plasma_shotgun: 3.7, weapon_chain_lightning: 4.7, weapon_homing_missile: 3.4, weapon_cryo_cannon: 1.136, weapon_emp_cannon: 2, evo_shatter_rail: 4.4, evo_arc_storm: 1.5, evo_plasma_swarm: 9, evo_arc_laser: 10.5, weapon_mine: 1.8, weapon_disc: 5.5, weapon_gatling: 6.5, evo_blade_storm: 3.6, evo_hunter_mine: 8.5, weapon_nanite: 2.6, weapon_bulwark: 4, evo_black_fog: 10.5, evo_aegis: 11.3 },
       jam: 0.05, stun: 0.33, leak: 0.3, mire: 0.9, volt: 0.87, // 교란된 적이 더 아픈 몫, EMP 장판의 기절 시간, 레이저가 교란된 적에서 튀는 피해, 장판 위의 빠르기. EMP의 묶는 힘을 줄인다(떼가 촘촘해 늘 걸려 있으므로)
       chain: { crowd: 3, spread: 3, r: 130, delay: 0.1, blast: 100, mul: 1.6, decay: 0.8, max: 6, cap: 32, push: 150 } },
     // 3단의 물리(js/orbit.js). orbit.grip: 적이 스스로 움직이는 힘의 배수(작을수록 굼뜸), slip: 밀리거나 기절한 동안의 배수(작을수록 멀리 미끄러짐), damp: 몸의 감쇠, turn·shotTurn: 밀린 몸과 튕긴 탄이 코어 쪽으로 도는 빠르기(라디안/초), debris: 파편(lift 떠오름이 줄어드는 빠르기, stay 머무는 시간 배수)
     // solar: 태양풍. first·every: 웨이브의 첫 예고까지와 그 뒤의 간격(초), warn: 예고, dur: 부는 시간, ramp: 세지고 약해지는 시간, body·shot·debris: 미는 가속도, weak·weakFor: 처음 몇 초 동안의 발사 속도 배수, grow: 웨이브마다 더해지는 세기, bossGap: 보스 등장과 두는 사이
     { name: '궤도 서버실', say: '밀치기 거리 증가 · 태양풍에 적 보호막 해제', gold: 2.4, keep: 0.5, heal: 0.5, cool: 1, cd: 1, chain: null, threat: { hp: 0.4, dmg: 0.4 }, solo: 2.1, volt: 0.66,
-      arm: { weapon_railgun: 3.4, weapon_laser: 7.5, weapon_plasma_shotgun: 7.5, weapon_chain_lightning: 3.52, weapon_homing_missile: 3.4, weapon_cryo_cannon: 1.136, weapon_emp_cannon: 2.0, evo_shatter_rail: 2.5, evo_arc_storm: 0.6, evo_plasma_swarm: 1.23, evo_arc_laser: 2.75, weapon_mine: 1, weapon_disc: 5, weapon_gatling: 6.5, evo_blade_storm: 4, evo_hunter_mine: 5.5, weapon_nanite: 3.2, weapon_bulwark: 5, evo_black_fog: 7.5, evo_aegis: 4 },
+      arm: { weapon_railgun: 3.4, weapon_laser: 7.5, weapon_plasma_shotgun: 7.5, weapon_chain_lightning: 5.4, weapon_homing_missile: 3.4, weapon_cryo_cannon: 1.136, weapon_emp_cannon: 2.0, evo_shatter_rail: 5, evo_arc_storm: 1.8, evo_plasma_swarm: 18, evo_arc_laser: 11.5, weapon_mine: 1.9, weapon_disc: 6.2, weapon_gatling: 6.5, evo_blade_storm: 5, evo_hunter_mine: 9.5, weapon_nanite: 3.2, weapon_bulwark: 5, evo_black_fog: 21, evo_aegis: 11.3 },
       jam: 0.05, stun: 0.33, leak: 0.3, mire: 0.9, // 2단과 같은 뜻
       orbit: { grip: 0.35, slip: 0.15, damp: 0.05, turn: 0.9, shotTurn: 0.8, debris: { gravity: 30, rest: 0.75, fric: 0.12, drag: 0.8, wallRest: 0.8, lift: 3, stay: 2.2, turn: 0.35 } },
       solar: { first: 9, every: 15, warn: 3, dur: 4.5, ramp: 0.4, body: 170, shot: 260, debris: 240, weak: 0.6, weakFor: 1.8, grow: 0.08, bossGap: 4 } }
   ];
+  PG.WEAPONS.forEach(function (w) { if (w.kind === 'awk') PG.STAGES.forEach(function (st) { if (st.arm[w.id] === undefined) st.arm[w.id] = st.arm[w.from[0]]; }); });
   PG.stage = function (wave) { return PG.STAGES[Math.min(PG.STAGES.length - 1, Math.floor(wave / PG.STAGE_LEN))]; };
   // 스테이지 n(0부터)에서 벌 수 있는 골드 어림(콤보·카드 빼고). 계속할지 고르는 화면이 쓴다
-  PG.stageGold = function (n) {
+  PG.waveDef = function (id, n) {
+    if (!Number.isSafeInteger(n) || n < 0) return;
+    if (PG.endlessWave && n >= PG.MAIN_WAVES) return PG.endlessWave(n);
+    if (id && id !== 'easy' && id !== 'endless' && PG.diffWave && n < PG.MAIN_WAVES) return PG.diffWave(id, n);
+    return PG.WAVES[n];
+  };
+  PG.stageGold = function (n, diff) {
     var g = 0, k, i, q, d, mul = PG.stage(n * PG.STAGE_LEN).gold;
     for (k = 0; k < PG.STAGE_LEN; k++) {
-      var w = PG.WAVES[n * PG.STAGE_LEN + k]; if (!w) break;
+      var w = PG.waveDef(diff, n * PG.STAGE_LEN + k); if (!w) break;
       g += w.bonus;
       for (i = 0; i < w.groups.length; i++) {
         q = w.groups[i]; d = PG.ENEMIES[q.type];
@@ -354,5 +390,23 @@
   PG.COL = {
     cyan: [0.13, 0.83, 0.93], amber: [0.96, 0.62, 0.04], red: [1.0, 0.23, 0.30], magenta: [0.95, 0.20, 0.75],
     green: [0.25, 0.95, 0.55], violet: [0.60, 0.40, 1.0], white: [1, 1, 1], ice: [0.55, 0.85, 1.0], slate: [0.12, 0.16, 0.24]
+  };
+
+  // 화면에 적는 난이도 이름. 15웨이브를 넘겨 이어 간 판은 무한이다. wave는 0부터
+  PG.isEndless = function (diff, wave) { return diff === 'endless' || wave >= PG.MAIN_WAVES; };
+  PG.diffName = function (diff, wave) { return PG.isEndless(diff, wave) ? '무한' : PG.DIFFS && PG.DIFFS[diff] ? PG.DIFFS[diff].name : '초보'; };
+
+  // 화면에 적는 수. 백만부터는 만·억·조·경·해·자로 줄이고 남는 자리는 버린다
+  var UNITS = ['만', '억', '조', '경', '해', '자'];
+  PG.num = function (n) {
+    n = Math.floor(n || 0);
+    if (n >= 1e28) return n.toPrecision(3);
+    var unit = '';
+    if (n >= 1e6) {
+      for (var i = -1; n >= 1e4 && i < UNITS.length - 1; i++) n /= 1e4;
+      var cut = n < 10 ? 100 : n < 100 ? 10 : 1;
+      n = Math.floor(n * cut + 1e-6) / cut; unit = UNITS[i];
+    }
+    return String(n).replace(/\B(?=(\d{3})+(?!\d|\.))/g, ',') + unit;
   };
 })(globalThis.PG = globalThis.PG || {});

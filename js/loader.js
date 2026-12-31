@@ -70,7 +70,13 @@
   }
   PG.Loader = {
     start: function () { if (!began) { began = true; last = now(); pump(); } },
-    stage: function (wave) { var next = Math.floor(wave / 5); if (next > bossStage) { bossStage = next; last = now(); pump(); } },
+    stage: function (wave, diff) {
+      var next = Math.floor(wave / 5), preload = PG.DIFF_PRELOAD && PG.DIFF_PRELOAD[diff];
+      if (preload) Object.keys(preload).forEach(function (at) {
+        if (wave >= +at) next = Math.max(next, Math.floor(preload[at] / 5));
+      });
+      if (next > bossStage) { bossStage = next; last = now(); pump(); }
+    },
     give: function (fn) { subs.push(fn); var l = Object.keys(src); if (l.length) fn(l); }, // 이미 온 것까지 넘긴다
     src: function (id) { return src[id]; }, meta: L.meta, has: function (id) { return !!own[id]; },
     drop: function (id) { delete src[id]; },                      // 다 푼 그림의 글자는 놓아준다

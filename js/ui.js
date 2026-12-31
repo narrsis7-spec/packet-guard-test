@@ -10,7 +10,7 @@
   const sec = v => { const i = Math.max(0, Math.ceil(v * 10 - 0.001)); return SEC[i] || (SEC[i] = (i / 10).toFixed(1) + '초'); };
   const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
   const tail = (w, a, b) => w + ((w.charCodeAt(w.length - 1) - 0xAC00) % 28 > 0 ? a : b), eul = w => tail(w, '을', '를'), gwa = w => tail(w, '과', '와'); // 받침에 맞는 조사
-  const num = n => String(Math.floor(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const num = PG.num;
   const mmss = t => { t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
   const el = html => { const t = D.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
   const byId = (list, id) => { for (let i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; };
@@ -27,12 +27,41 @@
     sink: svg(64, '<path d="M8 46h48v8H8z" fill="currentColor"/><path d="M12 46V22M20 46V22M28 46V22M36 46V22M44 46V22M52 46V22" stroke="currentColor" stroke-width="4"/><path d="M18 16c-4-4 4-5 0-10M32 16c-4-4 4-5 0-10M46 16c-4-4 4-5 0-10" fill="none" stroke="#D9942B" stroke-width="2.600"/>'),
     miner: svg(64, '<path d="M8 10h48v16H8zM8 38h22v16H8z" fill="#191B1C" stroke="currentColor" stroke-width="3"/><path d="M14 18h20M14 46h9" stroke="currentColor" stroke-width="3"/><path d="M44 15h6v6h-6z" fill="#8FB56C"/><path d="M41 34h10l7 7v8l-7 7H41l-7-7v-8z" fill="#D9942B"/><path d="M43 41h7M43 41v8h7" fill="none" stroke="#5A3503" stroke-width="3"/>'),
     // 오버클럭 상징: 작은 고리 안에서도 윤곽만으로 구분되게(탄환 줄, 방패, 십자, 눈송이)
+    lock: svg(24, '<rect x="5" y="11" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/>'),
     rapid_fire: svg(48, '<path d="M21 6h12l9 4.500-9 4.500H21zM21 33h12l9 4.500-9 4.500H21zM17 19.500h14l10 4.500-10 4.500H17z" fill="currentColor"/><path d="M8 10.500h9M3 24h10M8 37.500h9" stroke="currentColor" stroke-width="4" opacity=".6"/>'),
     firewall: svg(48, '<path d="M24 4l17 6v13c0 11-7 17-17 21C14 40 7 34 7 23V10z" fill="currentColor" fill-opacity=".25" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M24 11v26c-7-3-11-7-11-14v-8z" fill="currentColor"/>'),
     repair: svg(48, '<path d="M17 5h14v12h12v14H31v12H17V31H5V17h12z" fill="currentColor"/>'),
     cooling: svg(48, '<g fill="none" stroke="currentColor" stroke-width="3.800" stroke-linecap="round">' + [0, 60, 120, 180, 240, 300].map(a => '<path transform="rotate(' + a + ' 24 24)" d="M24 24V4M17.500 7.500L24 13.500l6.500-6"/>').join('') + '</g>'),
     blank: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M16 10h38v38l-6 6H10V16z" fill="none" stroke="#A8A49A" stroke-width="4"/><path d="M22 24h20M22 32h20M22 40h12" stroke="#A8A49A" stroke-width="4"/></svg>')
   };
+  const WHY = {
+    supply: ['보급 상자', svg(24, '<path d="M3 8l9-5 9 5v9l-9 5-9-5z" fill="#7d5f2e" stroke="#f0c27a" stroke-width="1.6"/><path d="M3 8l9 5 9-5M12 13v9" fill="none" stroke="#f0c27a" stroke-width="1.6"/>')],
+    elite: ['정예 상자', svg(24, '<path d="M12 2l9 7-3 12H6L3 9z" fill="#5a2f78" stroke="#df9cff" stroke-width="1.6"/><path d="M8 11l2.500 2M16 11l-2.500 2M9 17h6" stroke="#fff" stroke-width="1.8"/>')],
+    kills: ['처치 상자', svg(24, '<path d="M12 3a8 8 0 0 0-8 8c0 3 1.500 5 3.500 6v4h9v-4c2-1 3.500-3 3.500-6a8 8 0 0 0-8-8z" fill="#d8d4ca"/><circle cx="8.800" cy="11.500" r="2.100" fill="#17191a"/><circle cx="15.200" cy="11.500" r="2.100" fill="#17191a"/><path d="M10.500 18v3M13.500 18v3" stroke="#17191a" stroke-width="1.400"/>')],
+    boss: ['보스 상자', svg(24, '<path d="M2 7l5 4 5-8 5 8 5-4-2 13H4z" fill="#c1852f" stroke="#ffe0a3" stroke-width="1.500"/><circle cx="12" cy="15" r="2" fill="#e0503c"/>')],
+    pity: ['확정 상자', svg(24, '<circle cx="12" cy="13" r="8.500" fill="#24302f" stroke="#9cc0c2" stroke-width="1.800"/><path d="M12 8v5l3.500 2M9 2h6" stroke="#dff" stroke-width="1.800" fill="none"/>')]
+  };
+  const KIND = {
+    arm: ['무기', '<path d="M3 10h11V7h4v3h3v4h-3v3h-4v-3H9l-2 5H4l1-5H3z"/>'],
+    cat: ['촉매', '<path d="M9 2h6v2h-1v5l6 11H4L10 9V4H9z"/>'],
+    patch: ['패치', '<path d="M4 4h12l4 4v12H4zM9 8v3H6v3h3v3h3v-3h3v-3h-3V8z" fill-rule="evenodd"/>'],
+    item: ['소모품', '<path d="M8 3h8v4h4v14H4V7h4zM11 10v3H8v3h3v3h3v-3h3v-3h-3v-3z" fill-rule="evenodd"/>'],
+    evolve: ['진화', '<path d="M12 2l8 9h-5v4H9v-4H4zM9 17h6v2H9zM9 20.500h6V22H9z"/>'],
+    fuse: ['합체', '<path d="M2 5h6l4 5 4-5h6l-7 9v7H9v-7z"/>'],
+    limit: ['만렙 강화', '<path d="M12 2l3 7h7l-5.500 4.500L18.500 21 12 16.500 5.500 21l2-7.500L2 9h7z"/>']
+  };
+  const itemPic = (id, name) => '<span class="item-pic ' + id + '"' + (name ? ' role="img" aria-label="' + name + '"' : ' aria-hidden="true"') + '>' + (id === 'gold' || id === 'reserve' ? I.gold : '<svg viewBox="0 0 24 24" fill="currentColor">' + (id === 'shield' ? '<path d="M12 2l9 3v7c0 5-4 8.500-9 10-5-1.500-9-5-9-10V5z"/>' : KIND.item[1]) + '</svg>') + '</span>';
+  const kindChip = k => '<span class="kind" data-kind="' + k + '"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">' + KIND[k][1] + '</svg>' + KIND[k][0] + '</span>';
+  const HW_ICONS = {
+    power: I.cpu, health: I.ram, cooler: I.sink, miner: I.miner, gold: I.gold, chip: I.chip,
+    cooling: I.cooling, rapid: I.rapid_fire, firewall: I.firewall, repair: I.repair,
+    revive: svg(48, '<path d="M24 7a17 17 0 1 1-15 9M8 5v12h12M24 16v16M16 24h16" fill="none" stroke="currentColor" stroke-width="4"/>'),
+    eliteChest: svg(48, '<path d="M5 19h38v22H5zM8 19l5-10h22l5 10M24 23v11M19 28h10" fill="none" stroke="currentColor" stroke-width="4"/>'),
+    reroll: svg(48, '<path d="M38 18A15 15 0 0 0 11 13L6 19m4 11a15 15 0 0 0 27 5l5-6M6 9v10h10m26 20V29H32" fill="none" stroke="currentColor" stroke-width="4"/>'),
+    catalystSlot: svg(48, '<path d="M18 5h12M20 5v14L9 38c-2 4 1 5 4 5h22c3 0 6-1 4-5L28 19V5M16 31h16" fill="none" stroke="currentColor" stroke-width="4"/>'),
+    chest: svg(48, '<path d="M5 20h38v21H5zM8 20v-5a8 8 0 0 1 8-8h16a8 8 0 0 1 8 8v5M21 20h6v9h-6z" fill="none" stroke="currentColor" stroke-width="4"/>')
+  };
+  const HW_ART = { weapon:'weapon_laser', speed:'dual_laser', crit:'zero_day', critDamage:'overload_burst', blast:'weapon_mine', frost:'weapon_cryo_cannon', electric:'weapon_chain_lightning', pierce:'weapon_railgun', swarm:'weapon_nanite', startWeapon:'weapon_gatling', weaponSlot:'proxy_drone', armor:'slow_sandbox', shield:'reflect_firewall', regen:'backup_bot', backup:'knockback_pulse', vaccine:'vaccine_patch' };
   const LOGO = '<svg class="logo" viewBox="-8 -4 476 112" role="img" aria-label="패킷 가드"><g fill="none" stroke-width="13" stroke-linejoin="bevel">' +
     '<path class="lg-b" d="M2 20H54M16 20V76M40 20V76M0 80H56M70 8V94M92 2V102M70 50H92"/>' +
     '<path class="lg-b" transform="translate(112)" d="M6 12H56V54M8 33H56M88 2V60M50 62V72L16 98M50 72L90 98"/>' +
@@ -68,8 +97,11 @@
   const MAIN_SFX = { pause: 1, resume: 1, speed: 1, upgrades: 1 }; // 딸깍 소리를 main이 내는 것(겹치지 않게)
   const TRAIT = { rapid: '연사', pierce: '관통', multishot: '탄 수', critical: '치명', blast: '폭발' };
   const dev = new URLSearchParams(location.search).get('debug') === '1';
-  const rank = c => PG.CARD_TIER[c.tier].name;
-  const badge = c => '<span class="grade" data-grade="' + c.tier + '">' + rank(c) + '</span>' + (c.kind === 'evo' && c.tier === 'legend' ? '<span class="evo-tag">진화</span>' : '');
+  const MIX = { evo: '합체', awk: '진화' };
+  const diffName = PG.diffName;
+  const DIFF_UNLOCK = { normal: '초보 15웨이브 완주', hard: '숙련 15웨이브 완주', extreme: '어려움 15웨이브 완주', endless: '초보 15웨이브 완주' };
+  const rank = c => c.tier === 'evo' && MIX[c.kind] || PG.CARD_TIER[c.tier].name;
+  const badge = c => '<span class="grade" data-grade="' + c.tier + '">' + rank(c) + '</span>' + (MIX[c.kind] && c.tier === 'legend' ? '<span class="evo-tag">' + MIX[c.kind] + '</span>' : '');
 
   /* ---------- 움직임 틀 ---------- */
   const SPRING = 'cubic-bezier(.2,1.7,.4,1)';
@@ -94,11 +126,12 @@
     constructor(rootEl, opts) {
       this.root = rootEl; this.o = opts || {}; this.name = ''; this.from = '';
       this.rm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
-      this.vol = 0.7; this.muted = false; this.debug = false; this.speed = 1;
+      this.muted = false; this.debug = false; this.speed = 1;
       this.save = null; this.sim = null; this._t = performance.now(); this._timers = new Set();
       rootEl.classList.add('pg-ui');
       this.keys = true; this._setKeys(!(window.matchMedia && matchMedia('(hover: none) and (pointer: coarse)').matches));
       this._build(); this._listen();
+      PG.Settings.ui = this;
     }
 
     /* ---------- 배치: wide 넓은 화면, port 세로(전장을 돌려 크게), land 낮은 가로(단추를 양옆에) ----------
@@ -120,21 +153,23 @@
     // 키보드가 있는지. 손가락으로 누르면 단축키 글자를 숨기고, 글쇠를 누르면 다시 보인다
     _setKeys(v) { if (v === this.keys && this.root.dataset.keys) return; this.keys = v; this.root.dataset.keys = v ? '1' : '0'; }
 
-    /* ---------- 도우미 ---------- */
     _on(name, a) { const f = this.o.on && this.o.on[name]; return f ? f(a) : undefined; }
     _sfx(n) { this._on('sfx', n); }
     saveError(message) {
       const old = this.root.querySelector('.save-error');
       if (old) old.remove();
       const note = el('<p class="save-error" role="alert"></p>');
-      note.textContent = message; this.root.appendChild(note);
+      note.textContent = message;
+      if (this.dialog?.open) this.dialog.querySelector('header').after(note);
+      else this.root.appendChild(note);
       this._later(() => note.remove(), 3600);
     }
     _icon(sheet, name) { let u = null; try { u = this.o.icon && this.o.icon(sheet, name); } catch (e) { u = null; } return u || I.blank; }
     _pic(sheet, name) { return 'src="' + this._icon(sheet, name) + '" data-ic="' + sheet + '|' + name + '"'; }
     art(id) { this.root.querySelectorAll('img[data-ic^="' + id + '|"]').forEach(n => { n.src = this._icon(id, n.dataset.ic.split('|')[1]); }); }
     _an(node, key, frames, ms, easing, extra) {
-      if (this.rm && SHAKY[key]) return null;
+      if (SHAKY[key] && (this.rm || !PG.Settings.get('shake'))) return null;
+      if (key === 'flash' && PG.Settings.get('flash') === 'off') return null;
       const all = node._an || (node._an = {});
       if (all[key]) all[key].cancel();
       const a = node.animate(frames, Object.assign({ duration: ms, easing: easing || 'ease-out' }, extra));
@@ -142,16 +177,14 @@
     }
     _later(fn, ms) { const id = setTimeout(() => { this._timers.delete(id); fn(); }, ms); this._timers.add(id); return id; }
     _press(b) { if (b) this._an(b, 'press', K.squish, 420, 'linear'); }
-    _seen(save) { // 저장에서 소리 설정을 기억
-      if (!save) return;
-      this.save = save;
-      if (typeof save.vol === 'number') this.vol = clamp01(save.vol);
-      if (typeof save.mute === 'boolean') this._setMuted(save.mute);
+    _seen(save) {
+      if (save) this.save = save;
+      this._setMuted(PG.Settings.get('muted'));
     }
 
     _build() {
       const waves = PG.STAGE_LEN;
-      const oc = PG.OVERCLOCKS.filter(o => o.id !== 'cooling').map((o, i) =>
+      const oc = PG.OVERCLOCKS.map((o, i) =>
         '<div class="oc" data-st="ready" data-oc="' + o.id + '"><i class="beat"></i>' +
         '<button type="button" class="plate oc-b" data-act="oc" data-id="' + o.id + '" data-tip="oc:' + o.id + '">' +
         '<span class="sw"><span class="ic">' + (I[o.id] || '') + '</span></span>' +
@@ -163,18 +196,18 @@
         '<div class="pg-field" aria-hidden="true"></div><div class="pg-layer"></div>' +
         '<div class="pg-hud" hidden>' +
           '<header class="pg-top"><div class="t-gold"><span class="gi">' + I.gold + '</span><b class="num g-n">0</b><span class="lab">골드</span><button type="button" class="gun-level" data-act="autoMain" aria-label="주포 자동 구매 설정"></button><div class="floats"><i></i></div></div>' +
-          '<div class="t-wave"><div class="w-row"><span class="w-n">웨이브 <b class="num">1</b><span class="num sl">/' + waves + '</span></span><span class="w-t"></span><span class="w-p" role="img"></span><span class="w-r"><i>남은 적</i> <b class="num">0</b></span></div>' +
+          '<div class="t-wave"><div class="w-row"><span class="w-d"></span><span class="w-n">웨이브 <b class="num">1</b><span class="num sl">/' + waves + '</span></span><span class="w-t"></span><span class="w-p" role="img"></span><span class="w-r"><i>남은 적</i> <b class="num">0</b></span></div>' +
           '<div class="bar wbar"><i class="fl"></i></div>' +
-          '<div class="bar bbar"><i class="gh"></i><i class="fl"></i>' + PG.BOSS.phases.slice(1).map(p => '<u style="left:' + p.at * 100 + '%"></u>').join('') + '<i class="fx"></i></div></div></header>' +
+          '<div class="bar bbar"><i class="gh"></i><i class="fl"></i><u style="left:33.333333%"></u><u style="left:66.666667%"></u><i class="fx"></i></div></div></header>' +
           '<div class="pg-combo" data-tier="0"><div class="cb-in"><b class="num">0</b><span>연속 처치</span><em></em></div><div class="cb-t"><i></i></div></div>' +
           '<div class="arms"></div><div class="run-shop">' + shop + '</div>' +
           '<div class="pg-strip" role="status"><b></b><span></span></div>' +
           '<footer class="pg-bot"><section class="b-hp"><div class="hp-row"><span class="lab">코어 체력</span><span class="hp-s">정상</span><span class="hp-v"><b class="num">0</b><span class="num sl">/ 0</span></span></div>' +
           '<div class="bar hbar"><i class="gh"></i><i class="fl"></i><i class="sh"></i><i class="fx"></i></div></section>' +
-          '<section class="b-oc"><div class="heat"><span class="lab">발열</span><div class="bar tbar"><i class="fl"></i><i class="ho"></i></div><span class="num h-v">0%</span></div><div class="ocs">' + oc + '<div class="oc vaccine-panel"><button type="button" class="plate oc-b vaccine-use" data-act="vaccine"><span class="sw"><span class="ic">' + I.repair + '</span></span><span class="tx"><strong>백신</strong><small></small></span><kbd>4</kbd></button></div></div></section>' +
+          '<section class="b-oc"><div class="heat"><span class="lab">발열</span><div class="bar tbar"><i class="fl"></i><i class="ho"></i></div><span class="num h-v">0%</span></div><div class="ocs">' + oc + '<div class="oc vaccine-panel"><div class="plate oc-b vaccine-use" role="status"><span class="sw"><span class="ic"><img alt="" draggable="false" ' + this._art('vaccine_patch') + '></span></span><span class="tx"><strong>백신</strong><small>0</small></span></div><span class="vaccine-message" role="status" hidden></span></div></div></section>' +
           '<section class="b-pt"><span class="lab">적용한 패치 <b class="num">0</b></span><div class="pts"></div></section></footer>' +
         '</div>' +
-        '<nav class="pg-ctl">' + ctl('speed', '배속 바꾸기', '<b class="num">1×</b>') + ctl('pause', '일시정지', I.pause) + ctl('settings', '설정', '⚙') + '</nav>' +
+        '<div class="pg-loot" role="status"></div><nav class="pg-ctl">' + ctl('speed', '배속 바꾸기', '<b class="num">1×</b>') + ctl('pause', '일시정지', I.pause) + ctl('settings', '설정', '⚙') + '</nav>' +
         '<div class="pg-banner" aria-live="polite"><i class="bn-bg"></i><div class="sl s1"><b></b><span></span></div><div class="sl s2" aria-hidden="true"><b></b><span></span></div><div class="sl s3" aria-hidden="true"><b></b><span></span></div></div>' +
         '<aside class="pg-debug plate" hidden><dl><dt>초당 프레임</dt><dd class="num d-f">-</dd><dt>물리 오브젝트</dt><dd class="num d-o">-</dd><dt>해상도</dt><dd class="num d-r">-</dd><dt>그래픽 장치</dt><dd class="d-g">-</dd></dl></aside>' +
         '<div class="pg-load" role="status" hidden><span class="ld-t"></span><b class="num ld-n"></b><div class="bar ldbar"><i class="fl"></i></div></div>' +
@@ -183,28 +216,28 @@
       this.lay = 'wide'; this.loadEl = q('.pg-load'); this.probe = q('.tz-probe'); this.layer = q('.pg-layer'); this.field = q('.pg-field'); this.hudEl = q('.pg-hud'); this.ctl = q('.pg-ctl'); this.tip = q('.pg-tip'); this.dbg = q('.pg-debug'); this.strip = q('.pg-strip'); this.foot = q('.pg-bot');
       this.e = {
         gold: q('.g-n'), goldI: q('.gi'), float: q('.floats i'),
-        wn: q('.w-n b'), wnl: q('.w-n .sl'), wt: q('.w-t'), wp: q('.w-p'), wr: q('.w-r b'), wl: q('.w-r i'), wbar: q('.wbar .fl'), wave: q('.t-wave'),
+        wd: q('.w-d'), wn: q('.w-n b'), wnl: q('.w-n .sl'), wt: q('.w-t'), wp: q('.w-p'), wr: q('.w-r b'), wl: q('.w-r i'), wbar: q('.wbar .fl'), wave: q('.t-wave'),
         bfl: q('.bbar .fl'), bgh: q('.bbar .gh'), bfx: q('.bbar .fx'), bbar: q('.bbar'),
         combo: q('.pg-combo'), cbIn: q('.cb-in'), cbN: q('.cb-in b'), cbG: q('.cb-in em'), cbT: q('.cb-t i'),
         hp: q('.b-hp'), hpN: q('.hp-v b'), hpM: q('.hp-v .sl'), hpS: q('.hp-s'), hfl: q('.hbar .fl'), hgh: q('.hbar .gh'), hsh: q('.hbar .sh'), hfx: q('.hbar .fx'),
         heat: q('.heat'), heatF: q('.tbar .fl'), heatV: q('.h-v'), ocs: q('.ocs'),
-        pts: q('.pts'), arms: q('.arms'), ptN: q('.b-pt .lab b'),
+        pts: q('.pts'), arms: q('.arms'), loot: q('.pg-loot'), ptN: q('.b-pt .lab b'),
         dF: q('.d-f'), dO: q('.d-o'), dR: q('.d-r'), dG: q('.d-g'),
         level: q('.gun-level'), bSpeed: q('.ctl[data-act=speed]'), bPause: q('.ctl[data-act=pause]'), shop: q('.run-shop'), vaccine: q('.vaccine-panel'),
         banner: q('.pg-banner'), bnBg: q('.bn-bg'), bnS: Array.from(this.root.querySelectorAll('.pg-banner .sl'))
       };
-      this.oc = PG.OVERCLOCKS.filter(o => o.id !== 'cooling').map(o => {
+      this.oc = PG.OVERCLOCKS.map(o => {
         const w = q('.oc[data-oc=' + o.id + ']'), g = s => w.querySelector(s);
         return { id: o.id, name: o.name, w, b: g('.oc-b'), g: g('.gz i'), n: g('strong'), s: g('small'), fx: g('.fx'), beat: g('.beat'), why: g('.why'), chain: g('.chain'), st: 'ready', q: -1, txt: '', gl: 0, now: false, weak: false };
       });
       this._reset();
     }
     _reset() { // 새 판이면 지난 값을 비운다
-      const c = this.c = { gold: -1, wave: -1, rem: -1, wb: -1, bmode: -1, dead: false, bp: -1, bphase: -1, bf: -1, bg: -1, combo: -1, cg: null, tier: -1, ct: -1, hp: -1, max: -1, hf: -1, hg: -1, hs: '', shield: null, heat: -1, heatTxt: '', hot: null, cards: -1, floatAt: -1e9, floatSum: 0 };
+      const c = this.c = { diff: '', gold: -1, wave: -1, rem: -1, wb: -1, bmode: -1, dead: false, bp: -1, bphase: -1, bf: -1, bg: -1, combo: -1, cg: null, tier: -1, ct: -1, hp: -1, max: -1, hf: -1, hg: -1, hs: '', shield: null, heat: -1, heatTxt: '', hot: null, cards: -1, floatAt: -1e9, floatSum: 0 };
       c.g1 = { v: 0, hold: 0 }; c.g2 = { v: 0, hold: 0 };
       this.e.combo.classList.remove('show'); this.e.wave.classList.remove('boss', 'down');
       this.hudEl.classList.remove('hud-boss');
-      this.e.pts.textContent = '';
+      this.e.pts.textContent = ''; this.e.loot.textContent = '';
       this.e.wp.textContent = '';
       for (const o of this.oc) { o.st = ''; o.q = -1; o.txt = ''; o.n.textContent = o.name; }
     }
@@ -241,7 +274,6 @@
         this._act(b.dataset.act, b.dataset.id, b);
         if (e.detail > 0 && b.closest('.pg-hud,.pg-ctl')) b.blur(); // 마우스로 누른 HUD 단추가 Space를 가로채지 않게
       });
-      R.addEventListener('input', e => { if (e.target.dataset.act === 'volume') this._volume(+e.target.value / 100, e.target); });
       R.addEventListener('pointerover', e => {
         const t = e.target.closest('[data-tip]');
         if (e.pointerType === 'touch') { clearTimeout(this._tpT); const p = t && t.classList.contains('pt'); this._tip(p ? t : null); if (p) this._tpT = setTimeout(() => this._tip(null), 2600); return; } // 손가락: 가진 카드만 잠깐 보여 준다
@@ -272,42 +304,90 @@
       const c = e.code, s = this.name, t = e.target;
       if (c) this._setKeys(true);
       const onBtn = !!(t && t.closest && t.closest('button'));
+      if (this.dialog || this._slotsOpen) return;
       if (e.repeat) { if (c === 'Space' || c === 'Enter' || c === 'F3') e.preventDefault(); return; }
       if (dev && c === 'F3') { e.preventDefault(); return this._act('debug'); }
-      if (c === 'KeyM') return this._act('mute');
-      if (this.dialog) return;
-      const d = /^(Digit|Numpad)[1-9]$/.test(c) ? +c.slice(-1) : 0;
+      const key = action => PG.Settings.matches(action, c);
+      const pause = key('pause') || key('back') || key('space');
+      if (key('mute')) return this._act('mute');
+      const d = [1, 2, 3].find(i => key('slot' + i)) || 0;
       if (s === 'fight') {
-        if (c === 'Space' && onBtn) return;
-        if (d >= 1 && d <= this.oc.length) { e.preventDefault(); return this._act('oc', this.oc[d - 1].id); }
-        if (d === 4 && !this.e.vaccine.hidden) { e.preventDefault(); return this._act('vaccine'); }
-        if (c === 'Space' || c === 'Escape' || c === 'KeyP') { e.preventDefault(); this._press(this.e.bPause); return this._act('pause'); }
-        if (c === 'KeyF') { this._press(this.e.bSpeed); return this._act('speed'); }
+        if (c === 'Space' && onBtn && key('space')) return;
+        const oi = key('cooling') ? 3 : d - 1;
+        if (oi >= 0 && oi < this.oc.length && !this.oc[oi].w.hidden) { e.preventDefault(); return this._act('oc', this.oc[oi].id); }
+        if (pause) { e.preventDefault(); this._press(this.e.bPause); return this._act('pause'); }
+        if (key('speed')) { this._press(this.e.bSpeed); return this._act('speed'); }
       } else if (s === 'cards') {
         const cs = this.cur ? this.cur.querySelectorAll('.card') : [];
         if (d >= 1 && d <= cs.length) { e.preventDefault(); return this._act('pick', cs[d - 1].dataset.id, cs[d - 1]); }
-        if (c === 'ArrowLeft' || c === 'ArrowRight') { // 좌우로 고르고 Enter
-          e.preventDefault(); const i = Array.prototype.indexOf.call(cs, D.activeElement), n = cs.length;
-          if (n) cs[i < 0 ? 0 : (i + (c === 'ArrowRight' ? 1 : n - 1)) % n].focus();
+        if (key('select') && cs.length) {
+          e.preventDefault();
+          const card = D.activeElement.closest('.card') || cs[0];
+          return this._act('pick', card.dataset.id, card);
         }
+        if (key('left') || key('right')) {
+          e.preventDefault(); const i = Array.prototype.indexOf.call(cs, D.activeElement), n = cs.length;
+          if (n) cs[i < 0 ? 0 : (i + (key('right') ? 1 : n - 1)) % n].focus();
+        }
+      } else if (s === 'chest') {
+        const swap = !this.swapEl.hidden, opts = Array.from((swap ? this.swapEl : this.cur).querySelectorAll(swap ? 'button' : '.card, .reroll button')).filter(b => !b.disabled);
+        const pick = swap ? opts : opts.filter(b => b.classList.contains('card'));
+        const run = b => this._act(b.dataset.act, b.dataset.id, b);
+        if (swap && key('back')) { e.preventDefault(); return this._act('swapCancel'); }
+        if (d >= 1 && d <= pick.length) { e.preventDefault(); return run(pick[d - 1]); }
+        if (key('select')) { e.preventDefault(); return run(opts.includes(D.activeElement) ? D.activeElement : opts[0]); }
+        if (key('left') || key('right')) {
+          e.preventDefault(); const i = opts.indexOf(D.activeElement), n = opts.length;
+          opts[i < 0 ? 0 : (i + (key('right') ? 1 : n - 1)) % n].focus();
+        }
+      } else if (s === 'between') {
+        if (key('select') && !onBtn || key('back')) { e.preventDefault(); return this._act('betweenSkip'); }
       } else if (s === 'choice') {
-        if (d === 1 || c === 'Enter') { e.preventDefault(); return this._act('advance'); }
+        const bs = this.cur ? Array.from(this.cur.querySelectorAll('.ch-b')) : [];
+        if (d === 1) { e.preventDefault(); return this._act('advance'); }
+        if (d === 2 && this.cur && this.cur.querySelector('[data-act=retreat]')) { e.preventDefault(); return this._act('retreat'); }
+        if ((key('left') || key('right')) && bs.length > 1) {
+          e.preventDefault(); const i = bs.indexOf(D.activeElement);
+          bs[i < 0 ? 0 : (i + (key('right') ? 1 : bs.length - 1)) % bs.length].focus();
+        }
+        if (key('select')) {
+          e.preventDefault();
+          const active = D.activeElement && D.activeElement.closest('.ch-b');
+          return this._act(active ? active.dataset.act : 'advance');
+        }
       } else if (s === 'pause') {
-        if (c === 'Space' && onBtn) return; // 초점이 있는 단추를 누르는 것
-        if (c === 'Space' || c === 'Escape' || c === 'KeyP') { e.preventDefault(); return this._act('resume'); }
-        if (c === 'KeyR') return this._act('restart');
+        if (c === 'Space' && onBtn && key('space')) return;
+        if (pause) { e.preventDefault(); return this._act('resume'); }
+        if (key('restart')) return this._act('restart');
       } else if (s === 'result') {
-        if (c === 'KeyR') return this._act('restart');
+        if (key('restart')) return this._act('restart');
       } else if (s === 'upgrades') {
-        if (c === 'Escape') { e.preventDefault(); return this._act('home'); }
+        if (key('back')) { e.preventDefault(); return this._act(this.from === 'choice' || this.from === 'between' ? 'continueUpgrade' : 'home'); }
       } else if (s === 'title') {
-        if ((c === 'Enter' || c === 'Space') && !onBtn) { e.preventDefault(); return this._act(this.cur.querySelector('[data-act=continueRun]') ? 'continueRun' : 'start'); }
+        if ((key('select') || key('space')) && !onBtn) { e.preventDefault(); return this._act(this.cur.querySelector('[data-act=continueRun]') ? 'continueRun' : 'start'); }
       }
     }
     _act(act, id, b) {
-      if (act === 'oc') { if (this.name !== 'fight') return; const o = byId(this.oc, id); this._press(o.b); this._on(id === 'repair' ? 'repair' : 'oc', id); return; }
-      if (act === 'vaccine') { if (this.name === 'fight' && !this.e.vaccine.hidden && !this.e.vaccine.querySelector('.vaccine-use').disabled) { this._on('vaccine'); this._sfx('click'); } return; }
+      if (act === 'oc') { if (this.name !== 'fight') return; const o = byId(this.oc, id); this._press(o.b); const ok = this._on(id === 'repair' ? 'repair' : 'oc', id); if (ok === null) this.saveError('저장 실패 · 구매 취소'); else if (ok === true) this.root.querySelector('.save-error')?.remove(); return; }
       if (act === 'pick') return this._pick(id, b);
+      if (act === 'chestPick') return this._chestPick(+id, b);
+      if (act === 'swap') return this._chestPick(this._swapFor, null, id);
+      if (act === 'swapCancel') { this._swapOpen(-1); return this._sfx('click'); }
+      if (act === 'chestSkip') { if (!this._cardsReady()) return; this._picked = true; if (this._on('chestSkip') !== true) { this._picked = false; this._sfx('deny'); } return; }
+      if (act === 'evolve') { const done = this._on('evolve', { kind: b.dataset.kind, id }); if (done !== true) return this._sfx('deny'); const old = this.dialog; this._recipes(); old.close(); return; }
+      if (act === 'slots') return this._slotsScreen();
+      if (act === 'startWeapons') { this._sfx('click'); return this._startWeapons(); }
+      if (act === 'startWeapon') {
+        if (this._on('startWeapon', id) !== true) return this.saveError('저장 실패 · 다시 선택');
+        this._sfx('click'); this.dialog.close();
+        const was = this.cur.querySelector('.start-weapon'), now = el(this._startButton()); was.replaceWith(now); now.focus({ preventScroll: true }); return;
+      }
+      if (act === 'diffs') { this._sfx('click'); return this._diffs(); }
+      if (act === 'pickDiff') {
+        if (this._on('diff', id) !== true) { this._sfx('deny'); return this.saveError('저장 실패 · 다시 선택'); }
+        this._sfx('click'); this.dialog.close();
+        const was = this.cur.querySelector('.diff-pick'), now = el(this._diffButton()); was.replaceWith(now); now.focus({ preventScroll: true }); return;
+      }
       if (act === 'start' && PG.RunSave && PG.RunSave.peek()) {
         if (confirm('진행 중인 판을 끝내고 새 게임 시작?')) this._on('start', true);
         return;
@@ -320,11 +400,15 @@
         if (ok !== true) return this._sfx('deny');
         this.root.querySelector('.save-error')?.remove();
         this._sfx('buy');
-        if (['reroll', 'ward', 'max_hp'].includes(id)) this.screen('cards', { sim: s, offer: s.offer });
+        if (['reroll', 'ward', 'max_hp'].includes(id)) this.screen(this.name, { sim: s, offer: s.offer });
         else this._shop(s);
         return;
       }
       if (act === 'buy') return this._buy(id, b);
+      if (act === 'betweenTrade') { const ok = this._on('betweenTrade', id); if (ok === null) return this.saveError('저장 실패 · 구매 취소'); this.root.querySelector('.save-error')?.remove(); if (ok) this.screen('between', { sim: this.sim }); else this._sfx('deny'); return; }
+      if (act === 'hwTab') { this._hwTab = id; this._upFill(true); return; }
+      if (act === 'hwAuto') { if (this._on('hardwareAuto', id) === false) return this.saveError('저장 실패'); this.root.querySelector('.save-error')?.remove(); this._upFill(true); return; }
+      if (act === 'refund') { if (!this._refundArmed) { this._refundArmed = true; b.querySelector('.bl').textContent = '한 번 더 누르기'; return; } this._refundArmed = false; if (this._on('refund') === false) return this.saveError('환불 저장 실패'); this.root.querySelector('.save-error')?.remove(); b.querySelector('.bl').textContent = '무료 환불'; this._upFill(true); return; }
       if (b) this._press(b);
       if (act === 'mute') { const r = this._on('mute'); this._setMuted(typeof r === 'boolean' ? r : !this.muted); this._sfx('click'); return; }
       if (act === 'settings') return this._settings();
@@ -332,55 +416,65 @@
       if (act === 'autoSet') { if (this._on('autoSet', id) === false) return this.saveError('저장 실패 · 다시 선택'); const a = this.sim.autoMain; this.dialog.querySelectorAll('[data-act=autoSet]').forEach(b => { const v = b.dataset.id; b.setAttribute('aria-pressed', String(v === 'on' ? a.on : v === 'off' ? !a.on : Number(v) === a.reserve)); }); return; }
       if (act === 'recipes') return this._recipes();
       if (act === 'close') return this.dialog.close();
-      if (act === 'reset') {
-        if (confirm('진행 중인 판과 기록, 데이터 칩, 영구 강화를 모두 지울까요?')) {
-          this._on('reset'); this.dialog.close();
-        }
-        return;
-      }
       if (act === 'debug' && !dev) return;
       if (act === 'debug') { const r = this._on('debug'); this._setDebug(typeof r === 'boolean' ? r : !this.debug); this._sfx('click'); return; }
-      if (act === 'volume') return;
-      if (act === 'flash') { const m = this._on('flash', id); this.dialog.querySelectorAll('[data-act=flash]').forEach(x => { const on = x.dataset.id === m; x.classList.toggle('pri', on); x.setAttribute('aria-pressed', on); }); this._sfx('click'); return; }
       if (!MAIN_SFX[act]) this._sfx('click');
       this._on(act);
-    }
-    _volume(v, inp) {
-      this.vol = clamp01(v); inp.style.setProperty('--v', this.vol);
-      const o = this.dialog && this.dialog.querySelector('.vol-n'); if (o) o.textContent = Math.round(this.vol * 100);
-      this._on('volume', this.vol);
     }
     _setMuted(m) {
       if (m === this.muted) return;
       this.muted = m;
-      const p = this.dialog && this.dialog.querySelector('.p-mute'); if (p) p.textContent = m ? '소리 켜기' : '소리 끄기';
     }
     _setDebug(v) { if (v === this.debug) return; this.debug = v; this._dAt = 0; this.dbg.hidden = !v; const b = this.dialog && this.dialog.querySelector('[data-act=debug]'); if (b) b.setAttribute('aria-pressed', v); }
 
     _tip(t) {
       this._tipFor = t;
       this.root.classList.toggle('tipping', !!t);
+      this.tip.classList.remove('card-tip');
+      this.tip.style.width = this.tip.style.height = '';
       if (!t) { this.tip.classList.remove('show'); return; }
       const [k, id] = t.dataset.tip.split(':');
-      if (k === 'card') { const c = PG.card(id); if (!c) return; const f = this._face(id, t.classList.contains('card') ? this._cardSim : this.sim); const pairs = PG.WEAPONS.filter(w => w.kind === 'evo' && w.from.includes(id)).map(w => PG.weapon(w.from.find(v => v !== id)).name + ' → ' + w.name); this.tip.innerHTML = badge(c) + '<b>' + (c.main ? ' 주포 강화 · ' : ' ') + c.name + '</b><p>' + (f.detail || f.desc) + '</p><em>' + f.stat + (c.weak ? ' · 약점 ' + c.weak : '') + '</em>' + (pairs.length ? '<p>' + pairs.join(' · ') + '</p>' : ''); }
-      else if (k === 'rates') this.tip.innerHTML = '<b>등급 확률</b>';
+      if (k === 'card') { const c = PG.card(id); if (!c) return; const f = this._face(id, t.classList.contains('card') ? this._cardSim : this.sim); const pairs = this._table(this.sim).filter(r => r.need.some(n => n.id === id)).map(r => PG.card(r.need.find(n => n.id !== id).id).name + ' → ' + PG.weapon(r.id).name); this.tip.innerHTML = badge(c) + '<b>' + (c.main ? ' 주포 강화 · ' : ' ') + c.name + '</b><p>' + (f.detail || f.desc) + '</p><em>' + f.stat + (c.weak ? ' · 약점 ' + c.weak : '') + '</em>' + (pairs.length ? '<p>' + pairs.join(' · ') + '</p>' : ''); }
+      else if (k === 'rates') this.tip.innerHTML = '<b>무작위 카드의 등급 확률</b>';
       else {
         const o = byId(PG.OVERCLOCKS, id), s = this.sim && this.sim.oc && this.sim.oc[id];
         const cd = Math.round((id === 'firewall' && this.sim && this.sim._firewallRecharge ? this.sim._firewallRecharge() : s && s.cdMax || o.cd) * 10) / 10;
         const free = this.sim && this.sim.cards && this.sim.cards.indexOf('hotfix') >= 0;
-        this.tip.innerHTML = '<b>' + o.name + '</b><p>' + (id === 'repair' ? '무료 25% · 골드 10%' : o.desc) + '</p><em>' + (id === 'firewall' ? '충전 ' : '재사용 ') + cd + '초 · ' + (o.heat && !free ? '기본 발열 ' + o.heat : '발열 없음') + '</em>';
+        this.tip.innerHTML = '<b>' + o.name + '</b><p>' + (this.sim && this.sim.ocText ? this.sim.ocText(id) : o.desc) + '</p><em>' + (id === 'firewall' ? '충전 ' : '재사용 ') + cd + '초 · ' + (o.heat && !free ? '기본 발열 ' + o.heat : '발열 없음') + '</em>';
       }
-      const r = t.getBoundingClientRect(), w = this.tip.offsetWidth, hh = this.tip.offsetHeight, m = innerHeight * .012;
-      // 아래 계기판의 풍선은 발열 막대와 과열 띠를 가리지 않게 그 위에 띄운다
-      const top = this.lay === 'wide' && this.foot.contains(t) ? this.foot.getBoundingClientRect().top - (this.hudEl.classList.contains('lift') ? this.strip.offsetHeight : 0) : r.top;
-      const x = Math.max(m, Math.min(innerWidth - w - m, r.left + r.width / 2 - w / 2)), y = k === 'rates' ? Math.max(m, Math.min(innerHeight - hh - m, r.bottom + m)) : Math.max(m, top - hh - m);
+      const r = t.getBoundingClientRect();
+      if (this.lay === 'port' && t.classList.contains('card')) {
+        this.tip.style.width = r.width + 'px';
+        this.tip.style.height = r.height + 'px';
+        this.tip.style.transform = 'translate(' + r.left + 'px,' + r.top + 'px)';
+        this.tip.classList.add('show', 'card-tip');
+        return;
+      }
+      const w = this.tip.offsetWidth, hh = this.tip.offsetHeight, m = innerHeight * .012;
+      let x, y;
+      if (this.lay !== 'wide' && t.classList.contains('pt') && this.hudEl.contains(t)) {
+        // 휴대폰 패치 도움말은 전장 쪽에 띄워 전투·제어 단추를 가리지 않게 한다
+        const f = this.field.getBoundingClientRect();
+        if (this.lay === 'port') {
+          x = Math.max(f.left + m, Math.min(f.right - w - m, r.left + r.width / 2 - w / 2));
+          y = Math.max(f.top + m, f.bottom - (this.hudEl.classList.contains('lift') ? this.strip.offsetHeight : 0) - hh - m);
+        } else {
+          x = Math.max(f.left + m, f.right - w - m);
+          y = Math.max(f.top + m, Math.min(f.bottom - hh - m, r.top));
+        }
+      } else {
+        // 아래 계기판의 풍선은 발열 막대와 과열 띠를 가리지 않게 그 위에 띄운다
+        const top = this.lay === 'wide' && this.foot.contains(t) ? this.foot.getBoundingClientRect().top - (this.hudEl.classList.contains('lift') ? this.strip.offsetHeight : 0) : r.top;
+        x = Math.max(m, Math.min(innerWidth - w - m, r.left + r.width / 2 - w / 2));
+        y = k === 'rates' ? Math.max(m, Math.min(innerHeight - hh - m, r.bottom + m)) : Math.max(m, top - hh - m);
+      }
       this.tip.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
       this.tip.classList.add('show');
     }
 
     // 좁은 화면의 카드·갈림길·일시정지에서는 HUD가 칠한 채로 투명하다(css/compact.css). 화면 읽기 프로그램에도 숨기고, 그 안의 초점은 놓는다
     _veil() {
-      const off = this.lay !== 'wide' && (this.name === 'cards' || this.name === 'choice' || this.name === 'pause'), a = D.activeElement;
+      const off = this.lay !== 'wide' && ['cards', 'chest', 'choice', 'pause'].includes(this.name), a = D.activeElement;
       for (const n of [this.hudEl, this.ctl]) { if (off) n.setAttribute('aria-hidden', 'true'); else n.removeAttribute('aria-hidden'); if (off && a && n.contains(a)) a.blur(); }
     }
     screen(name, data) {
@@ -388,25 +482,25 @@
       this._seen(data.save);
       if (name === this.name && name === 'upgrades') { this._upFill(); return; }
       const old = this.cur, prev = this.name;
-      if (name === 'upgrades') this.from = prev;
-      this.name = name; this.root.dataset.screen = name; this._tip(null); this._tipLock = true; this._hov = null; this.hint(null); this._stripOff();
+      if (name === 'upgrades') { this.from = prev; this._refundArmed = false; }
+      this.name = name; this.root.dataset.screen = name; this._slotsOpen = false; if (name === 'between' && prev !== 'between') this._betweenAt = performance.now(); this._tip(null); this._tipLock = true; this._hov = null; this.hint(null); this._stripOff();
       if (this._raf) { cancelAnimationFrame(this._raf); this._raf = 0; }
       if (old) { // 나가는 화면은 눌리지 않게 하고 짧게 사라진다
         old.inert = true; old.querySelectorAll('[data-act]').forEach(n => n.removeAttribute('data-act')); const picked = old.classList.contains('picked');
         old.classList.add('out'); this._later(() => old.remove(), picked ? 560 : 200);
       }
       this.cur = null; this.loadEl.hidden = true;
-      const hud = name === 'fight' || name === 'cards' || name === 'choice' || name === 'pause';
+      const hud = ['fight', 'cards', 'chest', 'choice', 'pause'].includes(name);
       this.hudEl.hidden = !hud; this.e.ocs.inert = name !== 'fight'; this._veil();
       this.e.shop.hidden = name !== 'fight';
       if (name !== 'fight') this.e.vaccine.hidden = true;
       this.ctl.hidden = name !== 'title' && name !== 'fight';
       this.e.bSpeed.hidden = this.e.bPause.hidden = !hud; this.e.bSpeed.disabled = this.e.bPause.disabled = name !== 'fight';
       if (name !== 'fight') this._bannerOff();
-      if (name === 'fight') { if (D.activeElement && D.activeElement !== D.body) D.activeElement.blur(); return; }
-      const make = { title: this._title, cards: this._cards, pause: this._pause, choice: this._choice, result: this._result, upgrades: this._upgrades }[name];
+      if (name === 'fight') { this.refreshKeys(); if (D.activeElement && D.activeElement !== D.body) D.activeElement.blur(); return; }
+      const make = { title: this._title, cards: this._cards, chest: this._chest, between: this._between, pause: this._pause, choice: this._choice, result: this._result, upgrades: this._upgrades }[name];
       if (!make) return;
-      this.cur = make.call(this, data); this.layer.appendChild(this.cur);
+      this.cur = make.call(this, data); this.layer.appendChild(this.cur); this.refreshKeys();
       if (name === 'upgrades') this._upFill(true);
       const f = this.cur.querySelector('[data-focus]'); if (f && D.hasFocus()) f.focus({ preventScroll: true }); // 다른 쪽에 끼워 넣은 창에서는 누르기 전에 초점을 뺏지 않는다
       if (name === 'result') { this._count(); if (data.won && data.gradeReport) this._gradeReport(data.gradeReport, data.saveFailed, data.wave); }
@@ -414,29 +508,26 @@
     _btn(act, label, hint, cls, focus) {
       return '<button type="button" class="plate btn ' + (cls || '') + '" data-act="' + act + '"' + (focus ? ' data-focus' : '') + '><span class="bl">' + label + '</span>' + (hint || act === 'start' && this.name === 'title' ? '<span class="bh">' + (hint || '') + '</span>' : '') + '</button>';
     }
-    _cost(id, lv) { if (PG.Save && PG.Save.cost) return PG.Save.cost(id, lv); const u = byId(PG.UPGRADES, id); return Math.round(u.base * Math.pow(u.grow, lv)); }
+    _cost(id, lv) { return PG.Hardware.cost(id, lv); }
     _effect(id, lv) {
-      if (PG.Save && PG.Save.effectText) return PG.Save.effectText(id, lv);
-      const u = byId(PG.UPGRADES, id); const v = PG.Save.effect(id, lv); return u.unit.replace('{v}', Math.round(v * 100)).replace('{g}', v.toFixed(1));
+      const u = byId(PG.HW, id), value = PG.Hardware.effect(id, lv);
+      return u.unit === '%' ? (Math.round(value * 10000) / 100) + '%' : value + u.unit;
     }
-    _lv(id) { return (this.save && this.save.up && this.save.up[id]) || 0; }
-    _open(u) { return !this.save || !PG.Save || !PG.Save.isOpen || PG.Save.isOpen(this.save, u.id); }
-    _canBuy() { let n = 0; const g = this.save ? this.save.chips : 0; for (const u of PG.UPGRADES) { const lv = this._lv(u.id); if (lv < u.max && this._open(u) && this._cost(u.id, lv) <= g) n++; } return n; }
-    _shopHint() {
-      const n = this._canBuy(); if (n) return n + '종 강화 가능';
-      return PG.UPGRADES.some(u => this._lv(u.id) < u.max && this._open(u)) ? '' : '모두 최대 단계';
-    }
+    _lv(id) { return (this.save && this.save.hw && this.save.hw[id]) || 0; }
+    _open(u) { return !this.save || PG.Hardware.state(this.save, u.id).open; }
+    _canBuy() { return this.save ? PG.HW.filter(u => PG.Hardware.state(this.save, u.id).ok).length : 0; }
+    _shopHint() { return ''; }
 
     _title(d) {
       const run = PG.RunSave && PG.RunSave.peek();
       const s = this.save || {}, off = Math.floor(s.offlineChips || 0), best = typeof s.best === 'number' ? s.best : 0;
       return el('<div class="scr s-title"><div class="rack' + (run ? ' has-continue' : '') + '">' +
         '<div class="ru ru-logo">' + LOGO + '</div>' +
-        (run ? this._btn('continueRun', '이어하기', run.stage + '단 · 웨이브 ' + run.wave + ' · ' + num(run.gold) + ' 골드', 'big pri', true) : '') +
-        this._btn('start', '새 게임', '', run ? '' : 'big pri', !run) +
+        (run ? this._btn('continueRun', '이어하기', diffName(run.diff, run.wave - 1) + ' · ' + run.stage + '단 · 웨이브 ' + run.wave + ' · ' + num(run.gold) + ' 골드', 'big pri', true) : '') +
+        '<div class="start-row">' + this._btn('start', '새 게임', '', run ? '' : 'big pri', !run) + this._diffButton() + (s.hw && s.hw.startWeapon > 0 ? this._startButton() : '') + '</div>' +
         '<div class="ru ru-load is-hidden" aria-hidden="true" role="status"><span class="ld-t">전투 준비 중</span><b class="num ld-n">0%</b><div class="bar ldbar"><i class="fl"></i></div></div>' +
-        '<div class="title-actions">' + this._btn('upgrades', '영구 강화', this._shopHint(), 'big') +
-        this._btn('recipes', '무기 조합', '', 'sm') + '</div>' +
+        '<div class="title-actions">' + this._btn('upgrades', '증설', this._shopHint(), this._canBuy() ? 'big gold' : 'big') +
+        this._btn('recipes', '무기 조합', '', 'sm') + (PG.Slots ? this._btn('slots', '저장', '', 'sm') : '') + '</div>' +
         '<div class="ru ru-gold"><span class="gi">' + I.chip + '</span><span class="lab">보유 데이터 칩</span><b class="num">' + num(s.chips) + '</b>' +
         (best > 0 ? '<span class="lab rec">최고 웨이브 <b class="num">' + best + '</b>' + (s.score > 0 ? ' · 점수 <b class="num">' + num(s.score) + '</b>' : '') + '</span>' : '') + '</div>' +
         this._record() +
@@ -448,7 +539,7 @@
       const s = this.save, title = s && PG.endlessTitle && PG.endlessTitle(s.best);
       return (title ? '<p class="record-title">' + title + '</p>' : '') +
         (PG.Save.temporary ? '<p class="save-warning" role="alert">임시 플레이 · 새로고침하거나 창을 닫으면 기록 삭제</p>' : '') +
-        (s && s.backupFailed ? '<p class="save-warning" role="alert">기존 기록 백업 실패 · 저장 불가</p>' : '');
+        (s && s.backupFailed ? '<p class="save-warning" role="alert">기록 이전 또는 저장 실패 · 새로고침 후 다시 시도</p>' : '');
     }
 
     /* 그림 받는 진행률. 첫 화면: { ready, first, all, queued }, 전투 사이: { next }, null이면 지움. stat = { got, total, k, trouble } */
@@ -472,26 +563,85 @@
         this._btn('resume', '계속하기', '', 'pri', true) + this._btn('restart', '재시작', '') +
         this._btn('quit', '그만두기', PG.Save.temporary ? '이 창에서만 사용' : '') +
         this._btn('settings', '설정') +
-        this._btn('recipes', '무기 조합', '', 'sm') +
-        '<ul class="oc-help">' + PG.OVERCLOCKS.filter(o => o.id !== 'cooling').map(o => '<li data-oc="' + o.id + '">' + I[o.id] + '<b>' + o.name + '</b><span>' + (o.id === 'repair' ? '무료 25% · 골드 10%' : o.desc) + '</span></li>').join('') + '<li><span></span><b>백신</b><span>보스 충전 · 추가 80골드</span></li><li data-oc="cooling">' + I.cooling + '<b>자동 냉각</b><span>발열 65 이상</span></li></ul></div></div>');
+        '<div class="pause-more">' + this._btn('recipes', '무기 조합') + (PG.Slots ? this._btn('slots', '저장') : '') + '</div>' +
+        '<ul class="oc-help">' + PG.OVERCLOCKS.map(o => '<li data-oc="' + o.id + '">' + I[o.id] + '<b>' + (d.sim && d.sim.ocAuto && d.sim.ocAuto(o.id) ? '자동 ' : '') + o.name + '</b><span>' + (d.sim && d.sim.ocText ? d.sim.ocText(o.id) : o.desc) + '</span></li>').join('') + '</ul></div></div>');
     }
 
     _settings() {
-      const running = this.name === 'fight';
-      if (running) { this._on('pause'); if (this.name !== 'pause') return; }
-      const box = this.dialog = el('<dialog class="settings plate" aria-label="설정"><header><h1>설정</h1>' + this._btn('close', '닫기', '', 'sm') + '</header>' +
-        '<div class="ru vol"><span>볼륨</span><input type="range" aria-label="볼륨" min="0" max="100" step="1" data-act="volume" value="' + Math.round(this.vol * 100) + '" style="--v:' + this.vol + '"><b class="num vol-n">' + Math.round(this.vol * 100) + '</b>' +
-        '<button type="button" class="plate btn sm" data-act="mute"><span class="p-mute">' + (this.muted ? '소리 켜기' : '소리 끄기') + '</span></button></div>' +
-        '<div class="ru vol" role="group" aria-label="번쩍임"><span style="margin-right:auto">번쩍임</span>' + [['full', '보통'], ['low', '줄임'], ['off', '끔']].map(f => { const on = this._on('flash') === f[0]; return '<button type="button" class="plate btn sm' + (on ? ' pri' : '') + '" style="min-width:52px;justify-content:center" data-act="flash" data-id="' + f[0] + '" aria-pressed="' + on + '"><span>' + f[1] + '</span></button>'; }).join('') + '</div>' +
-        '<p>1 연사 · 2 방화벽 · 3 수리 · 4 백신<br>냉각 자동 · 1~3 카드 · 1 / Enter 다음<br>F 배속 · M 음소거<br>Space / P / Esc 일시정지 · R 재시작(일시정지·결과)</p>' +
-        (dev ? '<button class="plate btn sm" data-act="debug" aria-pressed="' + this.debug + '"><span>디버그 F3</span></button>' : '') +
-        '<footer><p>진행 중인 판 · 기록 · 데이터 칩 · 영구 강화 삭제</p>' + this._btn('reset', '기록 초기화', '', 'sm') + '</footer></dialog>');
-      this.root.appendChild(box);
-      box.onclose = () => {
-        this.dialog = null; box.remove();
-        if (running && this.name === 'pause') this._on('resume');
-      };
-      box.showModal();
+      if (this.name === 'fight') { this._on('pause'); if (this.name !== 'pause') return; }
+      PG.Settings.open();
+    }
+    _diffButton() {
+      const id = (this.save && this.save.diff && this.save.diff.last) || 'easy', name = diffName(id);
+      return '<button type="button" class="plate btn diff-pick" data-act="diffs" aria-label="난이도 ' + name + '"><span>' + name + '</span></button>';
+    }
+    _diffs() {
+      const s = this.save || {}, open = (s.diff && Array.isArray(s.diff.open)) ? s.diff.open : ['easy'], cur = (s.diff && s.diff.last) || 'easy';
+      const ids = (PG.DIFFS ? Object.keys(PG.DIFFS) : ['easy', 'normal', 'hard', 'extreme']).concat('endless');
+      const eb = Number(s.endlessBest) || 0, ef = s.endlessFrom && PG.DIFFS && PG.DIFFS[s.endlessFrom] ? PG.DIFFS[s.endlessFrom].name : '';
+      const cards = ids.map(id => {
+        const locked = !open.includes(id), name = diffName(id), pressed = !locked && id === cur;
+        const meta = locked ? '<span class="diff-lock">' + I.lock + '<span>' + (DIFF_UNLOCK[id] || '') + '</span></span>'
+          : id === 'endless' ? '<span class="diff-meta">최고 ' + eb + '웨이브' + (ef ? ' · ' + ef : '') + '</span>' : '';
+        return '<button type="button" class="plate sw-b diff-opt' + (locked ? ' locked' : '') + '" data-act="pickDiff" data-id="' + id + '" aria-pressed="' + pressed + '"' + (locked ? ' disabled' : '') + '><strong>' + name + '</strong>' + meta + '</button>';
+      }).join('');
+      const box = this.dialog = el('<dialog class="settings start-weapons diff-picker" aria-label="난이도"><header><h1>난이도</h1>' + this._btn('close', '닫기', '', 'sm') + '</header><div class="diff-grid">' + cards + '</div></dialog>');
+      const list = Array.from(box.querySelectorAll('.diff-opt:not(:disabled)'));
+      box.addEventListener('keydown', e => {
+        if (!list.length) return;
+        const i = list.indexOf(D.activeElement);
+        const step = PG.Settings.matches('right', e.code) || e.code === 'ArrowDown' ? 1 : PG.Settings.matches('left', e.code) || e.code === 'ArrowUp' ? -1 : 0;
+        if (step) { e.preventDefault(); list[i < 0 ? 0 : (i + step + list.length) % list.length].focus(); }
+        else if (PG.Settings.matches('select', e.code) && i >= 0 && !e.repeat) { e.preventDefault(); list[i].click(); }
+      });
+      this.root.appendChild(box); box.onclose = () => { if (this.dialog === box) this.dialog = null; box.remove(); }; box.showModal();
+      (box.querySelector('.diff-opt[aria-pressed=true]:not(:disabled)') || list[0] || box.querySelector('[data-act=close]')).focus();
+    }
+    _startButton() {
+      const w = PG.weapon(this.save.startWeapon);
+      return '<button type="button" class="plate btn start-weapon" data-act="startWeapons" aria-label="시작 무기 ' + w.name + '"><img alt="" draggable="false" ' + this._art(w.id) + '><span>' + w.name + '</span></button>';
+    }
+    _startWeapons() {
+      const box = this.dialog = el('<dialog class="settings start-weapons" aria-label="시작 무기"><header><h1>시작 무기</h1>' + this._btn('close', '닫기', '', 'sm') + '</header><div class="sw-grid">' +
+        PG.WEAPONS.filter(w => w.kind === 'wpn').map(w => '<button type="button" class="plate sw-b" data-act="startWeapon" data-id="' + w.id + '" aria-pressed="' + (w.id === this.save.startWeapon) + '"><img alt="" draggable="false" ' + this._art(w.id) + '><span>' + w.name + '</span></button>').join('') + '</div></dialog>');
+      const list = Array.from(box.querySelectorAll('.sw-b'));
+      box.addEventListener('keydown', e => {
+        const i = list.indexOf(D.activeElement), cols = list.filter(b => b.offsetTop === list[0].offsetTop).length;
+        const step = PG.Settings.matches('right', e.code) ? 1 : PG.Settings.matches('left', e.code) ? -1 : e.code === 'ArrowDown' ? cols : e.code === 'ArrowUp' ? -cols : 0;
+        if (step) { e.preventDefault(); list[i < 0 ? 0 : (i + step + list.length) % list.length].focus(); }
+        else if (PG.Settings.matches('select', e.code) && i >= 0 && !e.repeat) { e.preventDefault(); list[i].click(); }
+      });
+      this.root.appendChild(box); box.onclose = () => { if (this.dialog === box) this.dialog = null; box.remove(); }; box.showModal();
+      box.querySelector('[aria-pressed=true]').focus();
+    }
+    _slotsScreen() {
+      const done = () => { this._slotsOpen = false; };
+      this._slotsOpen = true;
+      PG.Slots.open(this.root, { mode: this.name, save: this.save, sim: this.name === 'pause' ? this.sim : null, onLoad: o => { done(); this._on('slotsLoaded', o); }, onClose: done });
+    }
+    refreshKeys() {
+      this.root.querySelectorAll('.oc[data-oc] kbd').forEach((n, i) => { n.textContent = PG.Settings.text(PG.Settings.key(i === 3 ? 'cooling' : 'slot' + (i + 1))); });
+      const label = action => PG.Settings.text(PG.Settings.key(action));
+      for (const action of ['speed', 'pause']) {
+        const b = this.ctl.querySelector('[data-act=' + action + ']');
+        let hint = b.querySelector('small');
+        if (!hint) hint = b.appendChild(D.createElement('small'));
+        hint.textContent = label(action);
+      }
+      if (this.cur) {
+        for (const [act, action] of [['resume', 'pause'], ['restart', 'restart']]) {
+          const b = this.cur.querySelector('[data-act=' + act + ']');
+          if (!b) continue;
+          let hint = b.querySelector('kbd');
+          if (!hint) hint = b.appendChild(D.createElement('kbd'));
+          hint.textContent = label(action);
+        }
+        this.cur.querySelectorAll('.card kbd').forEach((n, i) => { n.textContent = PG.Settings.text(PG.Settings.key('slot' + (i + 1))); });
+        const nav = this.cur.querySelector('.card-keys');
+        if (nav) nav.textContent = [label('left'), label('right'), label('select')].join(' · ');
+        const next = this.cur.querySelector('.ch-b.go kbd'); if (next) next.textContent = PG.Settings.text(PG.Settings.key('slot1'));
+        const stop = this.cur.querySelector('.ch-b.stop kbd'); if (stop) stop.textContent = PG.Settings.text(PG.Settings.key('slot2'));
+      }
     }
 
     _autoMain() {
@@ -502,10 +652,15 @@
 
     _recipes() {
       const sim = this.name === 'pause' ? this.sim : null;
-      const rows = PG.WEAPONS.filter(w => w.kind === 'evo').map(w => {
-        const parts = w.from.map(id => '<span class="recipe-part' + (sim && sim.arm(id) ? ' owned' : '') + '"><img alt="" ' + this._art(id) + '>' + PG.weapon(id).name + '</span>').join('<span aria-hidden="true">+</span>');
-        return '<li><div>' + parts + '</div><b class="recipe-result">→ <img alt="" ' + this._art(w.id) + '>' + w.name + '</b></li>';
-      }).join('');
+      const part = n => {
+        const lv = sim ? this._ownLv(sim, n.id) : 0, name = PG.card(n.id).name, st = !sim ? '' : lv >= n.lv ? ' owned' : lv ? ' low' : ' miss';
+        return '<span class="recipe-part' + st + '"><img alt="" ' + this._art(n.id) + '><span>' + name + '</span><b class="num">' + (sim ? lv + '/' + n.lv : n.lv) + '단</b></span>';
+      };
+      const mixes = this._table(sim).map(r => ({ r, done: !!(sim && sim.arm(r.id)), n: r.need.filter(n => sim && this._ownLv(sim, n.id) >= n.lv).length + r.need.filter(n => sim && this._ownLv(sim, n.id)).length / 10 }))
+        .sort((x, y) => y.r.ready - x.r.ready || y.done - x.done || y.n - x.n);
+      const rows = kind => mixes.filter(m => m.r.kind === kind).map(({ r, done }) =>
+        '<li class="' + (r.ready ? 'ready' : done ? 'done' : '') + '"><div>' + r.need.map(part).join('<i class="plus" aria-hidden="true">+</i>') + '</div><div class="recipe-out"><b class="recipe-result"><i aria-hidden="true">→</i> <img alt="" ' + this._art(r.id) + '>' + PG.weapon(r.id).name + '</b>' +
+        (r.ready ? '<button type="button" class="plate btn sm gold" data-act="evolve" data-kind="' + kind + '" data-id="' + r.id + '"' + (sim.state === 'chest' ? ' disabled' : '') + '><span class="bl">' + KIND[kind][0] + '</span></button>' : done ? '<em>보유</em>' : '') + '</div></li>').join('');
       const sy = sim && typeof sim.synergy === 'function' ? sim.synergy() : [];
       const effects = [
         ['blast', '폭발', '폭발에 맞은 적이 충돌하면 추가 피해', '폭발 처치 시 추가 폭발'],
@@ -518,55 +673,148 @@
         const n = (sy.find(s => s.id === id) || {}).n || 0, target = n < 2 ? 2 : 4;
         return '<span>' + name + ' ' + Math.min(n, target) + '/' + target + ' · ' + (n >= 4 ? '다 모음' : (target - n) + '개 더 모으면 ' + (target === 2 ? two : four)) + '</span>';
       }).join('');
-      const box = this.dialog = el('<dialog class="settings recipes" aria-label="무기 조합"><header><h1>무기 조합</h1>' + this._btn('close', '닫기', '', 'sm') + '</header><section class="recipe-synergy"><b>같은 계열</b>' + families + '</section><ul class="recipe-list">' + rows + '</ul></dialog>');
+      const box = this.dialog = el('<dialog class="settings recipes" aria-label="무기 조합"><header><h1>무기 조합</h1>' + this._btn('close', '닫기', '', 'sm') + '</header>' + ['evolve', 'fuse'].map(k => '<section class="recipe-group"><h2>' + kindChip(k) + '</h2><ul class="recipe-list">' + rows(k) + '</ul></section>').join('') + '<section class="recipe-synergy"><b>같은 계열</b>' + families + '</section>' + '</dialog>');
       this.root.appendChild(box);
-      box.onclose = () => { this.dialog = null; box.remove(); };
+      box.onclose = () => { if (this.dialog === box) this.dialog = null; box.remove(); };
       box.showModal();
     }
 
-    _end(wave) { return Math.min(PG.WAVES.length, (Math.floor(wave / PG.STAGE_LEN) + 1) * PG.STAGE_LEN); } // 이 웨이브가 든 스테이지의 마지막 웨이브
+    _end(wave) { return (Math.floor(wave / PG.STAGE_LEN) + 1) * PG.STAGE_LEN; }
     _choice(d) {
-      const c = d.sim.choice, skin = c.skin && PG.CORE_SKINS[c.skin.level];
+      const c = d.sim.choice, skin = c.skin && PG.coreSkin(c.skin.level);
       const r = typeof d.sim.gradeReport === 'function' ? d.sim.gradeReport() : null;
       const labels = { hp: '체력', time: '시간', combo: '연속 처치', repair: '수리' };
       const rows = Object.keys(labels).map(id => {
         const item = r && r.items && r.items[id];
         return '<li><span>' + labels[id] + '</span><b>' + (item && item.score != null ? Math.round(item.score * 10) / 10 + ' / ' + item.max : '기록 없음') + '</b></li>';
       }).join('');
+      const fork = c && c.from === 16;
+      const actions = fork
+        ? '<div class="ch-fork"><button type="button" class="plate ch-b go" data-act="advance" data-focus><kbd>1</kbd><strong>무한 이어 가기</strong></button>' +
+          '<button type="button" class="plate ch-b stop" data-act="retreat"><kbd>2</kbd><strong>끝내기</strong></button></div>'
+        : '<button type="button" class="plate ch-b go" data-act="advance" data-focus><kbd>1</kbd><strong>다음</strong></button>';
       return el('<div class="scr s-choice"><div class="rack"><h1>' + (c.from - 1 > PG.MAIN_WAVES ? '웨이브 ' + (c.from - 1) : '스테이지 ' + (c.stage - 1)) + ' 돌파</h1>' +
         '<div class="choice-grade" data-grade="' + (r ? r.grade : '') + '"><b class="grade-stamp">' + (r ? r.grade : '—') + '</b></div><ul class="choice-scores">' + rows + '</ul>' +
         '<p class="ch-g">받은 칩 ' + num(c.chips) + (skin ? ' · <i class="skin-color" style="background:' + skin.color + '"></i> 새 코어 색' : '') + '</p>' +
-        '<button type="button" class="plate ch-b go" data-act="advance" data-focus><kbd>1</kbd><strong>다음</strong></button></div></div>');
+        actions + '</div></div>');
     }
 
     _cards(d) {
-      this._cardAt = performance.now(); this._picked = false; this._cardSim = d.sim;
+      this._cardAt = performance.now(); this._guard = 350; this._picked = false; this._cardSim = d.sim;
       const row = d.sim && d.sim.shop && d.sim.shop().find(r => r.id === 'reroll');
       const none = row && row.why === 'none';
-      const extras = (d.sim && d.sim.shop ? d.sim.shop() : []).filter(r => ['ward', 'max_hp'].includes(r.id)).map(r => '<button class="plate trade" data-act="trade" data-id="' + r.id + '"' + (r.ok ? '' : ' disabled') + '><strong>' + (r.id === 'ward' ? '<span class="ward-when">다음 웨이브 </span>보호막 15%' : '최대 체력 +10%') + '<span class="extra-cost"><i> · </i>' + num(r.cost) + ' 골드</span></strong></button>').join('');
-      const reroll = row ? '<div class="reroll"><span>' + num(d.sim.gold) + ' 골드</span><button class="plate trade" data-act="trade" data-id="reroll"' + (row.ok ? '' : ' disabled') + '><strong>' + (none ? '바꿀 카드 없음' : row.name + ' · ' + num(row.cost) + ' 골드') + '</strong></button>' + extras + '</div>' : '';
+      const extras = (d.sim && d.sim.shop ? d.sim.shop() : []).filter(r => ['ward', 'max_hp'].includes(r.id) && r.why !== 'cards').map(r => '<button class="plate trade" data-act="trade" data-id="' + r.id + '"' + (r.ok ? '' : ' disabled') + '><strong>' + (r.id === 'ward' ? '<span class="ward-when">다음 웨이브 </span>보호막 15%' : '최대 체력 +10%') + '<span class="extra-cost"><i> · </i>' + num(r.cost) + ' 골드</span></strong></button>').join('');
+      const reroll = row && (row.ok || none || row.why === 'gold') ? '<div class="reroll"><span>' + num(d.sim.gold) + ' 골드</span><button class="plate trade" data-act="trade" data-id="reroll"' + (row.ok ? '' : ' disabled') + '><strong>' + (none ? '바꿀 카드 없음' : row.name + ' · ' + num(row.cost) + ' 골드') + '</strong></button>' + extras + '</div>' : '';
       const offer = d.offer || [], w = d.sim ? d.sim.wave : -1;
       const picks = d.sim ? d.sim.picks : 0, extended = d.sim && typeof d.sim.dropRate === 'function';
       const level = extended ? picks : Math.min(picks, PG.POWER.length - 1), pn = extended ? level + 1 : Math.min(level + 1, PG.POWER.length - 1), pw = PG.POWER[pn];
       const pow = '<p class="pow"><b>화력 ' + level + (pn === level ? '단계 (최대)' : ' → ' + pn + '단계') + '</b>' + (pw ? ' 공격력 +' + Math.round((pw.dmg - 1) * 100) + '%' : '') + '</p>';
       const rates = d.sim && typeof d.sim.dropRate === 'function' ? d.sim.dropRate() : null;
-      const rateLine = rates ? '<div class="drop-rates" data-tip="rates" aria-label="무작위 평균 등급 확률 · 확정 진화 제외">' + [['common', '일반'], ['rare', '희귀'], ['epic', '영웅'], ['legend', '전설']].map(([id, name]) => '<span data-grade="' + id + '">' + name + ' ' + (Math.round(rates[id] * 10) / 10) + '%</span>').join('') + '</div>' : '';
+      const rateLine = rates ? '<div class="drop-rates" data-tip="rates" aria-label="무작위 카드의 등급 확률">' + [['common', '일반'], ['rare', '희귀'], ['epic', '영웅'], ['legend', '전설']].map(([id, name]) => '<span data-grade="' + id + '">' + name + ' ' + (Math.round(rates[id] * 10) / 10) + '%</span>').join('') + '</div>' : '';
       const html = offer.map((id, i) => {
         const c = this._face(id, d.sim), def = PG.card(id);
-        const combos = PG.WEAPONS.filter(v => v.kind === 'evo' && v.from.includes(id)).map(v => {
-          const other = v.from.find(w => w !== id), partner = PG.weapon(other), owned = d.sim && d.sim.arm && d.sim.arm(other);
-          return '<span class="c-combo' + (owned ? ' ready' : '') + '"><img alt="" ' + this._art(other) + '><span><span class="c-partner-name">' + gwa(partner.name) + ' </span>→ ' + v.name + '</span></span>';
-        }).join('');
+        const combos = this._pairs(id, d.sim);
         if (i) this._later(() => { if (this.name === 'cards') this._sfx('cardShow'); }, 60 + i * 90); // 첫 장 소리는 'cards' 사건 때 난다
-        return '<button type="button" class="card k-' + c.kind + '" data-grade="' + def.tier + '" data-act="pick" data-id="' + id + '" data-tip="card:' + id + '" style="--i:' + i + '" aria-label="' + rank(def) + ' ' + c.top + ' ' + c.name + '. ' + c.detail + '. ' + c.stat + (def.weak ? '. 약점 ' + def.weak : '') + '"><span class="tilt"><span class="flip">' +
-          '<span class="face front"><span class="pcb"><span class="c-top">' + badge(def) + '<span>' + c.top + '</span><kbd>' + (i + 1) + '</kbd></span>' +
-          '<span class="c-ic"><img alt="" draggable="false" ' + this._art(id) + '></span>' +
-          '<strong>' + c.name + '</strong><span class="c-d">' + c.desc + '</span><span class="c-combos">' + combos + '</span><span class="c-s">' + c.line + '</span></span><i class="pins"></i><i class="fx"></i></span>' +
-          '<span class="face back"><span class="pcb"></span><i class="pins"></i></span></span></span></button>';
+        return this._cardHtml({ act: 'pick', key: id, id, i, c, tier: def.tier, top: badge(def) + '<span>' + c.top + '</span>', combos, weak: def.weak });
       }).join('');
-      return el('<div class="scr s-cards"><div class="c-h"><h1>' + (offer.every(id => PG.weapon(id)) ? '무기 선택' : offer.some(id => PG.weapon(id)) ? '무기 · 패치 선택' : '패치 선택') + '</h1>' + pow + rateLine + this._foes(w + 1) + '</div><div class="deck">' + html + '</div>' + reroll + '</div>');
+      return el('<div class="scr s-cards"><div class="c-h"><h1>' + (offer.every(id => PG.weapon(id)) ? '무기 선택' : offer.some(id => PG.weapon(id)) ? '무기 · 패치 선택' : '패치 선택') + '<kbd class="card-keys"></kbd></h1>' + pow + rateLine + this._foes(w + 1) + '</div><div class="deck">' + html + '</div>' + reroll + '</div>');
     }
-    _art(id) { const w = PG.weapon(id); return w ? this._pic('icons_weapons', id) : /^vac_|^vaccine_patch$/.test(id) ? this._pic('icons_vaccine', id) : this._pic(PG.card(id) && PG.card(id).from ? 'icons_cards2' : 'icons_cards', id); }
+
+    _cardHtml(o) {
+      const c = o.c;
+      return '<button type="button" class="card k-' + c.kind + (o.cls || '') + '" data-grade="' + o.tier + '" data-act="' + o.act + '" data-id="' + o.key + '"' + (PG.card(o.id) ? ' data-tip="card:' + o.id + '"' : '') + ' style="--i:' + o.i + '" aria-label="' + o.top.replace(/<svg.*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ').trim() + ' ' + c.name + '. ' + (c.detail || c.desc) + '. ' + c.stat + (o.weak ? '. 약점 ' + o.weak : '') + '"><span class="tilt"><span class="flip">' +
+        '<span class="face front"><span class="pcb"><span class="c-top">' + o.top + '<kbd>' + (o.i + 1) + '</kbd></span>' +
+        '<span class="c-ic">' + (o.pic || '<img alt="" draggable="false" ' + this._art(o.id) + '>') + '</span>' +
+        '<strong>' + c.name + '</strong><span class="c-d">' + c.desc + '</span><span class="c-combos">' + o.combos + '</span><span class="c-s">' + c.line + '</span></span><i class="pins"></i><i class="fx"></i></span>' +
+        '<span class="face back"><span class="pcb"></span><i class="pins"></i></span></span></span></button>';
+    }
+    _table(sim) { return PG.Evolve ? PG.Evolve.table(sim) : []; }
+    _ownLv(sim, id) {
+      const t = sim.arm(id); if (t) return this._armLv(t);
+      const c = byId(sim.cats || [], id); return c ? c.lv : 0;
+    }
+    _armLv(t) { return t.def.kind === 'wpn' ? t.lv : (t.up || 0) + 1; }
+    _pairs(id, sim) { // 이 무기나 촉매가 들어가는 조합. 짝을 가진 것부터
+      return this._table(sim).filter(r => r.need.some(n => n.id === id)).map(r => { const other = r.need.find(n => n.id !== id).id; return { r, other, own: !!(sim && this._ownLv(sim, other)) }; })
+        .sort((x, y) => y.own - x.own).slice(0, 3).map(({ r, other, own }) =>
+          '<span class="c-combo' + (own ? ' ready' : '') + '"><img alt="" ' + this._art(other) + '><span><span class="c-partner-name">' + gwa(PG.card(other).name) + ' </span>→ ' + PG.weapon(r.id).name + '</span></span>').join('');
+    }
+    _cells(kind, sim) { // 무기나 촉매 칸 한 줄. 빈칸도 보인다
+      const own = kind === 'arm' ? (sim.arms || []).map(t => ({ id: t.id, lv: this._armLv(t), def: t.def })) : (sim.cats || []).map(c => ({ id: c.id, lv: c.lv, def: PG.card(c.id) }));
+      const max = Math.max(own.length, sim.slots ? sim.slots()[kind].max : 0);
+      return own.map(o => '<span class="cell" data-grade="' + o.def.tier + '" data-id="' + o.id + '" data-tip="card:' + o.id + '" role="img" aria-label="' + o.def.name + ' ' + o.lv + '단계"><img alt="" draggable="false" ' + this._art(o.id) + '><b class="num">' + o.lv + '</b></span>').join('') +
+        ('<span class="cell empty" role="img" aria-label="빈 ' + KIND[kind][0] + ' 칸"></span>').repeat(max - own.length);
+    }
+    _chest(d) {
+      const sim = d.sim, offer = this._offer = sim.offer || [];
+      this._cardAt = performance.now(); this._guard = 600; this._picked = false; this._cardSim = sim; this._swapFor = -1;
+      const row = sim.shop().find(r => r.id === 'reroll'), rates = typeof sim.dropRate === 'function' ? sim.dropRate() : null;
+      const cards = offer.map((o, i) => {
+        if (i) this._later(() => { if (this.name === 'chest') this._sfx('cardShow'); }, 60 + i * 90);
+        const mix = o.kind === 'evolve' || o.kind === 'fuse', def = PG.card(o.id), full = this._full(sim, o);
+        const c = o.kind === 'item' ? this._itemFace(o.id) : this._face(o.id, sim);
+        if (o.kind === 'arm') c.top = o.lv + '단계';
+        else if (o.kind === 'cat') { c.top = o.lv + '단계'; c.kind = 'cat'; }
+        else if (o.kind === 'limit') { c.top = ''; c.desc = c.detail = '무기 피해 증가'; c.line = c.stat = '피해 +8%'; }
+        else if (mix) { c.top = ''; c.line = def.briefStat || def.stat; c.desc = def.brief || def.desc; }
+        else c.top = '';
+        const need = mix && this._table(sim).find(r => r.kind === o.kind && r.id === o.id);
+        const combos = need ? '<span class="c-combo ready from">' + need.need.map(n => '<img alt="' + PG.card(n.id).name + '" ' + this._art(n.id) + '>').join('<i>+</i>') + '</span>' : o.kind === 'arm' || o.kind === 'cat' ? this._pairs(o.id, sim) : '';
+        return this._cardHtml({ act: 'chestPick', key: i, id: o.id, i, c, cls: mix ? ' mix' : '', tier: def ? def.tier : 'common', pic: def ? '' : itemPic(o.id),
+          top: kindChip(o.kind) + (def && !mix ? badge(def) : '') + '<span>' + c.top + '</span>' + (full ? '<span class="full">교체</span>' : ''), combos, weak: def && def.weak });
+      }).join('');
+      const node = el('<div class="scr s-chest"><div class="c-h"><h1>상자<kbd class="card-keys"></kbd></h1>' +
+        (rates ? '<div class="drop-rates" data-tip="rates" aria-label="무작위 카드의 등급 확률">' + [['common', '일반'], ['rare', '희귀'], ['epic', '영웅'], ['legend', '전설']].map(([id, name]) => '<span data-grade="' + id + '">' + name + ' ' + (Math.round(rates[id] * 10) / 10) + '%</span>').join('') + '</div>' : '') +
+        '<div class="own">' + ['arm', 'cat'].map(k => '<div class="cells" data-kind="' + k + '"><span class="lab">' + KIND[k][0] + '</span>' + this._cells(k, sim) + '</div>').join('') + '</div></div>' +
+        '<div class="deck">' + cards + '</div><div class="swap" hidden></div>' +
+        '<div class="reroll"><span>' + num(sim.gold) + ' 골드</span>' + (row ? '<button type="button" class="plate trade" data-act="trade" data-id="reroll"' + (row.ok ? '' : ' disabled') + '><strong>' + (row.why === 'none' ? '바꿀 후보 없음' : row.name + ' · ' + (row.cost ? num(row.cost) + ' 골드' : '무료')) + '</strong></button>' : '') +
+        '<button type="button" class="plate trade skip" data-act="chestSkip"><strong>넘기기</strong></button></div></div>');
+      this.swapEl = node.querySelector('.swap');
+      return node;
+    }
+    _itemFace(id) { const d = PG.Drops && PG.Drops.ITEMS && PG.Drops.ITEMS[id] || { name: KIND.item[0], desc: '' }; return { kind: 'item', name: d.name, desc: d.desc, detail: d.desc, stat: '', line: '바로 사용', top: '' }; }
+    _full(sim, o) {
+      if (o.kind !== 'arm' && o.kind !== 'cat') return false;
+      const s = sim.slots()[o.kind]; return s.n >= s.max && !this._ownLv(sim, o.id);
+    }
+    _swapOpen(i) { // 칸이 찼을 때 버릴 것 고르기. -1이면 닫고 후보로 돌아간다
+      const o = this._offer[i], box = this.swapEl, was = this._swapFor; this._swapFor = i;
+      this.cur.classList.toggle('swapping', !!o); box.hidden = !o; this._tip(null);
+      if (!o) { const c = this.cur.querySelectorAll('.card')[was]; if (c) c.focus({ preventScroll: true }); return; }
+      const sim = this._cardSim, own = o.kind === 'arm' ? sim.arms.map(t => ({ id: t.id, lv: this._armLv(t) })) : sim.cats;
+      box.innerHTML = '<h2>버릴 ' + KIND[o.kind][0] + '</h2><div class="swap-l">' + own.map((t, n) => { const def = PG.card(t.id); return '<button type="button" class="plate swap-b" data-act="swap" data-id="' + t.id + '" data-grade="' + def.tier + '">' + (n < 3 ? '<kbd>' + PG.Settings.text(PG.Settings.key('slot' + (n + 1))) + '</kbd>' : '') + '<img alt="" ' + this._art(t.id) + '><strong>' + def.name + '</strong><span>' + t.lv + '단계</span></button>'; }).join('') +
+        '</div><button type="button" class="plate btn sm" data-act="swapCancel"><span class="bl">취소</span></button>';
+      box.querySelector('button').focus({ preventScroll: true });
+    }
+    _chestPick(i, b, swap) {
+      if (!this._cardsReady()) return;
+      const o = this._offer[i]; if (!o) return;
+      if (swap === undefined && this._full(this._cardSim, o)) { this._swapOpen(i); return this._sfx('click'); }
+      const cur = this.cur, cards = cur.querySelectorAll('.card'); b = b || cards[i];
+      this._picked = true; cur.classList.remove('swapping'); this.swapEl.hidden = true;
+      cur.classList.add('picked'); cards.forEach(c => { c.classList.add(c === b ? 'win' : 'lose'); c.firstElementChild.style.transform = ''; });
+      this._an(b.querySelector('.fx'), 'flash', K.flash, 380);
+      if (this._on('chestTake', { i, swap }) === true) return;
+      this._picked = false; this._swapFor = -1; cur.classList.remove('picked'); cards.forEach(c => c.classList.remove('win', 'lose'));
+      this._an(b, 'deny', K.deny, 340, 'linear'); this._sfx('deny');
+    }
+    _loot(html, label) { // 전투를 멈추지 않는 작은 표시. 석 줄까지
+      const box = this.e.loot, n = el('<div class="loot" aria-label="' + label + '">' + html + '</div>');
+      box.appendChild(n); while (box.children.length > 3) box.firstChild.remove();
+      this._an(n, 'in', K.drop, 260); this._later(() => n.classList.add('out'), 2000); this._later(() => n.remove(), 2300);
+    }
+    _lootIcon(o) {
+      const def = PG.card(o.id), name = def ? def.name : this._itemFace(o.id).name;
+      return '<span class="cell" data-grade="' + (def ? def.tier : 'common') + '" title="' + name + '">' + (def ? '<img alt="' + name + '" ' + this._art(o.id) + '>' : itemPic(o.id, name)) + (o.lv > 1 ? '<b class="num">' + o.lv + '</b>' : '') + '</span>';
+    }
+
+    _between(d) {
+      const rows = d.sim.shop();
+      return el('<div class="scr s-between"><div class="rack">' + this._btn('upgrades','증설','',this._canBuy() ? 'gold' : '') +
+        ['ward','max_hp'].map(id => { const row = rows.find(r => r.id === id); return '<button type="button" class="plate btn ' + (row.ok ? 'gold' : '') + '" data-act="betweenTrade" data-id="' + id + '"' + (row.ok ? '' : ' disabled') + '><span class="bl">' + (id === 'ward' ? '보호막' : '최대 체력') + ' · <span class="between-gold">' + I.gold + '</span> ' + num(row.cost) + '</span></button>'; }).join('') +
+        this._btn('betweenSkip','다음','','sm').replace('</button>', '<i class="left" style="animation-delay:-' + Math.round(performance.now() - this._betweenAt) + 'ms"></i></button>') + '</div></div>');
+    }
+    _art(id) { const w = PG.weapon(id); return w ? this._pic('icons_weapons', w.kind === 'awk' ? 'weapon_' + id.slice(4) : id) : /^vac_|^vaccine_patch$/.test(id) ? this._pic('icons_vaccine', id) : this._pic(PG.card(id) && PG.card(id).from ? 'icons_cards2' : 'icons_cards', id); }
     _face(id, sim) {
       const c = PG.card(id) || { id, kind: 'eco', name: id, desc: '', stat: '' }, own = sim && sim.arm ? sim.arm(id) : null, nm = w => PG.weapon(w).name;
       const f = { kind: c.kind, name: c.name, desc: c.brief || c.desc, detail: c.desc, stat: c.stat, top: c.main ? '주포 강화' : PG.CARD_KIND[c.kind], line: c.briefStat || c.stat };
@@ -581,27 +829,31 @@
           vac_goldguard: '보호막 ' + pct(v.shield) + '% · 웨이브마다' };
         f.line = lines[id] || f.line;
       }
-      if (c.kind === 'evo' && own) { f.top = (own.up + 2) + '단계'; f.detail = f.desc = c.up[own.up]; f.line = f.stat = '피해 +' + Math.round((PG.ARM.evoUp[own.up + 1] / PG.ARM.evoUp[own.up] - 1) * 100) + '%'; }
+      if (own && c.kind !== 'wpn') { if (own.up < 2) { const up = c.kind === 'awk' ? PG.ARM.awk.up : PG.ARM.evoUp; f.top = (own.up + 2) + '단계'; f.detail = f.desc = c.up[own.up]; f.line = f.stat = '피해 +' + Math.round((up[own.up + 1] / up[own.up] - 1) * 100) + '%'; } }
       else if (c.kind === 'evo') { f.top = '1단계'; f.stat = nm(c.from[0]) + ' + ' + eul(nm(c.from[1])) + ' 하나로. ' + c.stat;
         if (id === 'evo_aegis') { const a = PG.ARM.aegis; f.line = '최대 ' + a.absorbMax + '발 · 초당 +' + a.absorbRefill + ' · ' + Math.round(400 * a.chargeTime / a.chargeRate) / 100 + '초 충전'; }
       }
       else if (c.kind === 'wpn') {
         const evo = PG.WEAPONS.find(v => v.kind === 'evo' && v.from.includes(id) && sim && sim.arm && v.from.some(w => w !== id && sim.arm(w)));
         f.top = '무기 ' + (own ? own.lv + 1 : 1) + '단계';
-        if (own) { f.detail = f.desc = c.up[own.lv - 1]; f.line = '피해 +' + PG.armGain(id, own.lv) + '%'; f.stat = f.line; }
+        if (own && own.lv > 2) f.top = '무기 3단계';
+        else if (own) { f.detail = f.desc = c.up[own.lv - 1]; f.line = '피해 +' + PG.armGain(id, own.lv) + '%'; f.stat = f.line; }
         else if (evo) { f.stat = c.stat + '. ' + gwa(nm(evo.from.find(w => w !== id))) + ' 합치면 ' + evo.name; }
       }
       return f;
     }
     _foes(n) { // 다음 웨이브에 나올 적(카드를 고를 근거)
-      const W = PG.WAVES, first = {}, name = t => PG.ENEMIES[t].name;
-      W.forEach((w, i) => w.groups.forEach(g => { if (first[g.type] === undefined) first[g.type] = i; }));
-      if (!W[n]) return '';
+      const diff = this._cardSim && this._cardSim.diff, next = PG.waveDef(diff, n), first = {}, name = t => PG.ENEMIES[t].name;
+      if (!next) return '';
+      // 본편과 보스 순환 한 바퀴까지만 첫 등장을 확인한다.
+      for (let i = 0; i <= Math.min(n, PG.MAIN_WAVES + 34); i++) {
+        PG.waveDef(diff, i).groups.forEach(g => { if (first[g.type] === undefined) first[g.type] = i; });
+      }
       queueMicrotask(() => { const s = this.cur, e = s && s.querySelector('.c-next'); if (e) new ResizeObserver(() => { e.classList.remove('full'); e.classList.toggle('full', e.lastElementChild.getBoundingClientRect().right > s.getBoundingClientRect().right - 1); }).observe(s); }); // 한 줄에 다 들어가지 않으면 full(그리기 전에, 화면을 돌릴 때마다 다시 잰다)
-      const now = Array.from(new Set(W[n].groups.map(g => g.type))).sort((a, b) => first[b] - first[a]);
+      const now = Array.from(new Set(next.groups.map(g => g.type))).sort((a, b) => first[b] - first[a]);
       return '<div class="c-next"><span class="lab">다음 적</span>' + now.map(t => '<span class="foe' + (first[t] === n ? ' new' : '') + '"><img alt="" draggable="false" ' + this._pic(PG.ENEMIES[t].sheet || t, 'move') + '>' + name(t) + (first[t] === n ? '<em>처음</em>' : '') + '</span>').join('') + '</div>';
     }
-    _cardsReady() { return this.name === 'cards' && !this._picked && performance.now() - this._cardAt >= 350; }
+    _cardsReady() { return (this.name === 'cards' || this.name === 'chest') && !this._picked && performance.now() - this._cardAt >= (this._guard || 350); }
     _pick(id, b) {
       if (!this._cardsReady()) return;
       this._picked = true; const cur = this.cur;
@@ -612,17 +864,18 @@
     }
 
     _result(d) {
-      const w = Math.max(1, Math.min(PG.WAVES.length, d.wave || 1)), total = this._end(w - 1), stage = Math.floor((w - 1) / PG.STAGE_LEN) + 1, passed = !d.won && d.clears > 0; // passed: 앞 스테이지를 깨고 다음 스테이지에서 졌다
+      const w = Math.max(1, d.wave || 1), total = this._end(w - 1), stage = Math.floor((w - 1) / PG.STAGE_LEN) + 1, passed = !d.won && d.clears > 0; // passed: 앞 스테이지를 깨고 다음 스테이지에서 졌다
       const row = (k, v, f, after) => '<div class="rs"><dt>' + k + '</dt><i></i><dd><b class="num" data-to="' + v + '" data-f="' + (f || 'n') + '">0</b>' + (after ? '<span class="num sl">' + after + '</span>' : '') + '</dd></div>';
       const buy = this._canBuy() > 0, first = d.won && !d.saveFailed && this.save && this.save.wins === 1;
-      const head = '<h1>' + (d.won ? '방어 성공' : '코어 정지') + '</h1>' + (first ? '<b class="first">첫 방어 성공</b>' : '') +
+      const unlocked = d.unlocked && d.unlocked.length ? '<p class="diff-unlocked">' + d.unlocked.map(id => diffName(id)).join(' · ') + ' 해금</p>' : '';
+      const head = '<span class="res-diff">' + diffName(d.diff, w - 1) + '</span><h1>' + (d.won ? '방어 성공' : '코어 정지') + '</h1>' + (first ? '<b class="first">첫 방어 성공</b>' : '') + unlocked +
         (passed ? '<p>스테이지 ' + Math.min(stage - 1, PG.MAIN_WAVES / PG.STAGE_LEN) + ' 돌파 · 승리로 기록</p>' : '') + (d.won ? '' : this._worst(d.hurtBy, d.lastHit, d.left));
       const grades = d.gradeHistory || [], mainGrades = grades.filter(r => r.stage <= 3).map(r => r.stage + '단 ' + r.grade), endlessGrades = grades.filter(r => r.stage > 3);
       const counts = ['S', 'A', 'B', 'C'].map(g => [g, endlessGrades.filter(r => r.grade === g).length]).filter(r => r[1]).map(r => r[0] + ' ' + r[1]);
       const history = grades.length ? '<p class="grade-history">' + mainGrades.concat(counts.length ? ['무한 ' + counts.join(' · ')] : []).join(' · ') + '</p>' : '';
-      const shop = this._btn('upgrades', '영구 강화', this._shopHint(), buy ? 'big gold' : '', buy), again = this._btn('restart', '재시작', '', buy ? '' : 'big pri', !buy);
+      const shop = this._btn('upgrades', '증설', this._shopHint(), buy ? 'big gold' : '', buy), again = this._btn('restart', '재시작', '', buy ? '' : 'big pri', !buy);
       const n = el('<div class="scr s-result ' + (d.won ? 'won' : 'lost') + '">' + (d.won ? '<div class="rays"></div><div class="r-h">' + head + history + '</div>' : '') + '<div class="res"><div class="r-l">' + (d.won ? '' : head + history) + '<dl>' +
-        row(d.won ? '방어 웨이브' : '도달 웨이브', w, 'n', '/ ' + total) + row('처치', d.kills || 0) + row('최대 연속 처치', d.maxCombo || 0) + row('생존 시간', d.time || 0, 't') + row('점수', d.score || 0, 'n', d.newScore ? '최고 기록' : '최고 ' + num(d.bestScore || 0)) + '</dl>' + this._used(d.cards) + '</div>' +
+        row(d.won ? '방어 웨이브' : '도달 웨이브', w, 'n', PG.isEndless(d.diff, w - 1) ? '' : '/ ' + total) + row('처치', d.kills || 0) + row('최대 연속 처치', d.maxCombo || 0) + row('생존 시간', d.time || 0, 't') + row('점수', d.score || 0, 'n', d.newScore ? '최고 기록' : '최고 ' + num(d.bestScore || 0)) + '</dl>' + this._used(d.cards) + '</div>' +
         '<div class="r-r"><div class="ru r-gold"><span class="lab">' + (d.saveFailed ? '데이터 칩 정산 실패' : '획득 데이터 칩') + '</span><div><span class="gi">' + I.chip + '</span><b class="num" data-to="' + Math.floor(d.saveFailed ? 0 : d.chips || 0) + '" data-f="n" data-last>0</b></div>' +
         '<span class="lab">보유 데이터 칩 <b class="num">' + num(this.save ? this.save.chips : 0) + '</b></span></div>' +
         this._record() + (buy ? shop + again : again + shop) + this._btn('home', '처음으로', '', '') + '</div></div></div>');
@@ -640,9 +893,9 @@
       const chips = report.chips, chip = v => v == null ? '기록 없음' : num(v);
       const box = this.dialog = el('<dialog class="settings grade-report" data-grade="' + report.grade + '" aria-label="' + title + '"><header><h1>' + title + '</h1>' + this._btn('close', '닫기', '', 'sm') + '</header>' +
         '<div class="grade-summary"><b class="grade-stamp">' + report.grade + '</b><span>점수 ' + (report.score == null ? '기록 없음' : Math.round(report.score * 10) / 10) + '<br>칩 배율 ×' + report.multiplier + '</span></div>' +
-        '<ul>' + rows + '</ul><p>' + (saveFailed ? '정산 실패 · 계산된 보상 · ' : '') + '데이터 칩: 보스 ' + chip(chips.boss) + ' + 돌파 ' + chip(chips.clear) + '</p>' + (chips.firstS ? '<p class="first-s">첫 S 보너스 +' + num(chips.firstS) + '</p>' : '') + '</dialog>');
+        '<ul>' + rows + '</ul><p>' + (saveFailed ? '정산 실패 · 계산된 보상 · ' : '') + '데이터 칩: ' + (chips.boss === 0 ? '' : '보스 ' + chip(chips.boss) + ' + ') + '돌파 ' + chip(chips.clear) + '</p>' + (chips.firstClear ? '<p>첫 돌파 +' + num(chips.firstClear) + '</p>' : '') + (chips.firstS ? '<p class="first-s">첫 S 보너스 +' + num(chips.firstS) + '</p>' : '') + '</dialog>');
       this.root.appendChild(box);
-      box.onclose = () => { this.dialog = null; box.remove(); };
+      box.onclose = () => { if (this.dialog === box) this.dialog = null; box.remove(); };
       box.showModal();
     }
     _worst(by, last, left) { // 코어를 가장 많이 깎은 적과 마지막으로 때린 적, 쓸 수 있었는데 남긴 오버클럭
@@ -672,28 +925,32 @@
     }
 
     _upgrades() {
-      const again = this.from === 'result', ladder = n => '<i></i>'.repeat(n);
-      return el('<div class="scr s-up"><div class="up-h"><h1>영구 강화</h1>' + (PG.Save.temporary ? '<p>이 창에서만 적용</p>' : '') + '<div class="up-g"><span class="lab">보유 데이터 칩</span><span class="gi">' + I.chip + '</span><b class="num">0</b></div></div><div class="blades">' +
-        PG.UPGRADES.map((u, i) => '<div class="plate blade" data-up="' + u.id + '" style="--i:' + i + '"><span class="b-ic">' + (I[u.id] || '<img alt="" draggable="false" ' + this._pic('icons_hardware', u.id) + '>') + '</span><div class="b-nm"><strong>' + u.name + '</strong>' + (this._open(u) && ['cpu', 'ram', 'sink'].includes(u.id) ? '' : '<span>' + u.desc + '</span>') + '</div>' +
-          '<div class="b-lv"><div class="lad" role="img">' + ladder(u.max) + '</div><div class="b-ef"><span class="now"></span>' + I.arrow + '<span class="nxt"></span></div></div>' +
+      const tab = this._hwTab || 'atk', again = this.from === 'result', inRun = this.from === 'choice' || this.from === 'between';
+      const tabs = [['atk','공격'],['def','방어'],['util','특수'],['auto','자동화']];
+      return el('<div class="scr s-up"><div class="up-h"><h1>하드웨어 증설</h1><div class="up-g"><span class="lab">보유 데이터 칩</span><span class="gi">' + I.chip + '</span><b class="num">0</b></div></div>' +
+        '<nav class="hw-tabs" aria-label="증설 분류">' + tabs.map(([id,name]) => '<button type="button" class="plate btn sm" data-act="hwTab" data-id="' + id + '" aria-pressed="' + (id === tab) + '"><span class="bl">' + name + '</span></button>').join('') + '</nav><div class="blades">' +
+        PG.HW.map(u => '<div class="plate blade" data-up="' + u.id + '" data-tab="' + u.tab + '" style="--i:0"><span class="b-ic">' + (HW_ICONS[u.id] || '<img alt="" draggable="false" ' + this._art(HW_ART[u.id]) + '>') + '</span><div class="b-nm"><strong>' + u.name + '</strong>' + (u.tab === 'auto' ? '<button type="button" class="hw-auto" data-act="hwAuto" data-id="' + u.id + '"></button>' : '') + '</div>' +
+          '<div class="b-lv"><div class="lad" role="img">' + '<i></i>'.repeat(Math.min(u.max,10)) + '</div><div class="b-ef"><span class="now"></span>' + I.arrow + '<span class="nxt"></span></div></div>' +
           '<button type="button" class="plate buy" data-act="buy" data-id="' + u.id + '"><span class="pr"></span><small></small></button><i class="fx"></i></div>').join('') +
-        '</div><div class="up-f">' + this._btn('home', '처음으로', '', '') + (again ? this._btn('restart', '재시작', '', 'pri', true) : this._btn('start', '새 게임', '', 'pri', true)) + '</div></div>');
+        '</div><div class="up-f">' + (this.from === 'between' ? '' : this._btn('refund', '무료 환불', '', '')) + (inRun ? this._btn('continueUpgrade','계속','','pri',true) : this._btn('home','처음으로','','') + (again ? this._btn('restart','재시작','','pri',true) : this._btn('start','새 게임','','pri',true))) + '</div></div>');
     }
     _upFill(first) {
-      const g = this.save ? Math.floor(this.save.chips) : 0, gn = this.cur.querySelector('.up-g b');
+      const g = this.save ? Math.floor(this.save.chips) : 0, gn = this.cur.querySelector('.up-g b'), tab = this._hwTab || 'atk';
       if (gn.textContent !== num(g)) { gn.textContent = num(g); if (!first) this._an(gn, 'pop', K.pop, 320); }
-      for (const u of PG.UPGRADES) {
-        const r = this.cur.querySelector('[data-up=' + u.id + ']'), lv = this._lv(u.id), max = lv >= u.max, cost = max ? 0 : this._cost(u.id, lv), b = r.querySelector('.buy');
-        const seg = r.querySelectorAll('.lad i');
-        seg.forEach((s, i) => { const on = i < lv; if (on && !s.classList.contains('on') && !first) this._an(s, 'pop', [{ transform: 'scaleY(2.2)' }, { transform: 'scaleY(.8)', offset: .5 }, { transform: 'none' }], 420); s.classList.toggle('on', on); s.classList.toggle('nx', i === lv); });
-        r.querySelector('.lad').setAttribute('aria-label', u.max + '단계 중 ' + lv + '단계');
-        r.querySelector('.now').textContent = this._effect(u.id, lv);
-        r.querySelector('.nxt').textContent = max ? '' : this._effect(u.id, lv + 1);
-        r.classList.toggle('max', max);
-        const shut = !this._open(u), st = shut ? 'shut' : max ? 'max' : cost > g ? 'poor' : 'ok'; r.classList.toggle('shut', shut);
-        b.dataset.st = st;
-        b.querySelector('.pr').innerHTML = shut ? '웨이브 ' + u.open : max ? '최대 단계' : I.chip + '<b class="num">' + num(cost) + '</b>';
-        b.querySelector('small').textContent = shut ? '도달 시 해금' : max ? '강화 완료' : st === 'poor' ? num(cost - g) + ' 부족' : '강화';
+      this.cur.querySelectorAll('[data-act=hwTab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === tab)));
+      for (const u of PG.HW) {
+        const r = this.cur.querySelector('[data-up=' + u.id + ']'), lv = this._lv(u.id), st = PG.Hardware.state(this.save, u.id), b = r.querySelector('.buy');
+        r.hidden = u.tab !== tab;
+        r.querySelectorAll('.lad i').forEach((segment, i) => { segment.classList.toggle('on', i < lv); segment.classList.toggle('nx', i === lv); });
+        r.querySelector('.lad').setAttribute('aria-label', lv + '단계');
+        r.querySelector('.now').textContent = u.tab === 'auto' ? lv + '단' : lv + '단 · ' + this._effect(u.id, lv);
+        r.querySelector('.nxt').textContent = st.max ? '' : this._effect(u.id, lv + 1);
+        r.classList.toggle('shut', !st.open); r.classList.toggle('max', st.max);
+        b.dataset.st = !st.open ? 'shut' : st.max ? 'max' : st.ok ? 'ok' : 'poor';
+        b.querySelector('.pr').innerHTML = !st.open ? st.why : st.max ? '최대 단계' : I.chip + '<b class="num">' + num(st.cost) + '</b>';
+        b.querySelector('small').textContent = st.ok ? '증설' : '';
+        const toggle = r.querySelector('.hw-auto');
+        if (toggle) { const on = !!this.save.auto[u.id]; toggle.textContent = on ? '켜짐' : '꺼짐'; toggle.disabled = !lv; toggle.setAttribute('aria-pressed', String(on)); }
       }
     }
     _buy(id, b) {
@@ -701,13 +958,12 @@
       this._press(b);
       const ok = this._on('buy', id);
       if (this.name !== 'upgrades') return;
-      if (ok === false) return this.saveError('저장 실패 · 강화 취소');
+      if (ok === false) return this.saveError('저장 실패 · 증설 취소');
       this.root.querySelector('.save-error')?.remove();
       if (ok) this._an(this.cur.querySelector('[data-up=' + id + '] > .fx'), 'flash', K.flash, 420);
       this._upFill();
     }
 
-    /* ---------- 전투 계기판(매 프레임) ---------- */
     hud(sim, info) {
       const now = performance.now(), dt = Math.min(.1, (now - this._t) / 1000); this._t = now;
       if (info) this._info(info, now);
@@ -716,9 +972,9 @@
       const c = this.c, e = this.e;
       const level = typeof sim.dropRate === 'function' ? sim.picks : Math.min(sim.picks, PG.POWER.length - 1);
       const bought = sim.bought ? sim.bought.main_up : 0;
-      if (level !== c.level || bought !== c.mainUp) {
-        c.level = level; c.mainUp = bought;
-        e.level.textContent = '화력 ' + level + '단계 · 주포 Lv.' + (bought || 0);
+      if (level !== c.level || bought !== c.mainUp || c.autoMain !== !!(sim.autoMain && sim.autoMain.on)) {
+        c.level = level; c.mainUp = bought; c.autoMain = !!(sim.autoMain && sim.autoMain.on);
+        e.level.textContent = '주포 Lv.' + (bought || 0) + ' · 자동 ' + (sim.autoMain && sim.autoMain.on ? '켜짐' : '꺼짐');
       }
       const g = Math.floor(sim.gold), full = sim.core.hp >= sim.core.maxHp;
       if (sim.shop && (sim.wave !== c.shopWave || g !== c.gold || full !== c.full || c.closed !== !!sim.outroT || c.state !== sim.state)) {
@@ -730,16 +986,17 @@
         if (c.gold >= 0 && g > c.gold) { this._gain(g - c.gold, now); this._an(e.gold, 'pop', K.gain, 240); }
         c.gold = g; e.gold.textContent = num(g);
       }
-      if (sim.wave !== c.wave) { c.wave = sim.wave; c.bmode = -1; c.dead = false; const w = PG.WAVES[sim.wave]; e.wn.textContent = sim.wave + 1; e.wnl.textContent = '/' + this._end(sim.wave); e.wt.textContent = w ? w.title : ''; }
+      const df = sim.diff || 'easy';
+      if (sim.wave !== c.wave || df !== c.diff) { c.wave = sim.wave; c.diff = df; e.wd.textContent = diffName(df, sim.wave); c.bmode = -1; c.dead = false; const w = sim.waveDef(); e.wn.textContent = sim.wave + 1; e.wnl.textContent = PG.isEndless(df, sim.wave) ? '' : '/' + this._end(sim.wave); e.wt.textContent = w ? w.title : ''; }
       if (sim.outroT > 0) c.dead = true;
       const boss = c.dead ? null : sim.boss, bm = c.dead ? 2 : boss ? 1 : 0; // 0 보통, 1 보스전, 2 보스를 부순 뒤
       if (bm !== c.bmode) {
         const was = c.bmode; c.bmode = bm; c.bphase = c.bp = c.rem = -1;
         e.wave.classList.toggle('boss', bm > 0); e.wave.classList.toggle('down', bm === 2); this.hudEl.classList.toggle('hud-boss', bm > 0);
         e.wl.textContent = bm ? '보스 체력' : '남은 적'; e.wp.textContent = '';
-        const w = PG.WAVES[sim.wave];
+        const w = sim.waveDef();
         e.wt.textContent = bm === 2 ? (w && w.boss ? PG.ENEMIES[w.boss].name : '보스') + ' 제거' : bm ? (PG.ENEMIES[boss.type] || PG.ENEMIES.ransom_boss).name : w ? w.title : '';
-        if (bm === 1) { c.g2.v = clamp01(boss.hp / boss.maxHp); this._an(e.bbar, 'in', [{ transform: 'scaleX(.02)' }, { transform: 'none' }], 520, 'cubic-bezier(.2,1,.3,1)'); }
+        if (bm === 1) { const thirds = /^(lovebug|chernobyl|stuxnet|wannacry|slammer|codered|conficker|mirai)_boss$/.test(boss.type); e.bbar.querySelectorAll('u').forEach((n, i) => { n.style.left = (thirds ? (i + 1) * 100 / 3 : PG.BOSS.phases[2 - i].at * 100) + '%'; }); c.g2.v = clamp01(boss.hp / boss.maxHp); this._an(e.bbar, 'in', [{ transform: 'scaleX(.02)' }, { transform: 'none' }], 520, 'cubic-bezier(.2,1,.3,1)'); }
         else if (bm === 2 && was === 1) { this._an(e.wt, 'pop', K.pop, 420); this._stripOff(); this.hint(null); }
       }
       if (bm) {
@@ -776,23 +1033,22 @@
       this._heat(sim.heat / PG.HEAT.max, hot);
       const ht = hot ? sec(sim.overheat) : h;
       if (ht !== c.heatTxt) { c.heatTxt = ht; e.heatV.textContent = hot ? ht : h + '%'; }
-      // 오버클럭. 지금 눌러야 할 것: 체력 50% 아래 수리, 30% 아래 방화벽도, 발열 75% 위나 과열이면 냉각
       const act = this.name === 'fight' && sim.state === 'fight' && !c.dead;
       c.uRep = act && hf < .5; c.uFire = act && hf < .3; c.uCool = act && (hot || sim.heat > PG.HEAT.max * .75);
-      for (let i = 0; i < this.oc.length; i++) this._ocRow(this.oc[i], sim.oc[this.oc[i].id], sim, now);
+      for (let i = 0; i < this.oc.length; i++) { const o = this.oc[i], id = o.id === 'rapid_fire' ? 'rapid' : o.id; o.w.hidden = sim.legacyHardware ? id === 'cooling' : !!(sim.hw[id] && sim.auto[id]); this._ocRow(o, sim.oc[o.id], sim, now); }
       if (sim.repairInfo) { const r = sim.repairInfo(), o = byId(this.oc, 'repair'); o.n.textContent = '수리'; o.s.textContent = r.ok ? (r.mode === 'free' ? '무료' : num(r.cost) + ' 골드') : r.why === 'full' ? '체력 최대' : r.why === 'gold' ? num(r.cost) + ' 골드 부족' : '사용 불가'; o.w.dataset.st = r.ok ? 'ready' : 'cd'; o.b.disabled = !r.ok; }
       if (sim.oc.firewall && Number.isFinite(sim.oc.firewall.charges)) { const f = sim.oc.firewall, o = byId(this.oc, 'firewall'); o.s.textContent = '●'.repeat(f.charges) + '○'.repeat(Math.max(0, f.maxCharges - f.charges)); }
       if (sim.cards.length !== c.cards) this._patches(sim.cards);
-      const ak = (sim.arms || []).map(t => t.id + t.lv).join(); if (ak !== c.arms) { c.arms = ak; this._arms(sim.arms || []); }
+      const sl = sim.slots && sim.slots(), ak = (sim.arms || []).map(t => t.id + this._armLv(t)).join() + '|' + (sim.cats || []).map(t => t.id + t.lv).join() + (sl ? '|' + sl.arm.max + sl.cat.max : ''); if (ak !== c.arms) { c.arms = ak; this._arms(sim); }
       this._armDebuffs(sim);
     }
     _vaccine(sim) {
-      const panel = this.e.vaccine, button = panel.querySelector('.vaccine-use');
+      const panel = this.e.vaccine, indicator = panel.querySelector('.vaccine-use');
       panel.hidden = this.name !== 'fight';
-      if (!sim.vaccineAction) { button.disabled = true; return; }
-      const v = sim.vaccineAction(), boss = !!(sim.boss || PG.WAVES[sim.wave] && PG.WAVES[sim.wave].boss);
-      button.querySelector('small').textContent = v.mode === 'use' ? '남은 ' + v.count : num(v.cost) + ' 골드';
-      button.disabled = !v.ok; panel.classList.toggle('boss', boss); panel.classList.toggle('dim', !boss && !v.count);
+      const count = sim.vaccinePatch ? sim.vaccinePatch.count : 0;
+      indicator.querySelector('small').textContent = count;
+      indicator.setAttribute('aria-label', '백신 ' + count);
+      panel.classList.toggle('dim', !count);
     }
     _shop(sim) {
       const buttons = this.e.shop.children, rows = sim.shop();
@@ -843,7 +1099,7 @@
       if (st !== o.st) {
         const was = o.st; o.st = st; o.w.dataset.st = st;
         if (was === 'lock') { o.n.textContent = o.name; if (free) this._snap(o); }
-        if (st === 'ready' && was) { // 준비 완료: 한 번 번쩍 + 맥박
+        if (st === 'ready' && was) {
           this._an(o.fx, 'flash', K.flash, 420); if (!this.rm) this._an(o.beat, 'beat', K.beat, 620, 'ease-out', { iterations: 3 });
           this._an(o.b, 'press', K.pop.map(k => k.transform === 'none' ? k : { transform: k.transform === 'scale(1.32)' ? 'scale(1.08)' : 'scale(.98)', offset: k.offset }), 320);
         }
@@ -869,16 +1125,18 @@
       }));
       this._an(o.fx, 'flash', K.flash, 420); this._later(() => box.remove(), 780);
     }
-    _arms(l) { // 전장 오른쪽 위: 지금 무기와 역할 한 줄씩
-      this.e.arms.textContent = '';
-      l.forEach(t => this.e.arms.appendChild(el('<div class="arm k-' + t.def.kind + '" data-grade="' + t.def.tier + '">' + badge(t.def) + '<span class="arm-icon"><img alt="" ' + this._art(t.id) + '><i class="debuff-ring" role="img" hidden></i></span><b>' + t.def.name + (t.def.kind === 'wpn' && t.lv > 1 ? ' <i>' + t.lv + '</i>' : '') + '</b><span>' + t.def.role + '</span></div>')));
+    _arms(sim) {
+      const l = sim.arms || [], max = sim.slots ? sim.slots().arm.max : l.length;
+      this.e.arms.innerHTML = '<div class="arm-rows">' + l.map(t => '<div class="arm k-' + t.def.kind + '" data-grade="' + t.def.tier + '">' + badge(t.def) + '<span class="arm-icon"><img alt="" ' + this._art(t.id) + '><i class="debuff-ring" role="img" hidden></i></span><b>' + t.def.name + ' <i>' + this._armLv(t) + '</i></b><span>' + t.def.role + '</span></div>').join('') +
+        '<div class="arm-empty" role="img" aria-label="빈 무기 칸"><i></i></div>'.repeat(Math.max(0, max - l.length)) + '</div>' +
+        (sim.slots ? '<div class="cells" data-kind="cat">' + this._cells('cat', sim) + '</div>' : '');
     }
     _armDebuffs(sim) {
       const labels = { lock: '잠금', heat: '발열', cooldown: '대기', drift: '조준 방해', swap: '교란' };
       const debuffs = sim.boss && sim.boss.debuffs || [];
       if (!debuffs.length && !this.c.debuffs) return;
       this.c.debuffs = !!debuffs.length;
-      Array.from(this.e.arms.children).forEach((arm, i) => {
+      this.e.arms.querySelectorAll('.arm').forEach((arm, i) => {
         const d = debuffs.find(x => x.slot === i && x.left > 0), ring = arm.querySelector('.debuff-ring');
         ring.hidden = !d;
         if (d) { ring.style.setProperty('--left', clamp01(d.left / d.max).toFixed(3)); arm.title = (labels[d.kind] || d.kind) + ' ' + sec(d.left); ring.setAttribute('aria-label', arm.title); }
@@ -900,7 +1158,6 @@
     _info(f, now) {
       if (f.muted !== undefined) this._setMuted(!!f.muted);
       if (dev && f.debug !== undefined) this._setDebug(!!f.debug);
-      if (typeof f.vol === 'number') this.vol = f.vol;
       if (f.speed && f.speed !== this.speed) { this.speed = f.speed; this.e.bSpeed.querySelector('b').textContent = f.speed + '×'; this.e.bSpeed.classList.toggle('on', f.speed > 1); }
       if (this.debug && now - (this._dAt || 0) > 250) { // 디버그 숫자는 1초에 4번이면 읽기 좋다
         this._dAt = now; const e = this.e, put = (n, v) => { v = v === undefined || v === null ? '-' : String(v); if (n.textContent !== v) n.textContent = v; };
@@ -940,7 +1197,6 @@
     }
     _stripOff() { clearTimeout(this._stT); this.strip.classList.remove('show'); this.hudEl.classList.remove('lift'); }
 
-    /* ---------- 추천 버튼 강조 ---------- */
     hint(h) {
       clearTimeout(this._hT);
       if (this._hintO) { this._hintO.w.classList.remove('hinted'); this._hintO = null; }
@@ -950,14 +1206,28 @@
       this._hT = setTimeout(() => this.hint(null), (h.sec > 0 ? h.sec : 5) * 1000);
     }
 
-    /* ---------- 규칙 사건에 대한 화면 반응 ---------- */
     event(ev) {
       const e = this.e, o = ev.id && byId(this.oc, ev.id);
       switch (ev.t) {
+        case 'vaccineGain':
+        case 'vaccinePatch': {
+          const n = e.vaccine.querySelector('.vaccine-message');
+          if (ev.t === 'vaccinePatch' || n.hidden || !n.classList.contains('detonation')) {
+            n.classList.toggle('detonation', ev.t === 'vaccinePatch');
+            if (ev.t === 'vaccinePatch') { const r = this.lay === 'wide' ? { left: 0, top: 0, width: innerWidth, height: innerHeight } : this.field.getBoundingClientRect(); n.style.left = (r.left + r.width / 2) + 'px'; n.style.top = (r.top + r.height / 2 - (this.lay === 'wide' ? 170 : 110)) + 'px'; }
+            else { n.style.left = ''; n.style.top = ''; }
+            n.textContent = ev.t === 'vaccineGain' ? '백신 +1' : '백신 · 적 ' + ev.enemies + ' · 탄 ' + ev.shots;
+            n.hidden = false; clearTimeout(this._vaccineMessageTimer);
+            this._vaccineMessageTimer = this._later(() => { n.hidden = true; }, 1500);
+          }
+          if (ev.t === 'vaccineGain') this._an(e.vaccine.querySelector('.vaccine-use'), 'flash', [{ filter: 'brightness(1)' }, { filter: 'brightness(1.8)', offset: .4 }, { filter: 'brightness(1)' }], 600);
+          break;
+        }
+        case 'buy': if (ev.id === 'main_up') { this._an(e.level, 'pop', K.goldpop, 500); this.banner({ title: '주포 강화', sub: 'Lv.' + ev.n, kind: 'clear' }); } break;
         case 'mainTrait': this.banner({ title: '주포 ' + TRAIT[ev.id], sub: '레벨 ' + ev.level, kind: 'clear' }); break;
         case 'oc': if (o) { if (this._hintO === o) this.hint(null); this._an(o.fx, 'flash', K.flash, 300); this._press(o.b); } break;
         case 'ocDeny': if (o) this._deny(o, ev.why); break;
-        case 'bossDie': this.c.dead = true; break; // 나머지는 다음 hud()에서 바뀐다
+        case 'bossDie': this.c.dead = true; break;
         case 'lock': if (o && !this.c.dead) {
           this._an(o.b, 'deny', K.deny, 360, 'linear');
           const [x, y] = o.chain.children;
@@ -971,6 +1241,8 @@
           break;
         case 'heal': if (ev.amount >= 5) { this._an(e.hpN, 'pop', K.pop, 340); this._an(e.hfx, 'flash', K.flash, 420); } break;
         case 'revive': { this._an(e.hpN, 'pop', K.bigpop, 520); this._an(e.hfx, 'flash', K.flash, 700); const p = e.pts.querySelector('[data-id=backup_bot]'); if (p) { p.classList.add('used'); this._an(p, 'pop', K.bigpop, 520); } } break;
+        case 'chest': { const w = WHY[ev.why] || WHY.supply; this._loot(w[1] + '<span class="n">' + '<i></i>'.repeat(ev.n) + '</span>', w[0] + ' ' + ev.n + '칸'); break; }
+        case 'chestGot': if (ev.items.length) this._loot(ev.items.map(o => this._lootIcon(o)).join(''), '받음'); break;
         case 'combo': this._an(e.cbIn, 'pop', K.bigpop, 460); break;
         case 'overheat': this._an(e.heat, 'jolt', K.jolt, 320, 'linear'); break;
         case 'overheatEnd': this._stripOff(); this._an(e.heatV, 'pop', K.pop, 300); break;
@@ -988,6 +1260,6 @@
       this._an(o.why, 'why', K.why, 1100);
     }
 
-    destroy() { window.removeEventListener('keydown', this._kd); this._timers.forEach(clearTimeout); this._bannerOff(); this._stripOff(); clearTimeout(this._hT); if (this._raf) cancelAnimationFrame(this._raf); this.root.textContent = ''; }
+    destroy() { if (PG.Settings.ui === this) PG.Settings.ui = null; window.removeEventListener('keydown', this._kd); this._timers.forEach(clearTimeout); this._bannerOff(); this._stripOff(); clearTimeout(this._hT); if (this._raf) cancelAnimationFrame(this._raf); this.root.textContent = ''; }
   };
 })(globalThis.PG = globalThis.PG || {});

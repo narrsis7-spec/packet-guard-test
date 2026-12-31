@@ -19,7 +19,7 @@
   var MAX_SPEED = 6000, MAX_SPIN = 40;
   var MAX_EVENTS = 24;               // 탄 하나가 한 step에 겪는 사건 한도
   var ARC_WALL = -2, ARC_NONE = -1;
-  var EV_NONE = 0, EV_BODY = 1, EV_WALLX = 2, EV_WALLY = 3, EV_OUT = 4, EV_IN = 5, EV_CAP0 = 6, EV_CAP1 = 7, EV_LIFE = 8;
+  var EV_NONE = 0, EV_BODY = 1, EV_WALLX = 2, EV_WALLY = 3, EV_OUT = 4, EV_IN = 5, EV_CAP0 = 6, EV_CAP1 = 7, EV_LIFE = 8, EV_INTERCEPT = 9;
 
   function num(v, d) { return (typeof v === 'number' && v - v === 0) ? v : d; }
   function mod2pi(a) { a = a % TAU; return a < 0 ? a + TAU : a; }
@@ -36,7 +36,7 @@
     this.wallY = o.wallY > 0 ? o.wallY : Infinity;
     this.cell = o.cell > 0 ? o.cell : 64;
     this.bodies = []; this.shots = []; this.joints = []; this.arcs = [];
-    this.onHit = null; this.onBounce = null; this.onShotEnd = null; this.onContact = null;
+    this.onHit = null; this.onBounce = null; this.onShotEnd = null; this.onContact = null; this.onIntercept = null;
     this.time = 0;
     this.stats = { bodies: 0, shots: 0, debris: 0, joints: 0, contacts: 0, pairs: 0 };
     this._lock = false; this._dirty = false; this._first = true; this._narc = 0; this._nbody = 0; this._ncon = 0;
@@ -84,6 +84,7 @@
     if (n <= this._ns) return;
     var c = Math.max(128, this._ns); while (c < n) c *= 2;
     this._ns = c;
+    this._shotX = new Float64Array(c); this._shotY = new Float64Array(c); this._shotLife = new Float64Array(c);
     this._evT = new Float64Array(c); this._evVx = new Float64Array(c); this._evVy = new Float64Array(c);
     this._evK = new Int32Array(c); this._evI = new Int32Array(c); this._evN = new Int32Array(c); this._act = new Int32Array(c);
   };
@@ -605,6 +606,7 @@
     var shots = this.shots, n = shots.length, list = this.bodies, nb = this._nbody, i, p, b;
     if (!n) return;
     this._growShots(n);
+    this._growBodies(nb + n);
     // 몸이 이번 step에 쓸고 간 자리로 격자를 다시 만든다
     for (i = 0; i < nb; i++) {
       b = list[i];
@@ -614,7 +616,23 @@
       this._ay0[i] = this._cellY(y0 - b.r); this._ay1[i] = this._cellY(y1 + b.r);
     }
     this._stamp = 0;
-    this._fillGrid(nb);
+    // 작은 원거리 탄도 같은 격자에 넣는다. 몸 뒤의 번호는 탄 배열의 위치다.
+    for (i = 0; i < n; i++) {
+      p = shots[i];
+      var j = nb + i;
+      if (!p.alive || !p.ud || p.ud.side !== 'foe' || p.ud.kind !== 'ping' || p.r > 9) {
+        this._ax0[j] = 1; this._ax1[j] = 0;
+        continue;
+      }
+      this._shotX[i] = p.x; this._shotY[i] = p.y; this._shotLife[i] = p.life;
+      var dx = p.vx * dt, dy = p.vy * dt;
+      this._ax0[j] = this._cellX(p.x + Math.min(0, dx) - p.r);
+      this._ax1[j] = this._cellX(p.x + Math.max(0, dx) + p.r);
+      this._ay0[j] = this._cellY(p.y + Math.min(0, dy) - p.r);
+      this._ay1[j] = this._cellY(p.y + Math.max(0, dy) + p.r);
+      p._stamp = 0;
+    }
+    this._fillGrid(nb + n);
 
     var act = this._act, na = 0, evT = this._evT, evK = this._evK;
     for (i = 0; i < n; i++) {
@@ -691,11 +709,16 @@
       var cy0 = this._cellY((y < y1 ? y : y1) - r), cy1 = this._cellY((y < y1 ? y1 : y) + r), st = ++this._stamp;
       for (var cy = cy0; cy <= cy1; cy++) {
         for (var q = cs[cy * gw + cx0], qe = cs[cy * gw + cx1 + 1]; q < qe; q++) {
-          var bi = ent[q], b = list[bi];
+          var bi = ent[q], shot = bi >= this._nbody;
+          if (shot && (!p.ud || p.ud.side !== 'ally' || (p.ud.kind !== 'packet' && p.ud.kind !== 'rail'))) continue;
+          var b = shot ? this.shots[bi - this._nbody] : list[bi];
           if (b._stamp === st) continue;
           b._stamp = st;
-          if (!b.alive || !(b.group & p.mask)) continue;
-          var mx = b.x - b._sx, my = b.y - b._sy, dx = x - b._sx - mx * t0, dy = y - b._sy - my * t0, R = b.r + r;
+          if (!b.alive || (shot ? b.ud.side !== 'foe' : !(b.group & p.mask))) continue;
+          var si = bi - this._nbody;
+          var mx = shot ? b.vx * dt : b.x - b._sx, my = shot ? b.vy * dt : b.y - b._sy;
+          var dx = x - (shot ? this._shotX[si] : b._sx) - mx * t0;
+          var dy = y - (shot ? this._shotY[si] : b._sy) - my * t0, R = b.r + r;
           var c = dx * dx + dy * dy - R * R;
           if (c > 0) {
             var wx = vx - mx, wy = vy - my, bb = dx * wx + dy * wy;
@@ -706,6 +729,11 @@
           } else t = 0;
           // 같은 시각이면 몸이 벽·호보다 먼저, 몸끼리는 앞 번호가 먼저
           if (t > best || (t === best && kind === EV_BODY && bi > idx)) continue;
+          if (shot) {
+            if ((kind === EV_BODY && t === best) || this._shotLife[si] <= dt * (t0 + t)) continue;
+            best = t; kind = EV_INTERCEPT; idx = si;
+            continue;
+          }
           if (p.hitIds.length && p.hitIds.indexOf(b.id) >= 0) continue;
           best = t; kind = EV_BODY; idx = bi;
         }
@@ -773,6 +801,11 @@
   // 사건 하나 처리. 탄이 계속 가면 true
   W._runEvent = function (k, p, dt) {
     var kind = this._evK[k], t = this._evT[k], b = null, s = null, nx, ny, d;
+    if (kind === EV_INTERCEPT) {
+      var target = this.shots[this._evI[k]];
+      if (!target.alive || target.ud.side !== 'foe') return true;
+      this.removeShot(target);
+    }
     if (kind === EV_BODY) {
       b = this.bodies[this._evI[k]];
       if (!b.alive || !(b.group & p.mask)) return true;       // 그새 사라졌다. 다시 찾는다
@@ -783,6 +816,12 @@
     d = (t - p._t) * dt;
     p.x += p.vx * d; p.y += p.vy * d; p._t = t;
 
+    if (kind === EV_INTERCEPT) {
+      if (this.onIntercept) this.onIntercept(p, p.x, p.y);
+      if (p.pierce > 0) { p.pierce--; return true; }
+      this._endShot(p, 'hit');
+      return false;
+    }
     if (kind === EV_LIFE) { p.life = 0; this._endShot(p, 'life'); return false; }
 
     if (b) {

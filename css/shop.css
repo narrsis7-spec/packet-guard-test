@@ -11,3 +11,18 @@
 }
 /* 첫 화면의 골드 칸은 최고 기록과 점수가 한 줄 더 들어가게 늘어난다 */
 .pg-ui:is([data-lay=port], [data-lay=land]) .ru-gold { height: auto; min-height: .56rem; padding-top: .08rem; padding-bottom: .08rem; }
+.hw-tabs { display:flex; gap:.1rem; flex:none; margin-bottom:.12rem; }
+.hw-tabs .btn { flex:1; justify-content:center; }
+.pg-ui .hw-tabs .btn[aria-pressed=true] { --face:var(--am2); color:#171717; }
+.blade[hidden] { display:none; }
+.pg-ui .hw-auto { margin-left:.12rem; min-height:44px; color:#aee5ea; background:#243437; border:1px solid #719b9e; border-radius:.08rem; padding:.04rem .1rem; }
+.pg-ui .hw-auto:disabled { opacity:.5; }
+.blade.shut[data-tab=auto] .b-nm { opacity:1; }
+.s-between { display:flex; align-items:center; justify-content:center; background:rgba(9,9,9,.88); }
+.s-between .rack { display:flex; flex-wrap:wrap; gap:.12rem; justify-content:center; }
+.s-between .btn.gold { outline:2px solid var(--am2); }
+.s-between .btn:disabled { opacity:.45; }
+.between-gold { display:inline-block; width:.25rem; height:.25rem; vertical-align:middle; }
+.oc[hidden] { display:none !important; }
+
+.pg-ui:is([data-lay=port], [data-lay=land]) .hw-auto { font-size: max(12px, .2rem); }

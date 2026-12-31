@@ -11,10 +11,18 @@
   function hyp(x, y) { return Math.sqrt(x * x + y * y); }
   function turn(from, to, max) { return wrap(from + clamp(wrap(to - from), -max, max)); }
 
+  if (typeof module !== 'undefined' && !PG.Drops) require('./drops.js');
+
   function Sim(opt) {
     opt = opt || {};
     var self = this, up = opt.up || {};
     this.seed = (opt.seed >>> 0) || 1;
+    this.runId = (globalThis.crypto && globalThis.crypto.randomUUID ? globalThis.crypto.randomUUID() : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2));
+    this.diff = opt.diff || 'easy';
+    this.mainCleared = this.diff !== 'endless' && opt.wave >= 15;
+    this.hw = Object.assign({}, opt.hw);
+    this.auto = Object.assign({ cooling: false, rapid: false, firewall: false, repair: false, chest: false }, opt.auto);
+    this.legacyHardware = !!opt.legacyHardware || !opt.hw;
     this.rand = PG.rng(this.seed);
     this.events = [];
     this.up = {};
@@ -23,6 +31,7 @@
     this.plain = !!opt.plain; this.rule = PG.STAGES[0]; // rule: 지금 단의 물리 규칙
     this.state = 'fight';
     this.offer = null;
+    this.declined = []; this.usedArms = []; this.chestWard = 0;
     this.tick = 0; this.time = 0;
     this.wave = 0; this.waveTime = 0; this.waveTotal = 0; this.remaining = 0;
     this.gold = 0; this.kills = 0; this.combo = 0; this.comboT = 0; this.maxCombo = 0;
@@ -33,10 +42,17 @@
     this.clearBonus = false; this.coreSkin = opt.coreSkin || 0;
     this._gradeTrack = { start: 0, combo: 0, repairs: 0 }; this._waveGradeTrack = { combo: 0, repairs: 0 };
     this._gradeReport = null; this._gradeHistory = []; this._gradePaid = false; this._firstS = Object.assign({}, opt.firstS); this._earnedFirstS = {};
-    this.record = Math.max(PG.MAIN_WAVES || 15, opt.best || 0);
-    this.cards = []; this.has = {}; this.syPending = []; this.syFrost = []; this.syVoltAt = 0; this.syUsed = 0;
+    this._firstClear = Object.assign({}, opt.firstClear); this._earnedFirstClear = {}; this.bonuses = []; // 정산 전에 받은 한 번뿐인 칩
+    this._firstRun = typeof opt.runSerial === 'number' && opt.runSerial === 0; this._stageKills = 0;
+    this.record = Math.max(this.diff === 'endless' ? 0 : PG.MAIN_WAVES || 15, opt.endlessBest == null ? opt.best || 0 : opt.endlessBest);
+    this.endlessBossBest = opt.endlessBossBest == null ? (this.diff === 'endless' ? 0 : this.bossBest) : opt.endlessBossBest;
+    this.cards = []; this.has = {}; this.cats = []; this.syPending = []; this.syFrost = []; this.syVoltAt = 0; this.syUsed = 0;
     this.vaccines = []; this.vaccineState = { capsule: 0, vcore: 0, redbear: 0, mark: 0, markLeft: 0, markAngle: 0, shield: 0, shots: [], blocked: 0, immune: {} };
-    this.vaccinePatch = { count: 0, bought: false, captureLeft: 0, grantWave: -1 };
+    this.vaccinePatch = { count: 0, lastGainWave: -1, rollIndex: 0, cooldownUntil: 0, gained: 0, used: 0, reasons: {}, supplyWave: -1 };
+    if (!this.legacyHardware && PG.Hardware) this.vaccinePatch.count = Math.floor(PG.Hardware.effect('vaccine', this.hw.vaccine));
+    this._hardwareRevivesUsed = 0;
+    this._freeRerolls = this.legacyHardware ? 0 : Math.floor(this.hw.reroll || 0); this._freeRerollsUsed = 0; this._freeRerollsGranted = this._freeRerolls;
+    this._vaccineGranted = this.legacyHardware ? 0 : Math.floor(this.hw.vaccine || 0);
     this.signatureDB = Object.assign({}, opt.signatureDB); this._signatureEarned = {};
     this.signatureRun = this.seed + ':' + Math.max(0, Math.floor(opt.runSerial || 0));
     this.heat = 0; this.overheat = 0;
@@ -51,6 +67,7 @@
     var w = this.world = new PG.Physics.World({ wallX: C.WALL_X, wallY: C.WALL_Y, cell: 64, maxDebris: 900 });
     w.onHit = function (p, b, x, y, nx, ny) { return self._onHit(p, b, x, y, nx, ny); };
     w.onBounce = function (p, x, y, nx, ny, arc) { self._onBounce(p, x, y, nx, ny, arc); };
+    w.onIntercept = function (p, x, y) { self._ev({ t: 'shotBlock', x: x, y: y, a: Math.atan2(p.vy, p.vx) }); }; // 보이기만 한다
     w.onContact = function (a, b, x, y, nx, ny, j, arc) { if (arc) self._onArc(a, x, y, nx, ny, arc); self._onContact(a, b, x, y, j); };
 
     var hp = PG.CORE.hp * (1 + this._eff('ram'));
@@ -73,53 +90,362 @@
     this.arms = []; this.missiles = []; this.shells = []; this.fields = []; this.mines = []; this.discs = []; this.nanobots = []; this.fogs = []; this._fid = 0; this.picks = 0; this.lab = !!opt.lab; // 무기(js/weapons.js). lab: 무기 카드를 내지 않는다(패치만 보는 시험)
     Object.defineProperty(this, '_syCache', { value: null, writable: true });
     Object.defineProperty(this, '_swarmCache', { value: null, writable: true });
+    Object.defineProperty(this, '_bossTick', { value: -1, writable: true }); // 보스가 죽은 step. 같은 step의 다른 처치도 상자를 준다
     this._refreshSynergy();
 
     this._cardState();
     (opt.cards || []).forEach(function (id) { self._addCard(id); });
+    if (this.hwEffect('startWeapon') && this._canEquip(opt.startWeapon)) this._addArm(opt.startWeapon);
     (opt.arms || []).forEach(function (id) { if (self._addArm(id)) self.picks++; });
     this._sync();
-    this.clears = Math.floor(clamp(opt.wave || 0, 0, PG.WAVES.length - 1) / PG.STAGE_LEN);
-    this._startWave(clamp(opt.wave || 0, 0, PG.WAVES.length - 1));
+    var wave = Number.isSafeInteger(opt.wave) && opt.wave >= 0 ? opt.wave : 0;
+    if (!PG.endlessWave) wave = Math.min(wave, PG.WAVES.length - 1);
+    this.clears = Math.floor(wave / PG.STAGE_LEN);
+    this._startWave(wave);
   }
   var P = Sim.prototype;
 
-  P._eff = function (id) { return PG.Save.effect(id, this.up[id]); };
-  P._cdMax = function (id) { if (id === 'firewall') return this.ocDef[id].cd; return this.ocDef[id].cd * (1 - this._eff('sink')) * (this.has.hotfix ? N.hotfix.cd : 1) * (this.has.load_balancer ? N.balancer.cd : 1) * this.rule.cd; };
+  P.slots = function () {
+    return { arm: { n: this.arms.length, max: 3 + Math.min(2, this.hwEffect('weaponSlot')) },
+      cat: { n: this.cats.length, max: 3 + Math.min(2, this.hwEffect('catalystSlot')) } };
+  };
+
+  P.next = function () {
+    if (this.state !== 'between') return false;
+    this.state = 'fight';
+    this.picks++;
+    this._startWave(this.wave + 1);
+    return true;
+  };
+
+  P._catMul = function (id) {
+    var cat = this.cats.find(function (c) { return c.id === id; });
+    return cat ? PG.CAT_MULTIPLIER[cat.lv - 1] : 1;
+  };
+
+  P._canEquip = function (id) {
+    var w = PG.weapon(id);
+    if (!w || w.kind !== 'wpn' || this.arm(id)) return false;
+    if (PG.Evolve && PG.Evolve.used(this, id) || this.usedArms.indexOf(id) >= 0) return false;
+    return !this.arms.some(function (a) { return a.def.from && a.def.from.indexOf(id) >= 0; });
+  };
+
+  P._chestPool = function () {
+    var self = this, pool = [];
+    if (!this.lab) PG.WEAPONS.forEach(function (w) {
+      var arm = self.arm(w.id);
+      if (arm) {
+        if (self.canArm(w.id) || PG.Evolve && PG.Evolve.canLimit(self, w.id)) {
+          var limit = PG.Evolve && PG.Evolve.canLimit(self, w.id);
+          if (!limit || (arm.over || 0) < PG.ARM.over.cap) {
+            pool.push({ id: w.id, tier: w.tier, weight: limit ? 2 : 5, limit: !!limit });
+          }
+        }
+      } else if (self._canEquip(w.id)) {
+        pool.push({ id: w.id, tier: w.tier, weight: self._mates(w) ? 4 : 2 });
+      }
+    });
+    PG.CARDS.forEach(function (c) {
+      var cat = self.cats.find(function (v) { return v.id === c.id; });
+      var paired = self.arm(PG.Drops.CATS[c.id]);
+      if (c.id === 'swarm_drone' && !paired && !self.has.proxy_drone) return;
+      if (cat ? cat.lv < 3 : !self.has[c.id] && (paired || self.cardOpen(c))) {
+        pool.push({ id: c.id, tier: c.tier, weight: paired ? 4 : 2, paired: !!paired });
+      }
+    });
+    Object.keys(PG.Drops.ITEMS).forEach(function (id) {
+      if (id === 'reserve' || id === 'heal' && self.core.hp >= self.core.maxHp) return;
+      if (id === 'shield' && self._wardFull()) return;
+      pool.push({ id: id, tier: 'common', weight: 1 });
+    });
+    return pool;
+  };
+
+  P._combinations = function () {
+    var self = this;
+    if (!PG.Evolve || this.lab) return [];
+    return PG.Evolve.options(this).filter(function (o) { return self.declined.indexOf(o.id) < 0; });
+  };
+
+  P._chestOffer = function (previous) {
+    var pool = this._chestPool(), options = [], combos = this._combinations();
+    while (combos.length && options.length < 3) {
+      var combo = combos.splice(Math.floor(this.rand() * combos.length), 1)[0];
+      options.push(Object.assign({}, combo, { lv: 1 }));
+    }
+    var paired = pool.filter(function (c) { return c.paired; });
+    if (paired.length && options.length < 3) {
+      var mate = paired[this._drawCard(paired)];
+      options.push(this._candidate(mate.id));
+      pool.splice(pool.indexOf(mate), 1);
+    }
+    while (options.length < 3 && pool.length) {
+      var chosen = pool.splice(this._drawTier(pool, false), 1)[0];
+      options.push(this._candidate(chosen.id));
+    }
+    ['reserve', 'gold'].forEach(function (id) { // 모자라면 소모품으로 채운다. 같은 것은 두 번 넣지 않는다
+      if (options.length < 3 && !options.some(function (o) { return o.id === id; })) options.push(this._candidate(id));
+    }, this);
+    if (previous && options.every(function (o) { return previous.some(function (p) { return p.id === o.id; }); })) {
+      var fresh = this._alternatives();
+      if (fresh.length && options[2] && options[2].kind !== 'fuse' && options[2].kind !== 'evolve') options[2] = this._candidate(fresh[this._drawTier(fresh, false)].id);
+    }
+    return options;
+  };
+
+  P._candidate = function (id) {
+    if (PG.Drops.ITEMS[id]) return { kind: 'item', id: id, lv: 1, from: null };
+    var arm = this.arm(id), cat = this.cats.find(function (c) { return c.id === id; });
+    var level = 0;
+    if (arm) level = PG.Evolve ? PG.Evolve.level(arm) : arm.def.kind === 'evo' ? arm.up + 1 : arm.lv;
+    if (level === 3) return { kind: 'limit', id: id, lv: level + (arm.over || 0) + 1, from: null };
+    return { kind: PG.weapon(id) ? 'arm' : PG.Drops.CATS[id] ? 'cat' : 'patch',
+      id: id, lv: level + 1 + (cat ? cat.lv : 0), from: null };
+  };
+
+  // 지금 고를 수 있는 후보인지. 칸이 차서 바꿔야 하는 것도 고를 수 있다
+  P._usable = function (o) {
+    if (!o || typeof o !== 'object') return false;
+    var id = o.id, card = PG.card(id), cat = this.cats.find(function (c) { return c.id === id; });
+    if (o.kind === 'item') return Object.hasOwn(PG.Drops.ITEMS, id);
+    if (o.kind === 'evolve' || o.kind === 'fuse') return PG.Evolve.options(this).some(function (q) { return q.kind === o.kind && q.id === id; });
+    if (o.kind === 'limit') return PG.Evolve.canLimit(this, id);
+    if (o.kind === 'arm') return this.arm(id) ? this.canArm(id) : this._canEquip(id);
+    if (o.kind === 'cat') return cat ? cat.lv < 3 : !!PG.Drops.CATS[id] && !this.has[id];
+    return o.kind === 'patch' && !!card && !PG.weapon(id) && !PG.Drops.CATS[id] && !this.has[id] && !(card.vaccine && this.vaccines.length >= 2);
+  };
+  // 저장에서 온 후보: 쓸 수 없는 것만 새로 뽑고 멀쩡한 것은 그대로 둔다
+  P._mendOffer = function () {
+    if (!Array.isArray(this.offer) || !this.offer.length) { this.offer = this._chestOffer(); return; }
+    if (this.offer.every(this._usable, this)) return;
+    var kept = this.offer.filter(this._usable, this), out = [];
+    this.offer.forEach(function (o) {
+      if (kept.indexOf(o) >= 0) { out.push(o); return; }
+      var pool = this._chestPool().filter(function (c) { return !kept.concat(out).some(function (q) { return q.id === c.id; }); });
+      if (pool.length) out.push(this._candidate(pool[this._drawTier(pool, false)].id));
+    }, this);
+    this.offer = out;
+  };
+
+  P._openChest = function (box) {
+    this.drops.opened = true;
+    this.drops.left = box.n - 1;
+    this.offer = this._chestOffer();
+    this.state = 'chest';
+    this._ev({ t: 'chestOffer' });
+  };
+
+  P._removeCat = function (id) {
+    var i = this.cats.findIndex(function (c) { return c.id === id; });
+    if (i < 0) return false;
+    this.cats.splice(i, 1);
+    this.cards.splice(this.cards.indexOf(id), 1);
+    delete this.has[id];
+    if (id === 'dual_laser') this.turrets.length = 1;
+    if (id === 'reflect_firewall') {
+      this.arcs.forEach(function (arc) { this.world.removeArc(arc); }, this);
+      this.arcs.length = 0;
+    }
+    if (id === 'swarm_drone') this.drones = this.drones.filter(function (d, j) { return j === 0 || d.syExtra; });
+    this._refreshSynergy();
+    return true;
+  };
+
+  P._grant = function (opt, swapId) {
+    var id = opt.id;
+    if (opt.kind === 'arm') {
+      if (!this.arm(id) && this.arms.length >= this.slots().arm.max) {
+        var old = this.arm(swapId);
+        if (!old || !this._canEquip(id)) return false;
+        if (old.def.from) this.usedArms = Array.from(new Set(this.usedArms.concat(old.def.from, old.id)));
+        var before = this.arms.slice(), index = before.indexOf(old);
+        this.arms.splice(index, 1);
+        if (!this._addArm(id)) {
+          this.arms.splice(index, 0, old);
+          return false;
+        }
+        if (old.on) this._ev({ t: 'laserOff', id: old.id, x: old.x, y: old.y });
+        (this.boss && this.boss.debuffs || []).forEach(function (b) { // 보스가 막아 둔 칸은 무기를 따라간다
+          var q = before[b.slot]; if (q) b.slot = this.arms.indexOf(q === old ? this.arm(id) : q);
+        }, this);
+      } else if (!this._addArm(id)) return false;
+    } else if (opt.kind === 'cat') {
+      var cat = this.cats.find(function (c) { return c.id === id; });
+      if (cat) {
+        if (cat.lv >= 3) return false;
+        cat.lv++;
+      } else {
+        if (!PG.Drops.CATS[id] || this.has[id]) return false;
+        if (this.cats.length >= this.slots().cat.max && !this._removeCat(swapId)) return false;
+        if (!this._addCard(id)) return false;
+      }
+    } else if (opt.kind === 'patch') {
+      if (!this._addCard(id)) return false;
+    } else if (opt.kind === 'item') {
+      if (id === 'heal') this._heal(this.core.maxHp * 0.2, 'chest');
+      else if (id === 'gold') this.gold += 200;
+      else if (id === 'shield') this.chestWard += 0.1;
+      else if (id === 'reserve') this.gold += 100;
+      else return false;
+    } else if (opt.kind === 'limit') {
+      if (!PG.Evolve || !PG.Evolve.limit(this, id)) return false;
+    } else if (opt.kind === 'evolve' || opt.kind === 'fuse') {
+      if (!PG.Evolve || !PG.Evolve.apply(this, opt)) return false;
+    } else return false;
+    this._sync();
+    return true;
+  };
+
+  P._autoReward = function () {
+    var self = this, pool = this._chestPool();
+    var arms = pool.filter(function (c) { return self.arm(c.id) && !c.limit; });
+    var patches = pool.filter(function (c) { return !PG.weapon(c.id) && !PG.Drops.CATS[c.id] && !PG.Drops.ITEMS[c.id]; });
+    var limits = pool.filter(function (c) { return c.limit; });
+    var eligible = arms.length ? arms : patches.length ? patches : limits;
+    if (eligible.length) return this._candidate(eligible[this._drawTier(eligible, false)].id);
+    var ids = pool.filter(function (c) { return PG.Drops.ITEMS[c.id]; }).map(function (c) { return c.id; });
+    return { kind: 'item', id: ids[Math.floor(this.rand() * ids.length)], lv: 1 };
+  };
+
+  // 자동 상자가 웨이브 첫 칸의 후보 셋에서 대신 고르는 것. 가진 것을 버려야 하는 후보는 건너뛰고, 남는 것이 없으면 null.
+  // 2단은 진화 재료부터 모은다. 1단은 진화를 묻고 멈추므로 재료만 앞세우면 패치가 밀려 약해져, 첫 무기 말고는 셋 중 고르게 뽑는다
+  P._autoPick = function (offer, level) {
+    var self = this, slots = this.slots(), best = null, rank = 9, free = [];
+    offer.forEach(function (o) {
+      var arm = o.kind === 'arm', cat = o.kind === 'cat', fresh = arm ? !self.arm(o.id) : cat && !self.has[o.id];
+      if (fresh && (arm ? self.arms.length >= slots.arm.max : self.cats.length >= slots.cat.max)) return;
+      var r = o.kind === 'evolve' || o.kind === 'fuse' ? 0 : cat && fresh && self.arm(PG.Drops.CATS[o.id]) ? 1 : arm ? (fresh ? 2 : 3) : o.kind === 'item' ? 6 : o.kind === 'limit' ? 5 : 4;
+      free.push(o);
+      if (r < rank) { rank = r; best = o; }
+    });
+    return level === 1 && this.arms.length && free.length ? free[Math.floor(this.rand() * free.length)] : best;
+  };
+
+  P._collect = function (items) {
+    while (this.drops.left > 0) {
+      var opt = this._autoReward();
+      if (this._grant(opt)) items.push(opt);
+      this.drops.left--;
+    }
+    this._ev({ t: 'chestGot', items: items });
+  };
+
+  P._drainChests = function () {
+    while (this.drops.queue.length) {
+      var box = this.drops.queue.shift();
+      this._ev({ t: 'chest', why: box.why, n: box.n });
+      var level = this.auto.chest ? this.hwEffect('chest') : 0;
+      var combos = this._combinations(), items = [];
+      if (!this.drops.opened && (!level || level === 1 && combos.length)) {
+        this._openChest(box);
+        return;
+      }
+      this.drops.left = box.n;
+      if (!this.drops.opened) {
+        this.drops.opened = true;
+        var first = this._autoPick(this._chestOffer(), level);
+        if (first && this._grant(first)) {
+          items.push(first);
+          this.drops.left--;
+        }
+      } else if (level === 2 && combos.length) {
+        var opt = Object.assign({}, combos[Math.floor(this.rand() * combos.length)], { lv: 1 });
+        if (this._grant(opt)) {
+          items.push(opt);
+          this.drops.left--;
+        }
+      }
+      this._collect(items);
+    }
+  };
+
+  P._showGrade = function () {
+    if (this.drops.grade) {
+      this._ev(this.drops.grade);
+      delete this.drops.grade;
+    }
+  };
+
+  P._finishChest = function (items) {
+    this.offer = null;
+    this.state = 'fight';
+    this._collect(items);
+    this._drainChests();
+    this._showGrade();
+    if (this.state === 'fight' && !this.outroT && !this.remaining && !this.boss) this._progress();
+  };
+
+  P.take = function (i, swapId) {
+    if (this.state !== 'chest' || !Number.isInteger(i) || !this.offer[i]) return false;
+    var opt = this.offer[i];
+    if (!this._grant(opt, swapId)) return false;
+    this._finishChest([opt]);
+    return true;
+  };
+
+  P.skip = function () {
+    if (this.state !== 'chest') return false;
+    var self = this;
+    this.offer.forEach(function (opt) {
+      if (opt.kind === 'evolve' || opt.kind === 'fuse') self.declined.push(opt.id);
+    });
+    this._finishChest([]);
+    return true;
+  };
+
+  P.applyHardware = function (levels) {
+    if (this.legacyHardware) return;
+    var oldMax = this.core.maxHp, ratio = oldMax ? this.core.hp / oldMax : 1;
+    this.hw = Object.assign({}, levels);
+    var rerolls = this.hwEffect('reroll'), vaccine = this.hwEffect('vaccine');
+    this._freeRerolls += Math.max(0, rerolls - this._freeRerollsGranted);
+    this._freeRerolls = Math.min(this._freeRerolls, Math.max(0, rerolls - this._freeRerollsUsed));
+    this._freeRerollsGranted = Math.max(this._freeRerollsGranted, rerolls);
+    for (var v = this._vaccineGranted; v < vaccine; v++) this._vaccineGain('hardware');
+    this._vaccineGranted = Math.max(this._vaccineGranted, vaccine);
+    this.baseMaxHp = PG.CORE.hp * (1 + this._eff('ram'));
+    this.core.maxHp = this.baseMaxHp * (1 + this.bought.max_hp * 0.1);
+    this.core.hp = this.core.maxHp * ratio;
+  };
+
+  P._eff = function (id) {
+    if (this.legacyHardware || !PG.Hardware) return PG.Save.effect(id, this.up[id]);
+    var names = { cpu: 'power', ram: 'health', sink: 'cooler', miner: 'miner', gpu_parallel: 'weapon', ecc_memory: 'armor', fiber_link: 'speed', quantum_firewall: 'shield', backup_power: 'backup' };
+    return PG.Hardware.effect(names[id], this.hw[names[id]]);
+  };
+  P._cdMax = function (id) { if (id === 'firewall') return this.ocDef[id].cd * (this.legacyHardware ? 1 : 1 - this._eff('sink')); return this.ocDef[id].cd * (1 - this._eff('sink')) * (this.has.hotfix ? N.hotfix.cd : 1) * (this.has.load_balancer ? N.balancer.cd : 1) * this.rule.cd; };
   // 영구 강화가 쌓인 만큼 적이 강해지는 배수(STAGES의 threat)
   P.threat = function () {
-    var T = this.rule.threat; if (!T) return { hp: 1, dmg: 1 };
-    return { hp: Math.pow((1 + this._eff('cpu')) * (1 + this._eff('gpu_parallel') / 2) * (1 + this._eff('fiber_link')), T.hp), dmg: 1 };
+    return { hp: 1, dmg: 1 };
   };
   P._ev = function (e) { this.events.push(e); };
 
   P._chip = function (amount, why) {
+    amount = Math.round(amount * (1 + this.hwEffect('chip')));
     this.chips += amount;
     this._ev({ t: 'chip', amount: amount, why: why });
   };
 
   P._alternatives = function () {
-    var self = this, pool = [];
-    function fresh(c) { return self.offer.indexOf(c.id) < 0; }
-    if (!this.lab) pool = PG.WEAPONS.filter(function (w) { return fresh(w) && self.canArm(w.id); });
-    if (this.lab || this.arms.length) pool = pool.concat(PG.CARDS.filter(function (c) { return fresh(c) && self.cardOpen(c); }));
-    return pool;
+    var self = this;
+    if (this.offer.every(function (o) { return o.kind === 'evolve' || o.kind === 'fuse'; })) return [];
+    return this._chestPool().filter(function (c) { return !self.offer.some(function (o) { return o.id === c.id; }); });
   };
 
   P.shop = function () {
-    var self = this, open = (this.state === 'fight' && !this.outroT || this.state === 'cards' || this.state === 'choice');
+    var self = this, open = (this.state === 'fight' && !this.outroT || this.state === 'cards' || this.state === 'choice' || this.state === 'chest' || this.state === 'between');
     function item(id, name, why) {
-      var n = self.bought[id], cost = id === 'repair' ? PG.SHOP.repair + 50 * n : id === 'max_hp' ? 150 + 100 * n : id === 'ward' ? 120 : PG.SHOP[id] * (n + 1);
+      var n = self.bought[id], cost = id === 'repair' ? PG.SHOP.repair + 50 * n : id === 'max_hp' ? 150 + 100 * n : id === 'ward' ? 120 : id === 'reroll' ? self._freeRerolls > 0 ? 0 : PG.SHOP.reroll * (n - self._freeRerollsUsed + 1) : PG.SHOP[id] * (n + 1);
       why = !open ? 'closed' : why || (!Number.isFinite(self.gold) || self.gold > Number.MAX_SAFE_INTEGER || self.gold + 1e-8 < cost ? 'gold' : '');
       var row = { id: id, name: name, cost: cost, ok: !why, why: why, n: n };
       if (id === 'main_up') { row.level = n; row.value = self.mainDamage(); row.nextValue = self.mainDamage(n + 1); row.nextTrait = ['rapid', 'pierce', 'multishot', 'critical', 'blast'][Math.floor(n / 5) % 5]; row.nextTraitRank = Math.floor(n / 25) + 1; row.levelsToTrait = 5 - n % 5; }
       return row;
     }
-    return [item('reroll', '다시 뽑기', this.state !== 'cards' ? 'cards' : !this._alternatives().length && 'none'),
+    return [item('reroll', '다시 뽑기', this.state !== 'chest' ? 'cards' : !this._alternatives().length && 'none'),
       item('repair', '긴급 수리', this.core.hp >= this.core.maxHp && 'full'),
       item('main_up', '주포 강화'),
-      item('max_hp', '최대 체력', this.state !== 'cards' ? 'cards' : this.bought.max_hp >= 3 ? 'max' : ''),
-      item('ward', '보호막', this.state !== 'cards' ? 'cards' : this.wardNext ? 'max' : '')];
+      item('max_hp', '최대 체력', this.state !== 'between' ? 'cards' : this.bought.max_hp >= 3 ? 'max' : ''),
+      item('ward', '보호막', this.state !== 'between' ? 'cards' : this.wardNext || this._wardFull() ? 'max' : '')];
   };
 
   P.buy = function (id) {
@@ -127,18 +453,12 @@
     if (!row || !row.ok) return false;
     this.gold = Math.max(0, this.gold - row.cost);
     this.bought[id]++;
+    if (id === 'reroll' && this._freeRerolls > 0) { this._freeRerolls--; this._freeRerollsUsed++; }
     if (id === 'max_hp') { var gain = this.baseMaxHp * 0.1; this.core.maxHp += gain; this.core.hp += gain; }
     if (id === 'ward') this.wardNext = true;
     if (id === 'main_up' && this.bought.main_up % 5 === 0) this._ev({ t: 'mainTrait', id: row.nextTrait, level: this.bought.main_up });
     if (id === 'repair') this._heal(this.core.maxHp * PG.SHOP.heal, 'repair');
-    if (id === 'reroll') {
-      var old = this.offer, next = this._makeOffer();
-      if (next.every(function (c) { return old.indexOf(c) >= 0; })) {
-        var pool = this._alternatives();
-        next[next.length - 1] = pool[this._drawCard(pool)].id;
-      }
-      this.offer = next;
-    }
+    if (id === 'reroll') this.offer = this._chestOffer(this.offer);
     if (this.choice) this.choice.gold = Math.floor(this.gold);
     this._ev({ t: 'buy', id: id, cost: row.cost, n: this.bought[id] });
     return true;
@@ -153,28 +473,31 @@
   P.repairNow = function () { var info = this.repairInfo(); return info.ok && (info.mode === 'free' ? this.overclock('repair') : this.buy('repair')); };
   P.setAutoMain = function (on, reserve) { this.autoMain = { on: !!on, reserve: Math.max(0, Number(reserve) || 0) }; };
 
-  P.power = function () { var last = PG.POWER[PG.POWER.length - 1]; return this.picks < PG.POWER.length ? PG.POWER[this.picks] : { dmg: last.dmg * Math.pow(1.08, this.picks - PG.POWER.length + 1), pierce: last.pierce, boom: last.boom, say: last.say }; }; // 화력 단계
-  P.damage = function () { return PG.CORE.damage * (1 + this._eff('cpu')) * this.power().dmg * (this.has.hotfix ? N.hotfix.dmg : 1) * (this.arms.length ? 1 : this.rule.solo || 1); };
+  P.power = function () { var last = PG.POWER[PG.POWER.length - 1]; return this.picks < PG.POWER.length ? PG.POWER[this.picks] : { dmg: Math.min(1e200, last.dmg * Math.pow(1.08, this.picks - PG.POWER.length + 1)), pierce: last.pierce, boom: last.boom, say: last.say }; };
+  P.damage = function () { return Math.min(1e200, PG.CORE.damage * (1 + this._eff('cpu')) * this.power().dmg * (this.has.hotfix ? N.hotfix.dmg : 1) * (this.arms.length ? 1 : this.rule.solo || 1)); };
   P._trait = function (index) { return Math.max(0, Math.floor((Math.floor(this.bought.main_up / 5) + 4 - index) / 5)); };
   P._mainMul = function (level) { var steps = Math.floor(level / 5), multi = Math.max(0, Math.floor((steps + 2) / 5) - 3), blast = Math.max(0, Math.floor(steps / 5) - 3), rapid = Math.max(0, 1 + Math.floor((steps + 4) / 5) * 0.18 - 2); return (1 + level * PG.SHOP.damage) * (1 + 0.2 * (multi + blast) + rapid); };
-  P.mainDamage = function (level) { return this.damage() * this._mainMul(level === undefined ? this.bought.main_up : level) * (this.arms.length && this.arms.every(function (t) { return t.def.support; }) ? this.rule.solo || 1 : 1); };
+  P.mainDamage = function (level) { return Math.min(1e200, this.damage() * this._mainMul(level === undefined ? this.bought.main_up : level) * (this.arms.length && this.arms.every(function (t) { return t.def.support; }) ? this.rule.solo || 1 : 1)); };
   // 주포와 드론에 함께 걸리는 발사 속도 배수
   P._rateMul = function () {
     return (1 + this._eff('fiber_link')) * (this.has.gpu_mining ? N.mining.fire : 1) * (this.rushT > 0 ? N.bounty.fire : 1) *
       (this.oc.rapid_fire.on > 0 ? this.ocDef.rapid_fire.mul : 1) * (this.overheat > 0 ? PG.HEAT.overheatFire : 1);
   };
   P.fireRate = function () { return PG.CORE.fireRate * this._rateMul() * Math.min(2, 1 + this._trait(0) * 0.18); };
-  P.critChance = function () { return PG.CORE.crit + (this.has.overload_burst ? N.burst.crit : 0); };
+  P.hwEffect = function (id) { return this.legacyHardware || !PG.Hardware ? 0 : PG.Hardware.effect(id, this.hw[id]); };
+  P.critChance = function () { return PG.CORE.crit + this.hwEffect('crit') + (this.has.overload_burst ? N.burst.crit : 0); };
   P._roll = function (base, main) {
     var chance = this.critChance() + (main ? this._trait(3) * 0.1 : 0), crit = this.rand() < Math.min(1, chance);
-    return { dmg: base * (crit ? PG.CORE.critMul + (this.has.overload_burst ? N.burst.critMul : 0) + Math.max(0, chance - 1) : 1), crit: crit };
+    return { dmg: Math.min(1e200, base * (crit ? PG.CORE.critMul + this.hwEffect('critDamage') + (this.has.overload_burst ? N.burst.critMul : 0) + Math.max(0, chance - 1) : 1)), crit: crit };
   };
 
   // ── 카드 ───────────────────────────────────────────────
   P._addCard = function (id) {
     if (this.has[id] || !PG.CARDS.some(function (c) { return c.id === id; })) return false;
     var before = this.synergy();
-    this.has[id] = true; this.cards.push(id); this.picks++;
+    this.has[id] = true; this.cards.push(id);
+    if (!this.drops || this.state === 'cards') this.picks++;
+    if (PG.Drops.CATS[id] && this.cats.length < this.slots().cat.max) this.cats.push({ id: id, lv: 1 });
     if (id === 'hotfix') { this.heat = 0; if (this.overheat > 0) { this.overheat = 0; this._ev({ t: 'overheatEnd' }); } }
     this._synergyChanged(before); return true;
   };
@@ -188,7 +511,7 @@
       this._mount(this.turrets[i], 0);
     }
     if (this.has.proxy_drone && !this.drones.length) this.drones.push({ x: N.drone.orbit, y: 0, px: N.drone.orbit, py: 0, a: 0, fireT: 9, o: 0, cd: 0.3, tid: 0 });
-    if (this.has.swarm_drone) for (i = this.drones.filter(function (d) { return !d.syExtra; }).length; i < N.swarm.n; i++) this.drones.push({ x: N.drone.orbit, y: 0, px: N.drone.orbit, py: 0, a: 0, fireT: 9, o: (this.drones.length ? this.drones[0].o : 0) + i * TAU / N.swarm.n, cd: 0.3 + i * 0.1, tid: 0 });
+    if (this.has.proxy_drone && this.has.swarm_drone) for (i = this.drones.filter(function (d) { return !d.syExtra; }).length; i < N.swarm.n; i++) this.drones.push({ x: N.drone.orbit, y: 0, px: N.drone.orbit, py: 0, a: 0, fireT: 9, o: (this.drones.length ? this.drones[0].o : 0) + i * TAU / N.swarm.n, cd: 0.3 + i * 0.1, tid: 0 });
     if (this.has.proxy_drone && this._syLevel('swarm') >= 1 && !this.drones.some(function (d) { return d.syExtra; })) this.drones.push({ x: N.drone.orbit, y: 0, px: N.drone.orbit, py: 0, a: 0, fireT: 9, o: Math.PI, cd: 0.3, tid: 0, syExtra: true });
     if (this._syLevel('swarm') < 1) this.drones = this.drones.filter(function (d) { return !d.syExtra; });
     if (this.has.backup_bot && !this.bots.length) this.bots.push({ x: 0, y: -105, px: 0, py: -105, o: -Math.PI / 2 });
@@ -213,30 +536,27 @@
 
   // 갈림길에서 돌아가도 칩은 모두 지킨다.
   P._makeChoice = function () {
-    var n = this.wave + 1, st = PG.stage(n), more = PG.stageGold(n / PG.STAGE_LEN);
+    var n = this.wave + 1, st = PG.stage(n), more = PG.stageGold(n / PG.STAGE_LEN, this.diff);
     var level = (n - PG.MAIN_WAVES) / PG.STAGE_LEN;
-    var skin = level > this.coreSkin ? PG.CORE_SKINS[level] : null;
+    var skin = level > this.coreSkin ? PG.coreSkin(level) : null;
     var to = n + PG.STAGE_LEN;
-    var moreChips = this._rewardAmount(to, 'wave5') + this._rewardAmount(to, 'boss') + this._rewardAmount(to, 'clear');
-    for (var i = n + 1; i <= to; i++) moreChips += this._rewardAmount(i, 'record');
+    var bonus = 1 + this.hwEffect('chip'), moreChips;
+    if (to <= 15 && this.diff !== 'endless') {
+      moreChips = this._rewardAmount(to, 'clear');
+      if (!this._firstClear[(this.diff || 'easy') + ':' + (to / 5)]) moreChips += Math.round(20 * this._diffFactor('clear'));
+      moreChips = Math.round(moreChips * bonus);
+    } else {
+      moreChips = ['wave5', 'boss', 'clear'].reduce(function (sum, why) { return sum + Math.round(this._rewardAmount(to, why) * bonus); }.bind(this), 0);
+      for (var i = n + 1; i <= to; i++) moreChips += Math.round(this._rewardAmount(i, 'record') * bonus);
+    }
     return { skin: skin, stage: n / PG.STAGE_LEN + 1, from: n + 1, to: to, endless: !!st.endless, gold: Math.floor(this.gold), more: more, chips: this.chips, moreChips: moreChips, mul: st.gold, heal: st.heal };
   };
   P.advance = function () {
     if (this.state !== 'choice') return false;
     this._ev({ t: 'advance', stage: this.choice.stage });
     this._heal(this.core.maxHp * this.choice.heal, 'stage');
-    this.choice = null; this._deal();
+    this.choice = null; this.state = 'between';
     return true;
-  };
-  // 카드 석 장을 낸다. 무한에서 카드와 무기를 다 가져 낼 것이 없으면 카드 대신 회복과 골드를 받고 바로 다음 웨이브로 간다
-  P._deal = function () {
-    this.offer = this._makeOffer();
-    if (!this.offer.length) {
-      var g = PG.NO_CARD.gold * PG.stage(this.wave).gold; this.offer = null; this.state = 'fight';
-      this._heal(this.core.maxHp * PG.NO_CARD.heal, 'wave'); this.gold += g; this._ev({ t: 'gold', amount: g, x: 0, y: -PG.CORE.r, kind: 'wave' });
-      this._startWave(this.wave + 1); return;
-    }
-    this.state = 'cards'; this._ev({ t: 'cards', offer: this.offer.slice() });
   };
   P.retreat = function () {
     if (this.state !== 'choice') return false;
@@ -244,34 +564,92 @@
     return true;
   };
   P.payout = function () {
-    // 연출 중 그만두면 아직 화면에 나오지 않은 방어 보상도 정산한다.
-    return this.chips + (this.outroT > 0 && this.state !== 'lost' ? this._rewardAmount(this.wave + 1, 'clear') + (this._gradeReport && this._gradeReport.firstS && !this._gradePaid ? 10 : 0) : 0);
+    var amount = this.chips;
+    if (this.outroT > 0 && this.state !== 'lost') {
+      amount += this._clearChips().paid;
+    } else if (this.state !== 'choice' && this.state !== 'won' && !((this.state === 'between' || this.state === 'cards') && (this.wave + 1) % PG.STAGE_LEN === 0)) { // 이미 깬 단에는 패배 칩이 없다
+      var stage = this.diff === 'endless' ? 3 : Math.min(3, Math.floor(this.wave / 5)), progress = [[0,2,5,8,12],[0,3,7,11,16],[0,4,9,14,20],[0,1,2,3,4]]; // 무한은 같은 구간을 C로 깬 것(되풀이 10칩)보다 늘 적다
+      amount += Math.round(Math.round(Math.min(stage === 3 ? 6 : (30 + stage * 10) / 2, progress[stage][this.wave % 5] + Math.floor(Math.max(0, this.kills - this._stageKills) / 300)) * this._diffFactor('lose')) * (1 + this.hwEffect('chip')));
+    }
+    if (this._firstRun && this.state === 'lost') amount = Math.max(10, amount);
+    else if (this.state === 'lost' && amount === 0) amount = 1;
+    return amount;
   };
+
+  // 보스 탄은 단별 고정 피해가 기준이다. 무한에서는 15웨이브 이후의 증가분만 적용한다.
+  P.bossShotScale = function () {
+    return this.wave < 15 ? this._diffFactor('dmg') : this.waveDef().dmg / PG.waveDef('easy', 14).dmg;
+  };
+  P._diffFactor = function (key) { var d = this.wave < 15 && PG.DIFFS && PG.DIFFS[this.diff || 'easy']; return d && typeof d[key] === 'number' ? d[key] : 1; };
 
   P.gradeReport = function () { return this._gradeReport; };
 
   // 진입 기록과 격파 기록은 따로 센다. 현재 보스의 격파 기록은 연출 전에 이미 올라갔다.
   P._rewardAmount = function (n, why) {
-    var endless = n > (PG.MAIN_WAVES || 15);
-    if (why === 'record') return n > this.record ? (endless ? 1 : 5) : 0;
-    var reward = PG.GRADE.rewards[Math.min(4, n / PG.STAGE_LEN) - 1];
-    if (why === 'wave5') return endless && n <= this.record ? 0 : reward.wave5;
-    var earned = why === 'clear' && n === this.wave + 1 ? this.clearBonus : !endless || n > this.bossBest;
-    var amount = earned ? reward[why] : 0;
-    if ((why === 'boss' || why === 'clear') && n === this.wave + 1 && this._gradeReport)
-      amount = Math.round(amount * this._gradeReport.multiplier);
-    return amount;
+    var endless = this.diff === 'endless' || n > (PG.MAIN_WAVES || 15);
+    if (!endless) return why === 'clear' && (n !== this.wave + 1 || this.clearBonus) ? Math.round((20 + n * 2) * (n === this.wave + 1 && this._gradeReport ? this._gradeReport.multiplier : 1) * this._diffFactor('clear')) : 0;
+    if (why === 'record') return n > this.record || this._ownRecord('wave', n) ? 2 : 0;
+    if (why !== 'clear' || (n === this.wave + 1 && !this.clearBonus)) return 0;
+    var multiplier = n === this.wave + 1 && this._gradeReport ? this._gradeReport.multiplier : 1;
+    return this.endlessClear(n, multiplier);
+  };
+  // 칸에서 이어 한 판이 전에 스스로 올린 기록이면 다시 세어도 원장과 같다
+  P._ownRecord = function (kind, n) { return !!this.ownRecords && this.ownRecords[kind].some(function (r) { return n >= r[0] && n <= r[1]; }); };
+  P.endlessClear = function (n, multiplier) {
+    return Math.round(PG.GRADE.rewards[3].clear * (n > this.endlessBossBest || this._ownRecord('boss', n) ? 1 : 0.5) * multiplier);
+  };
+  P.firstSKey = function (n) {
+    return this.diff === 'endless' || n > PG.MAIN_WAVES ? 'endless:' + n : this.diff + ':' + n / PG.STAGE_LEN;
+  };
+  // 지금 보스를 깨면 받는 칩. first는 저장 하나에서 한 번뿐인 몫 [이름, 칩]이다
+  P._clearChips = function () {
+    var n = this.wave + 1, base = this._rewardAmount(n, 'clear'), first = [], report = this._gradeReport, factor = this._diffFactor('clear');
+    if (this.diff === 'endless' || n > PG.MAIN_WAVES) {
+      var again = base ? Math.round(PG.GRADE.rewards[3].clear * 0.5 * (report ? report.multiplier : 1)) : 0;
+      if (base > again) { first.push(['boss:' + n, base - again]); base = again; }
+    } else if (!this._firstClear[(this.diff || 'easy') + ':' + n / 5]) first.push(['firstClear:' + (this.diff || 'easy') + ':' + n / 5, Math.round(20 * factor)]);
+    if (report && report.firstS && !this._gradePaid) first.push(['firstS:' + this.firstSKey(n), Math.round(10 * factor)]);
+    return this._sumChips({ base: base, first: first, bonus: 1 + this.hwEffect('chip') });
+  };
+  P._sumChips = function (r) { r.paid = Math.round(r.first.reduce(function (sum, f) { return sum + f[1]; }, r.base) * r.bonus); return r; };
+  // 등급 화면에 적는 칩. 줄을 더하면 실제로 받는 칩과 같다
+  P._showChips = function (r) {
+    function part(name) { return r.first.reduce(function (sum, f) { return f[0].indexOf(name + ':') === 0 ? Math.round(f[1] * r.bonus) : sum; }, 0); }
+    var s = part('firstS'), clear = part('firstClear');
+    return { boss: 0, clear: r.paid - s - clear, firstS: s, firstClear: clear };
+  };
+  // 다른 판이 이미 받은 몫을 판의 칩에서 뺀다. taken(이름)이 참이면 다른 판이 받은 것이다
+  P.dropFirsts = function (taken) {
+    var self = this, cut = 0;
+    this.bonuses.forEach(function (r) {
+      var kept = r.first.filter(function (f) { return !taken(f[0]); }), was = r.paid;
+      if (kept.length === r.first.length) return;
+      r.first.forEach(function (f) { if (kept.indexOf(f) < 0) { delete self._earnedFirstClear[f[0].replace('firstClear:', '')]; delete self._earnedFirstS[f[0].replace('firstS:', '')]; } });
+      r.first = kept; self._sumChips(r); cut += was - r.paid;
+      if (self.state === 'choice' && r.why === 'clear' && r.wave === self.wave && self._gradeReport) { self._gradeReport.chips = self._showChips(r); self._gradeReport.firstS = kept.some(function (f) { return f[0].indexOf('firstS:') === 0; }); }
+    });
+    this.chips -= cut;
+    if (cut && this.choice) this.choice.chips = this.chips;
   };
   P._reward = function (why) {
-    var n = this.wave + 1, amount = this._rewardAmount(n, why);
-    if (why === 'clear' && this._gradeReport && this._gradeReport.firstS && !this._gradePaid) { amount += 10; this._gradePaid = true; }
-    if (!amount) return;
+    var n = this.wave + 1, amount = this._rewardAmount(n, why), row = why === 'clear' ? this._clearChips() : why === 'record' && amount ? this._sumChips({ base: 0, first: [['wave:' + n, amount]], bonus: 1 + this.hwEffect('chip') }) : null;
+    if (why === 'clear' && this._gradeReport && this._gradeReport.firstS) this._gradePaid = true;
     if (why === 'boss') {
       this.bossBest = Math.max(this.bossBest, n);
       this.clearBonus = true;
     }
-    if (why === 'clear') this.clearBonus = false;
-    this._chip(amount, why);
+    if (why === 'clear') {
+      this.clearBonus = false;
+      if (this.diff === 'endless' || n > PG.MAIN_WAVES) this.endlessBossBest = Math.max(this.endlessBossBest, n);
+      if (n === PG.MAIN_WAVES && this.diff !== 'endless') this.mainCleared = true;
+      var key = (this.diff || 'easy') + ':' + (n / 5);
+      if (n <= 15 && this.diff !== 'endless' && !this._firstClear[key]) this._firstClear[key] = this._earnedFirstClear[key] = true;
+    }
+    if (row) {
+      amount = row.first.reduce(function (sum, f) { return sum + f[1]; }, row.base);
+      if (row.first.length) { row.why = why; row.wave = this.wave; this.bonuses.push(row); }
+    }
+    if (amount) this._chip(amount, why);
   };
 
   P._makeOffer = function () {
@@ -291,11 +669,46 @@
     return seconds;
   };
 
-  P.overclock = function (id) {
+  P._nearCore = function () {
+    var r = PG.OC_NEAR.r, near = 0, i, e;
+    for (i = 0; i < this.enemies.length; i++) { e = this.enemies[i]; if (hyp(e.b.x, e.b.y) - e.b.r < r) near++; }
+    return near;
+  };
+
+  P._autoHardware = function () {
+    var self = this, a = this.auto, hp = this.core.hp / this.core.maxHp, level = this.hw.firewall || 0;
+    function use(id) { var o = self.oc[id], d = self.ocDef[id]; if (!o || o.locked > 0 || (id === 'firewall' ? o.charges <= 0 : o.cd > 0) || self.overheat > 0 && id !== 'cooling' || id !== 'cooling' && self.heat + (d.heat || 0) >= PG.HEAT.max) return; self.overclock(id, true); }
+    if (a.firewall && level && this.enemies.some(function (e) {
+      var t = level > 1 ? 0.6 : 0.4, b = e.b, v2 = b.vx * b.vx + b.vy * b.vy;
+      var closest = v2 ? clamp(-(b.x * b.vx + b.y * b.vy) / v2, 0, t) : 0;
+      return Math.hypot(b.x + b.vx * closest, b.y + b.vy * closest) <= self.core.r + b.r + 20 || level > 1 && e === self.boss && e.atk === 'dash';
+    })) use('firewall');
+    level = this.hw.repair || 0;
+    if (a.repair && level && hp <= (level > 1 ? .7 : .6)) use('repair');
+    level = this.hw.cooling || 0;
+    if (a.cooling && level && (this.heat >= this.coolAt() || level > 1 && (this.overheat > 0 || this._nearCore() >= PG.OC_NEAR.n))) use('cooling');
+    level = this.hw.rapid || 0;
+    if (a.rapid && level && this.heat < 55 && (this.boss || this.enemies.some(function (e) { return !!e.elite; }) || level > 1 && this.enemies.length >= 8)) use('rapid_fire');
+  };
+
+  P.coolAt = function () { return !this.legacyHardware && this.hw.cooling > 1 ? 55 : 65; };
+  P.ocBonus = function (automatic) { return automatic || this.legacyHardware ? 1 : PG.OC_MANUAL; };
+  P.ocAuto = function (id) { var hw = id === 'rapid_fire' ? 'rapid' : id; return this.legacyHardware ? id === 'cooling' : !!(this.hw[hw] && this.auto[hw]); };
+  // 화면에 적는 전투 단추의 효과. 자동으로 켜 둔 것은 단추가 없으므로 자동일 때의 값이다
+  P.ocText = function (id) {
+    var d = this.ocDef[id], auto = this.ocAuto(id), bonus = this.ocBonus(auto), sec = Math.round(d.dur * bonus * 100) / 100;
+    if (id === 'rapid_fire') return sec + '초 동안 발사 속도 ' + d.mul + '배';
+    if (id === 'firewall') return sec + '초 무적 · 적 밀치기 · ' + this.oc[id].maxCharges + '회 충전';
+    if (id === 'repair') return '무료 ' + Math.round(d.heal * bonus * 100) + '% · 골드 ' + Math.round(PG.SHOP.heal * 100) + '%';
+    if (!auto) return '발열 0 · ' + sec + '초 동안 적 속도 -' + Math.round((1 - d.slow) * 100) + '%';
+    return '발열 ' + this.coolAt() + ' 이상' + (!this.legacyHardware && this.hw.cooling > 1 ? ' · 과열 · 근접 ' + PG.OC_NEAR.n + '마리' : '');
+  };
+
+  P.overclock = function (id, automatic) {
     var o = this.oc[id], d = this.ocDef[id];
     if (!o || this.state !== 'fight') return false;
     var why = o.locked > 0 ? 'locked' : this.overheat > 0 && id !== 'cooling' ? 'heat' : (id === 'firewall' ? o.charges <= 0 : o.cd > 0) ? 'cd' : id === 'repair' && this.core.hp >= this.core.maxHp - 0.5 ? 'full' : null;
-    if (why === 'cd' && id !== 'firewall' && o.cd <= PG.OC_BUFFER) { o.queued = true; return true; } // 조금 일찍 누른 것은 기억했다가 준비되자마자 쓴다
+    if (why === 'cd' && id !== 'firewall' && o.cd <= PG.OC_BUFFER) { o.queued = true; o.queuedAuto = !!automatic; return true; } // 조금 일찍 누른 것은 기억했다가 준비되자마자 쓴다
     o.queued = false;
     if (why) { this._ev({ t: 'ocDeny', id: id, why: why }); return false; }
     if (id === 'firewall') {
@@ -303,14 +716,15 @@
       if (!o.recharge) o.recharge = this._firewallRecharge();
       o.cd = o.charges ? 0 : o.recharge;
     } else o.cd = o.cdMax;
-    o.on = d.dur;
-    this._ev({ t: 'oc', id: id }); this._cardOc(id);
+    var manualBonus = this.ocBonus(automatic);
+    o.on = d.dur * manualBonus;
+    this._ev({ t: 'oc', id: id, auto: !!automatic }); this._cardOc(id);
     if (id === 'firewall') {
-      this.core.shield = d.dur;
+      this.core.shield = o.on;
       this._push(d.r + 60, d.blast);
       this._ev({ t: 'pulse', x: 0, y: 0, r: d.r + 60, kind: 'firewall' });
     } else if (id === 'repair') {
-      this._heal(this.core.maxHp * d.heal, 'repair');
+      this._heal(this.core.maxHp * d.heal * manualBonus, 'repair');
     } else if (id === 'cooling') {
       this.heat = 0;
       if (this.overheat > 0) { this.overheat = 0; this._ev({ t: 'overheatEnd' }); }
@@ -337,7 +751,7 @@
         }
         o.cd = o.charges ? 0 : o.recharge; continue;
       }
-      if (o.cd > 0 && (o.cd -= DT) <= 1e-9) { o.cd = 0; if (!(o.locked > 0)) { this._ev({ t: 'ocReady', id: id }); if (o.queued) this.overclock(id); } o.queued = false; }
+      if (o.cd > 0 && (o.cd -= DT) <= 1e-9) { o.cd = 0; if (!(o.locked > 0)) { this._ev({ t: 'ocReady', id: id }); if (o.queued) this.overclock(id, o.queuedAuto); } o.queued = false; }
     }
     this.core.shield = this.oc.firewall.on;
     if (this.overheat > 0) {
@@ -362,12 +776,25 @@
   // ── 웨이브 ─────────────────────────────────────────────
   function weight(type, born) { var d = PG.ENEMIES[type]; return 1 + (d.split || 0) + (born ? 0 : d.shards || 0); } // 웜은 갈라질 조각까지, 포크 폭탄은 나올 때 데려올 조각까지 센다
 
+  P._wardFull = function () { return this._nextWard() >= 0.5 - 1e-9; };
+  P._nextWard = function () {
+    return Math.min(0.5, this._eff('quantum_firewall') + (this.wardNext ? 0.15 : 0) + this.chestWard);
+  };
+
+  P.waveDef = function (n) {
+    if (n == null) n = this.wave;
+    if (!this._waveCache || this._waveCache.n !== n || this._waveCache.id !== this.diff)
+      this._waveCache = { n: n, id: this.diff, def: PG.waveDef(this.diff, n) };
+    return this._waveCache.def;
+  };
   P._startWave = function (n) {
-    var def = PG.WAVES[n], self = this, total = 0;
-    if (n % PG.STAGE_LEN === 0) { this._gradeTrack = { start: this.time, combo: 0, repairs: 0 }; this._gradeReport = null; }
+    var def = this.waveDef(n), self = this, total = 0;
+    if (n % PG.STAGE_LEN === 0) { this._gradeTrack = { start: this.time, combo: 0, repairs: 0 }; this._gradeReport = null; this._stageKills = this.kills; }
     this._waveGradeTrack = { combo: 0, repairs: 0 };
     this.swirl = this.rand() < 0.5 ? -1 : 1; // 이번 웨이브의 떼가 도는 방향
-    this.wave = n; this.waveTime = 0; this.clearT = 0; this._setRule(); this.core.ward = this.core.maxHp * Math.min(0.5, this._eff('quantum_firewall') + (this.wardNext ? 0.15 : 0)); this.wardNext = false;
+    this.drops = PG.Drops.start(this.time, this.kills, this.drops);
+    this.wave = n; this.waveTime = 0; this.clearT = 0; this._setRule(); this.core.ward = this.core.maxHp * this._nextWard();
+    this.wardNext = false; this.chestWard = 0;
     this._spawns = def.groups.map(function (g) {
       total += g.n * weight(g.type);
       return { g: g, left: g.n, t: g.t, spot: self._edge() };
@@ -391,16 +818,15 @@
   // 지금 눌러야 할 오버클럭과 까닭. 안내 글과 시험 손이 쓴다. 규칙은 바꾸지 않는다 → { id, why } 또는 null
   P.advise = function () {
     if (this.state !== 'fight' || this.outroT > 0 || this.clearT > 0) return null;
-    var self = this, hp = this.core.hp / this.core.maxHp, near = 0, n = this.enemies.length, i, e;
+    var self = this, hp = this.core.hp / this.core.maxHp, near = this._nearCore(), n = this.enemies.length;
     function can(id) { // 눌러도 과열되지 않을 때만 권한다
       var o = self.oc[id], heat = self.has.hotfix ? 0 : self.ocDef[id].heat * (1 - self._eff('sink'));
       return !(o.cd > 0) && !(o.locked > 0) && !(self.overheat > 0 && id !== 'cooling') && self.heat + heat < PG.HEAT.max;
     }
-    for (i = 0; i < n; i++) { e = this.enemies[i]; if (hyp(e.b.x, e.b.y) - e.b.r < 230) near++; }
     if (this.boss && this.boss.atk === 'dash' && can('firewall')) return { id: 'firewall', why: 'dash' };
     var rk = this._adviseRoot(can); if (rk) return rk;
     if (hp < 0.6 && can('repair')) return { id: 'repair', why: 'hp' };
-    if (hp < 0.8 && near >= 7 && can('firewall') || hp < 0.6 && near >= 5 && can('firewall')) return { id: 'firewall', why: 'near' };
+    if (hp < 0.8 && near >= PG.OC_NEAR.n && can('firewall') || hp < 0.6 && near >= 5 && can('firewall')) return { id: 'firewall', why: 'near' };
     if (this.rush(0.4, 9) && can('rapid_fire')) return { id: 'rapid_fire', why: 'rush' };
     if ((this.overheat > 0 || this.heat > 62 || hp < 0.6 && this.heat > 40) && can('cooling')) return { id: 'cooling', why: 'heat' };
     if ((n >= 24 || this.boss) && !(this.boss && (this.boss.hidden || this.boss.pull > 0)) && can('rapid_fire')) return { id: 'rapid_fire', why: this.boss ? 'boss' : 'many' };
@@ -436,14 +862,15 @@
 
   P._spawn = function (type, x, y, o) {
     o = o || {};
-    var d = PG.ENEMIES[type], wv = PG.WAVES[this.wave], hp = d.boss && wv.bossHp || d.hp * (d.boss ? 1 : (wv.hp || 1) * (1 + (this.rand() - 0.5) * PG.HP_SPREAD));
-    var el = o.elite ? PG.ELITE[o.elite] : null; if (el) hp *= el.hp; hp *= this.threat().hp;
+    var d = PG.ENEMIES[type], wv = this.waveDef(), hp = d.boss && wv.boss === type && wv.bossHp || d.hp * (d.boss ? 1 : (wv.hp || 1) * (1 + (this.rand() - 0.5) * PG.HP_SPREAD));
+    var el = o.elite ? PG.ELITE[o.elite] : null; if (el) hp *= el.hp; hp = Math.min(1e200, hp * this.threat().hp);
     var boss = !!d.boss, cipher = !!d.block;
+    var bossDmg = type === wv.boss && (this.diff === 'easy' || type === 'stuxnet_boss') ? wv.bossDmg || 1 : 1;
     var group = boss ? G.BOSS : cipher ? G.CIPHER : G.ENEMY;
     var e = {
       id: ++this._id, type: type, def: d, b: null, hp: hp, maxHp: hp, hitT: 99, stun: 0, slow: 1, atkT: 99,
-      shield: el ? hp * el.shield : 0, chill: 0, frozen: 0, elite: o.elite || null, haste: el ? el.speed : 1, a: Math.atan2(-y, -x), born: this.time, phase: 0, focus: false,
-      dead: false, dmg: d.dmg * (wv.dmg || 1), bite: 0, recoil: 0, out: 0, pend: 0,
+      shield: el ? Math.min(1e200, hp * el.shield) : 0, chill: 0, frozen: 0, elite: o.elite || null, haste: el ? el.speed : 1, a: Math.atan2(-y, -x), born: this.time, phase: 0, focus: false,
+      dead: false, dmg: Math.min(1e200, d.dmg * (wv.dmg || 1) * bossDmg), bite: 0, recoil: 0, out: 0, pend: 0,
       side: (this.rand() < 0.88 ? 1 : -1) * this.swirl, seed: this.rand() * TAU,
       guard: 0, lunge: 0, wind: 0, ring: 150 + this.rand() * 130, ping: d.pingEvery ? d.pingEvery * (0.5 + this.rand() * 0.6) : 0
     };
@@ -452,6 +879,7 @@
       group: group, mask: boss ? G.ENEMY | G.CORE : G.ENEMY | G.CORE | G.CIPHER | (cipher ? 0 : G.BOSS | G.BARRIER),
       walls: true, fixed: false, ud: e
     });
+    if (e.elite) PG.Drops.designate(this.drops, e.id);
     this.enemies.push(e);
     return e;
   };
@@ -461,12 +889,19 @@
   // ── 피해·처치 ──────────────────────────────────────────
   P._hurt = function (e, dmg, o) {
     if (e.dead || e.hidden) return 0;
+    if (!this.legacyHardware && o.src && (this.hw.blast || this.hw.frost || this.hw.electric || this.hw.pierce || this.hw.swarm)) {
+      var weapon = PG.weapon(o.src), families = weapon ? PG.weaponFam(weapon) : [];
+      var effectNames = { blast: 'blast', cold: 'frost', volt: 'electric', pierce: 'pierce', swarm: 'swarm' }, bonus = 0, self = this;
+      families.forEach(function (family) { bonus += self.hwEffect(effectNames[family]); });
+      dmg *= 1 + bonus;
+    }
     var armor = o.melt ? 0 : this._armor(e), real = armor ? Math.max(dmg / 4, dmg - armor) : dmg;
     if (e.def.boss) real *= 1 + Math.min(5, this.signatureDB[e.type] || 0) * 0.02;
     if (this.has.zero_day && (e === this.boss || e.def.mass >= 8)) real *= N.zeroDay.boss;
     if (e.exposed > 0) real *= PG.ROOTKIT.expMul; // 추적당했거나 탄을 뱉어 낸 루트킷
     if (this.slowR && hyp(e.b.x, e.b.y) - e.b.r < this.slowR) real *= N.slow.hurt; // 격리된 적은 더 아프다
     if (this.arms.length) real *= this._weakMul(e);
+    real = Math.min(1e200, real);
     var soak = Math.min(e.shield, real * PG.SHIELD_LEAK); // 보호막은 반만 깎이고, 남아 있는 동안 몸은 다치지 않는다
     if (e.shield > 0) { e.shield -= soak; real = 0; if (e.shield <= 1e-9) { e.shield = 0; this._ev({ t: 'shieldBreak', x: e.b.x, y: e.b.y, id: e.id, r: e.b.r }); } }
     e.hp -= real; e.hitT = 0;
@@ -516,12 +951,17 @@
     this.world.removeBody(b); this._coldDeath(e); this._newWeaponDeath(e); this._cardKill(e, x, y);
     if (e.syBlastKill) this._syQueue({ kind: 'blast', x: x, y: y, dmg: this.damage() });
     if (e.focus) this.focusId = 0;
-    this.kills++; this.combo++; this.comboT = 1;
+    this.kills++;
+    if ((!this.outroT || this._bossTick === this.tick) && !this.clearT && this.state === 'fight') {
+      PG.Drops.death(this.drops, { id: e.id, boss: e === this.boss }, this.kills,
+        this.drops.clock, this.rand, 0.4 + this.hwEffect('eliteChest'));
+    }
+    this.combo++; this.comboT = 1;
     this.maxCombo = Math.max(this.maxCombo, this.combo);
     this._gradeTrack.combo = Math.max(this._gradeTrack.combo, this.combo);
     this._waveGradeTrack.combo = Math.max(this._waveGradeTrack.combo, this.combo);
     if (this.combo === 5 || this.combo % 10 === 0) this._ev({ t: 'combo', n: this.combo });
-    var gold = d.gold * (e.elite ? PG.ELITE[e.elite].gold : 1) * (this.has.gpu_mining ? N.mining.gold : 1) * this._bountyMul(e) * this.comboMul() * PG.stage(this.wave).gold;
+    var gold = d.gold * (e.elite ? PG.ELITE[e.elite].gold : 1) * (this.has.gpu_mining ? N.mining.gold : 1) * this._bountyMul(e) * this.comboMul() * PG.stage(this.wave).gold * (1 + this.hwEffect('gold'));
     this.gold += gold;
     var killEvent = { t: 'kill', id: e.id, kind: e.killBy, x: x, y: y, vx: vx, vy: vy, type: e.type, r: b.r, combo: this.combo, gold: gold, crit: e.crit, a: e.a, elite: e.elite };
     if (e.killSrc) killEvent.src = e.killSrc; this._ev(killEvent);
@@ -543,15 +983,15 @@
       var stage = Math.min(4, Math.floor(this.wave / PG.STAGE_LEN) + 1);
       var report = this._gradeTrack.legacy ? PG.legacyGrade(stage) : PG.scoreGrade(stage, { hp: this.core.hp / this.core.maxHp, time: this.time - this._gradeTrack.start, combo: this._gradeTrack.combo, repair: this._gradeTrack.repairs });
       report.multiplier = PG.GRADE.multiplier[report.grade];
-      report.firstS = report.grade === 'S' && !this._firstS[stage];
-      if (report.firstS) { this._firstS[stage] = true; this._earnedFirstS[stage] = true; }
+      var firstSKey = this.firstSKey(this.wave + 1);
+      report.firstS = report.grade === 'S' && !(this.wave < 15 && this.diff === 'easy' && this._firstS[stage]) && !this._firstS[firstSKey];
+      if (report.firstS) { this._firstS[firstSKey] = true; this._earnedFirstS[firstSKey] = true; }
       this._gradeReport = report; this._gradeHistory.push({ stage: Math.floor(this.wave / PG.STAGE_LEN) + 1, grade: report.grade }); this._gradePaid = false;
-      var bossChips = this._rewardAmount(this.wave + 1, 'boss');
-      this._ev({ t: 'grade', grade: report.grade, stage: stage });
+      this.drops.grade = { t: 'grade', grade: report.grade, stage: stage };
       this._reward('boss');
-      report.chips = { boss: bossChips, clear: this._rewardAmount(this.wave + 1, 'clear'), firstS: report.firstS ? 10 : 0 };
+      report.chips = this._showChips(this._clearChips());
       this._ev({ t: 'bossDie', x: x, y: y, type: e.type, a: e.a });
-      this.boss = null; this._spawns = []; this.outroT = PG.BOSS.outro;
+      this.boss = null; this._spawns = []; this.outroT = PG.BOSS.outro; this._bossTick = this.tick;
       this._wipeShots('foe');
     }
   };
@@ -567,9 +1007,17 @@
 
   P._coreHit = function (dmg, x, y, src) {
     if (this.state !== 'fight' || this.outroT > 0 || this.clearT > 0) return;
+    dmg = Math.min(1e200, dmg);
     var c = this.core, blocked = c.shield > 0 || this.graceT > 0, soak;
     if (this.boss && (PG.HURT_SRC[src] || src) === this.boss.type) dmg *= 1 + PG.BOSS_PRESSURE * Math.max(0, (this.boss.bossT || 0) - 180) / 60;
     dmg *= (1 - this._eff('ecc_memory')) * this.threat().dmg;
+    if (!blocked && this.boss && (this.boss.type === 'stuxnet_boss' && (src === 'stuxnet_fragment' || src === 'stuxnet_spin') || this.boss.type === 'zero_day_boss' && this.wave === 14 && (this.diff === 'hard' || this.diff === 'extreme') && src === 'lance')) {
+      var used = this.boss.strikeDamage || 0;
+      dmg = Math.min(dmg, Math.max(0, c.maxHp * 0.6 - used));
+      if (dmg <= 0) return;
+      this.boss.strikeDamage = used + dmg;
+    }
+    if (!blocked && this.boss && this.boss.type === 'zero_day_boss' && this.wave === 14 && (this.diff === 'hard' || this.diff === 'extreme') && (src === 'zero_day_boss' || src === 'mirrorBoss')) dmg = Math.min(dmg, c.maxHp * 0.6);
     if (src === 'chernobyl_blast' && this.boss && this.boss.type === 'chernobyl_boss' && this.boss.bossT <= 180) {
       var left = this.boss.chips ? this.boss.chips.filter(function (id) { var q = this._byId(id); return q && !q.dead; }, this).length : 3;
       dmg = Math.min(dmg, c.maxHp * 0.55 * left / 3);
@@ -585,6 +1033,10 @@
       return;
     }
     if (c.hp > 0) return;
+    if (this._hardwareRevivesUsed < this.hwEffect('revive')) {
+      this._hardwareRevivesUsed++; this.graceT = N.backup.grace; c.hp = c.maxHp * 0.3;
+      this._ev({ t: 'revive', hp: c.hp, src: src }); return;
+    }
     if (this.has.backup_bot && !this.revived) { // 백업에서 한 번 되살린다. 밀어내기는 물리 계산이 끝난 뒤에 한다
       this.revived = this._back = true; this.graceT = N.backup.grace; c.hp = c.maxHp * N.backup.revive;
       this._ev({ t: 'revive', hp: c.hp, src: src });
@@ -661,7 +1113,7 @@
     if (!arc && this.has.ricochet && p.ud.side === 'ally') this._ricochet(p);
     if (!arc || p.ud.side !== 'foe') return;
     // 되돌린 핑은 아군 탄이 된다
-    p.ud = { side: 'ally', kind: p.ud.kind, dmg: p.ud.dmg * N.reflect.dmgMul, crit: false, tid: 0, back: true, src: 'reflect_firewall' };
+    p.ud = { side: 'ally', kind: p.ud.kind, dmg: p.ud.dmg * N.reflect.dmgMul * this._catMul('reflect_firewall'), crit: false, tid: 0, back: true, src: 'reflect_firewall' };
     p.mask = FOES; p.arcMask = 0; p.life = Math.max(p.life, 3);
     p.vx *= N.reflect.speed; p.vy *= N.reflect.speed;
   };
@@ -735,6 +1187,7 @@
   };
 
   P._fire = function (x, y, a, kind, base, tid, muzzle) {
+    if (kind !== 'drone' && this.has.legend_pierce) base *= this._catMul('legend_pierce');
     var r = this._roll(base, kind !== 'drone'), sp = PG.CORE.shotSpeed, rail = kind === 'rail';
     this.world.addShot({
       x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: kind === 'drone' ? 5 : PG.CORE.shotR, mask: FOES, arcMask: 0,
@@ -773,7 +1226,7 @@
       // 두 포탑이 함께 쏘도록 잠깐 맞춰 준다
       this.fireWait += DT;
       if (ready || this.fireWait > 0.12) {
-        var shot = false, base = this.mainDamage() * (this.has.dual_laser ? N.dual.shotMul : 1) * (this.has.rail_packet ? N.rail.shotMul : 1) * (this.has.ricochet ? N.ricochet.shot : 1);
+        var shot = false, base = this.mainDamage() * (this.has.dual_laser ? N.dual.shotMul * this._catMul('dual_laser') : 1) * (this.has.rail_packet ? N.rail.shotMul * this._catMul('rail_packet') : 1) * (this.has.ricochet ? N.ricochet.shot : 1);
         for (i = 0; i < this.turrets.length; i++) {
           t = this.turrets[i];
           if (!t.ok) continue;
@@ -794,7 +1247,7 @@
       if (!e) { t.a = turn(t.a, t.o, 3 * DT); continue; }
       p = lead(e, t.x, t.y, PG.CORE.shotSpeed); a = Math.atan2(p.y - t.y, p.x - t.x);
       t.a = turn(t.a, a, 11 * DT);
-      if (t.cd <= 0 && Math.abs(wrap(a - t.a)) < 0.06) { this._fire(t.x, t.y, t.a, 'drone', this.damage() * N.drone.dmgMul * (this.has.swarm_drone ? N.swarm.dmg : 1), t.tid, 16); t.cd = 1; t.fireT = 0; }
+      if (t.cd <= 0 && Math.abs(wrap(a - t.a)) < 0.06) { this._fire(t.x, t.y, t.a, 'drone', this.damage() * N.drone.dmgMul * (this.has.swarm_drone ? N.swarm.dmg * this._catMul('swarm_drone') : 1), t.tid, 16); t.cd = 1; t.fireT = 0; }
     }
   };
 
@@ -815,7 +1268,7 @@
     if (!hit.length) return false;
     this._ev({ t: 'chain', pts: pts });
     for (i = 0; i < hit.length; i++) {
-      var r = this._roll(this.damage() * N.emp.dmgMul);
+      var r = this._roll(this.damage() * N.emp.dmgMul * this._catMul('chain_emp'));
       if (hit[i] !== this.boss) hit[i].stun = Math.max(hit[i].stun, N.emp.stun);
       this._hurt(hit[i], r.dmg, { crit: r.crit, kind: 'emp', src: 'chain_emp' });
     }
@@ -824,6 +1277,7 @@
 
   P._stepCards = function () {
     var i, b, c = this.core;
+    if (c.hp < c.maxHp) c.hp = Math.min(c.maxHp, c.hp + c.maxHp * this.hwEffect('regen') * DT);
     this._stepMoreCards();
     if (this.has.chain_emp) {
       this.empT -= DT;
@@ -833,7 +1287,7 @@
       this.pulseT += N.pulse.every;
       this._ev({ t: 'pulse', x: 0, y: 0, r: N.pulse.r, kind: 'card' });
       this._sweepShots(N.pulse.r);
-      this._push(N.pulse.r, N.pulse.strength, this.damage() * N.pulse.dmgMul, 'knockback_pulse');
+      this._push(N.pulse.r, N.pulse.strength, this.damage() * N.pulse.dmgMul * this._catMul('knockback_pulse'), 'knockback_pulse');
     }
     for (i = 0; i < this.bots.length; i++) {
       b = this.bots[i]; b.px = b.x; b.py = b.y; b.o = wrap(b.o - 1.1 * DT);
@@ -923,7 +1377,7 @@
           r = e.ring * (1 + this.enemies.length / 150); // 붐비면 넓게 돈다
           if (d > r + 40) { this._go(e, ux, uy, 0.28 * e.side + 0.2 * Math.sin(this.time * 1.7 + e.seed), sp, acc); break; }
           e.wait = (e.wait || 0) + dt;
-          if (e.wait > e.def.circle * (PG.WAVES[this.wave].circle || 1) * (0.4 + e.seed / TAU) * (1 - late * 0.6)) { e.wait = 0; this._windup(e, ux, uy, AP.windup, 2.2); break; }
+          if (e.wait > e.def.circle * (this.waveDef().circle || 1) * (0.4 + e.seed / TAU) * (1 - late * 0.6)) { e.wait = 0; this._windup(e, ux, uy, AP.windup, 2.2); break; }
           w = clamp((d - r) / 60, -1, 1);
           this._steer(e, (tx + ux * w) * sp, (ty + uy * w) * sp, acc);
           e.a = turn(e.a, Math.atan2(ty + uy * 0.7, tx + ux * 0.7), 9 * dt);
@@ -973,7 +1427,7 @@
     if (e.aimT > 0) {
       if ((e.aimT -= dt) <= 0) {
         var a = Math.atan2(uy, ux) + (this.rand() - 0.5) * 0.08;
-        this._ping(e.b.x + Math.cos(a) * e.b.r, e.b.y + Math.sin(a) * e.b.r, a, def.pingSpeed, def.pingDmg * (PG.WAVES[this.wave].dmg || 1), 'ping');
+        this._ping(e.b.x + Math.cos(a) * e.b.r, e.b.y + Math.sin(a) * e.b.r, a, def.pingSpeed, def.pingDmg * (this.waveDef().dmg || 1), 'ping');
         this.world.impulse(e.b, -Math.cos(a) * 60, -Math.sin(a) * 60);
       }
     } else if (!far && shootable(e) && (e.ping -= dt) <= 0) {
@@ -983,7 +1437,7 @@
 
   P._ping = function (x, y, a, sp, dmg, kind) {
     this.world.addShot({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 9, mask: G.CORE, arcMask: G.BARRIER, pierce: 0, bounces: 0, life: 6,
-      ud: { side: 'foe', kind: kind, dmg: dmg, crit: false } });
+      ud: { side: 'foe', kind: kind, dmg: Math.min(1e200, dmg), crit: false } });
     this._ev({ t: 'ping', x: x, y: y, a: a });
   };
 
@@ -1031,7 +1485,7 @@
   P._stepBoss = function (e, d, ux, uy, gap, dt) {
     var B = PG.BOSS, b = e.b, ph = B.phases[e.phase], sp = e.def.speed * e.slow, i, c, x, y, r, k;
     e.bossT += DT;
-    var rage = e.rage = 1 + clamp((e.bossT - B.rageAt) / B.rageRamp, 0, 3); // 오래 끌면 공격이 점점 잦고 아파진다
+    var rage = e.rage = 1 + clamp((e.bossT - (this.diff === 'extreme' && this.wave < 15 ? 55 : B.rageAt)) / B.rageRamp, 0, 3); // 오래 끌면 공격이 점점 잦고 아파진다
     // 암호 블록 돌리기
     for (i = 0; i < this.enemies.length; i++) {
       c = this.enemies[i];
@@ -1076,7 +1530,7 @@
   };
 
   P._strike = function (e, kind, ux, uy) {
-    var B = PG.BOSS, b = e.b, i, a, n, list, id, m, foe = Math.atan2(uy, ux), key = B.keyDmg * e.rage;
+    var B = PG.BOSS, b = e.b, i, a, n, list, id, m, foe = Math.atan2(uy, ux), key = B.keyDmg * e.rage * this.bossShotScale();
     if (kind === 'ring') {
       // 코어를 향한 부채꼴은 촘촘히, 나머지는 성기게
       // 핑은 암호 블록이 만든다. 블록을 부술수록 코어로 오는 핑이 줄어든다
@@ -1102,7 +1556,7 @@
       this.world.blast(b.x, b.y, B.shockR, 420, G.ENEMY);
       list = this.world.shots;
       for (i = 0; i < list.length; i++) if (list[i].ud.side === 'ally' && hyp(list[i].x - b.x, list[i].y - b.y) < B.shockR) list[i].life = 0;
-      if (hyp(b.x, b.y) < B.shockR + this.core.r) this._coreHit(B.shockDmg * e.rage, -ux * this.core.r, -uy * this.core.r, 'shock');
+      if (hyp(b.x, b.y) < B.shockR + this.core.r) this._coreHit(B.shockDmg * e.rage * this.bossShotScale(), -ux * this.core.r, -uy * this.core.r, 'shock');
     }
   };
 
@@ -1121,19 +1575,22 @@
   // ── 한 걸음 ────────────────────────────────────────────
   P.step = function () {
     if (this.state !== 'fight') return;
-    this.tick++; this.time = this.tick * DT; this.waveTime += DT; this.syUsed = 0; this._stepSynergy();
+    this.tick++; this.time = this.tick * DT;
+    if (!this.outroT && !this.clearT) this.drops.clock = (Math.round(this.drops.clock / DT) + 1) * DT;
+    this.waveTime += DT; this.syUsed = 0; this._stepSynergy();
     this.biteImmune = this.biteImmune <= DT + 1e-9 ? 0 : this.biteImmune - DT;
     this.core.hitT += DT; this.bumps = 0; if (this.graceT > 0) this.graceT -= DT;
     if (this.combo && (this.comboT -= DT / PG.COMBO.window) <= 0) { this.combo = 0; this.comboT = 0; }
-    var needsCooling = this.heat >= 65;
+    var needsCooling = this.heat >= this.coolAt();
     this._stepOc();
     if (!this.outroT && !this.clearT && this.autoMain.on) {
       var main = this.shop().find(function (r) { return r.id === 'main_up'; });
       if (main.ok && this.gold - main.cost >= this.autoMain.reserve) this.buy('main_up');
     }
-    if (!this.outroT && !this.clearT && needsCooling && !this.oc.cooling.cd && !this.oc.cooling.locked) {
+    if (!this.outroT && !this.clearT && !this.legacyHardware) this._autoHardware();
+    if (!this.outroT && !this.clearT && this.legacyHardware && needsCooling && !this.oc.cooling.cd && !this.oc.cooling.locked) {
       var before = this.events.length;
-      if (this.overclock('cooling')) this.events[before].auto = true;
+      if (this.overclock('cooling', true)) this.events[before].auto = true;
     }
     this._stepSpawns();
     this._stepCards();
@@ -1179,7 +1636,14 @@
   };
 
   P._progress = function () {
+    if (this.state !== 'fight') return;
     var i, e;
+    if (!this.clearT && (!this.outroT || this.drops.queue.length)) {
+      PG.Drops.update(this.drops, this.waveTime, this.drops.clock, this.rand, !!this.outroT || this.remaining === 0 && !this.boss);
+      this._drainChests();
+      if (this.state === 'chest') return;
+    }
+    this._showGrade();
     if (this.outroT > 0) { // 보스가 무너지면 남은 적이 줄줄이 터진다
       this.outroT -= DT;
       if (this.tick % 3 === 0) for (i = 0; i < 2; i++) if ((e = this.enemies[i]) && !e.dead) { e.dead = true; e.crit = false; this._dead.push(e); }
@@ -1189,24 +1653,24 @@
         this.core.ward = 0;
         this.outroT = 0; this.clears++; this._reward('clear');
         this._ev({ t: 'waveClear', n: this.wave }); this._ev({ t: 'stageClear', stage: this.clears });
-        if (PG.WAVES[this.wave + 1]) { this.choice = this._makeChoice(); this.state = 'choice'; this._ev({ t: 'choice', stage: this.choice.stage }); }
+        if (this.waveDef(this.wave + 1)) { this.choice = this._makeChoice(); this.state = 'choice'; this._ev({ t: 'choice', stage: this.choice.stage }); }
         else { this.state = 'won'; this._ev({ t: 'won' }); }
       }
       return;
     }
     if (this.clearT > 0) {
       if ((this.clearT -= DT) <= 0) {
-        this.clearT = 0; this._deal();
+        this.clearT = 0; this.state = 'between';
       }
       return;
     }
     if (this.remaining === 0 && !this.boss) {
-      if (!PG.WAVES[this.wave].boss) this._ev(PG.scoreWaveGrade(this));
+      if (!this.waveDef().boss) this._ev(PG.scoreWaveGrade(this));
       this.core.ward = 0;
       this.clearT = PG.CLEAR_TIME; this._wipeShots('foe');
       this._ev({ t: 'waveClear', n: this.wave });
       this._heal(this.core.maxHp * PG.WAVE_HEAL, 'wave');
-      var g = (PG.WAVES[this.wave].bonus || 0) * PG.stage(this.wave).gold;
+      var g = (this.waveDef().bonus || 0) * PG.stage(this.wave).gold;
       if (g) { this.gold += g; this._ev({ t: 'gold', amount: g, x: 0, y: -PG.CORE.r, kind: 'wave' }); }
     }
   };

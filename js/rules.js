@@ -44,7 +44,7 @@
 
   P._stepChain = function () {
     var i, e, k, c;
-    if (this.rule.orbit && this._stepOrbit) this._stepOrbit();
+    if (this.solar && this._stepOrbit) this._stepOrbit();
     if (!this._chain) return;
     for (i = 0; i < this.enemies.length; i++) {
       e = this.enemies[i];

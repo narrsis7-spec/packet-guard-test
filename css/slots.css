@@ -1,0 +1,146 @@
+.pg-ui .pg-slots, dialog.pg-slots {
+  scroll-padding-top: 132px; /* 알림이 두 줄인 머리글까지 */
+  pointer-events: auto;
+  box-sizing: border-box;
+  width: min(560px, 94vw);
+  max-height: 92dvh;
+  overflow: auto;
+  padding: 18px;
+  color: #ece8de;
+  font-size: 16px;
+  line-height: 1.35;
+  touch-action: pan-y;
+  background: var(--shade, linear-gradient(#262b2c, #1a1e1f)), var(--grain, none), var(--face, #222627);
+  box-shadow: var(--bev, 0 8px 28px rgba(0, 0, 0, .6));
+  border: 1px solid #666;
+}
+.pg-ui .pg-slots::before, dialog.pg-slots::before { content: none; }
+.pg-slots::backdrop { background: rgba(0, 0, 0, .65); }
+
+.pg-slots header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  position: sticky;
+  top: -18px;
+  margin: -18px -18px 12px;
+  padding: 12px 18px;
+  background: #222627;
+  border-bottom: 1px solid #444;
+  z-index: 1;
+}
+.pg-slots h1 { margin: 0; font-size: 22px; line-height: 1.2; }
+.pg-slots h2 { margin: 18px 0 8px; font-size: 17px; line-height: 1.2; }
+
+.pg-slots .slot-msg {
+  flex: 1 0 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 15px;
+  border: 1px solid #777;
+  background: #2b3031;
+}
+.pg-slots .slot-msg.error { color: #ffb8a7; border-color: #c95f4f; }
+.pg-slots .slot-msg.ok { color: #9be8ea; border-color: #4f9aa0; }
+
+.pg-slots .slot-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pg-slots .slot-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px;
+  background: rgba(16, 19, 20, .65);
+  border: 1px solid #555a5b;
+}
+
+.pg-slots .slot-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 180px;
+}
+.pg-slots .slot-info strong { font-size: 16px; }
+.pg-slots .slot-empty { color: #9fa4a5; font-size: 14px; }
+.pg-slots .slot-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: 14px;
+  color: #d6d2c7;
+}
+.pg-slots .slot-diff { color: #9be8ea; font-weight: 600; }
+.pg-slots .slot-date { color: #a7aca9; }
+
+.pg-slots .slot-actions,
+.pg-slots .file-actions,
+.pg-slots .preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pg-slots button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 12px;
+  color: #ece8de;
+  background: linear-gradient(#454a49, #303435);
+  border: 1px solid #888;
+  box-shadow: var(--bev, none);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+.pg-slots button:disabled { opacity: .42; cursor: not-allowed; }
+.pg-slots button.accent { color: #121718; background: linear-gradient(#9be8ea, #62c7cc); border-color: #aef4f6; font-weight: 600; }
+.pg-slots button.danger { color: #ffcdc1; border-color: #c95f4f; background: linear-gradient(#5a2c26, #3d1c18); }
+.pg-slots button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.pg-slots .slot-file {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #555a5b;
+}
+
+.pg-slots .import-preview {
+  margin-top: 10px;
+  padding: 12px;
+  background: rgba(16, 19, 20, .8);
+  border: 1px solid #62c7cc;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pg-slots .preview-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 15px;
+}
+
+@media (max-height: 500px) {
+  .pg-ui .pg-slots, dialog.pg-slots { padding: 12px; max-height: 94dvh; }
+  .pg-slots header { top: -12px; margin: -12px -12px 8px; padding: 8px 12px; }
+  .pg-slots h1 { font-size: 19px; }
+  .pg-slots h2 { margin: 12px 0 6px; font-size: 15px; }
+  .pg-slots .slot-card { padding: 8px 10px; gap: 8px; }
+}
+
+@media (max-width: 480px) {
+  .pg-ui .pg-slots, dialog.pg-slots { width: 96vw; padding: 12px; }
+  .pg-slots header { top: -12px; margin: -12px -12px 10px; padding: 10px 12px; }
+  .pg-slots .slot-actions, .pg-slots .file-actions, .pg-slots .preview-actions { width: 100%; }
+  .pg-slots .slot-actions button, .pg-slots .file-actions button, .pg-slots .preview-actions button { flex: 1 1 auto; }
+}

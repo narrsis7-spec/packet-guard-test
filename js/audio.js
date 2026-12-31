@@ -1021,7 +1021,7 @@
 
   function Audio(o) {
     o = o || {};
-    this.muted = false; this.volume = 0.8; this.ctx = null;
+    this.muted = false; this.volume = 0.8; this.musicVolume = 0.8; this.ctx = null;
     this.stats = { played: 0, dropped: 0, stolen: 0 };
     this._v = []; this._last = {}; this._next = {}; this._rate = {}; this._var = {};
     this._st = 'off'; this._I = 0.4; this._see = { stage: 0, phase: null, hidden: false, hp: 1, heat: 0 }; this._duckA = 0; this._duckT = 0; this._files = []; this._bad = {}; this._fv = 0;
@@ -1032,7 +1032,7 @@
   Audio.prototype = {
     _build: function (c) {
       this.ctx = c; this.mx = new Mixer(c); this.mus = new Music(c, this.mx, this._off ? 1 : (Math.random() * 1e9) | 0);
-      this.mx.vol.gain.value = this._gain(); this.mx.gate.gain.value = this.muted ? 0 : 1; this.mus.wantI = this._I; this._show(); if (this._held) this.mus.hold(true);
+      this.mx.vol.gain.value = 1; this._levels(); this.mx.gate.gain.value = this.muted ? 0 : 1; this.mus.wantI = this._I; this._show(); if (this._held) this.mus.hold(true);
       var self = this, go = function () { if (ROOM && self.ctx === c && !self.room) { self._lay(c); self._show(); } }; if (ROOM) go(); else this.ready.then(go);
     },
     _lay: function (c) { // 서버실 바탕 소리를 깐다. 음악과 따로라 음악 파일을 쓸 때도 남는다
@@ -1041,12 +1041,11 @@
     // 팬은 발열을 따라 빨라지고, 코어가 위험하면 전원이 처지며 크게 운다. 단마다 팬의 크기가 다르다
     _hum: function () {
       var R = this.room, s = this._see, t, h = s.heat, d = this._hurt(), a, set = function (p, v, tau) { p.setTargetAtTime(v, t, tau); }; if (!R) return;
-      a = ({ off: 0, title: 0.8, over: 0.7, cards: 0.6 }[this._st]); if (a == null) a = 1; var key = [this._st, s.stage, Math.round(h * 20), Math.round(d * 20)].join(); if (key === R.key) return; R.key = key; t = this.ctx.currentTime;
-      set(this.mx.room.gain, a * ROOM_LV, a ? 0.4 : 0.15); set(R.fan.playbackRate, [1, 0.8, 0.9][s.stage] * (1 + 0.32 * h), 0.7); set(R.fanG.gain, [0.9, 1.1, 0.6][s.stage] * (0.8 + 0.6 * h), 0.5); set(R.hum.playbackRate, 1 - 0.07 * d, 0.5); set(R.humG.gain, [0.9, 1.1, 1.2][s.stage] * (1 + 0.9 * d), 0.4);
+      a = ({ off: 0, title: 0.8, over: 0.7, cards: 0.6 }[this._st]); if (a == null) a = 1; var key = [this._st, s.stage, Math.round(h * 20), Math.round(d * 20), this.musicVolume].join(); if (key === R.key) return; R.key = key; t = this.ctx.currentTime;
+      set(this.mx.room.gain, a * ROOM_LV * Math.pow(this.musicVolume, 1.5), a && this.musicVolume ? 0.4 : 0.04); set(R.fan.playbackRate, [1, 0.8, 0.9][s.stage] * (1 + 0.32 * h), 0.7); set(R.fanG.gain, [0.9, 1.1, 0.6][s.stage] * (0.8 + 0.6 * h), 0.5); set(R.hum.playbackRate, 1 - 0.07 * d, 0.5); set(R.humG.gain, [0.9, 1.1, 1.2][s.stage] * (1 + 0.9 * d), 0.4);
     },
     _hurt: function () { return clamp((0.45 - this._see.hp) / 0.3, 0, 1); }, // 체력 45%부터 오르기 시작해 15%에서 가득
 
-    _gain: function () { return Math.pow(this.volume, 1.5); }, // 귀에 고르게 느껴지는 곡선
     prepare: function () {
       var self = this, ua = (G.navigator && G.navigator.userAgent) || '';
       if (!AC || !/Chrome\//.test(ua) || /iPhone|iPad|iPod/.test(ua)) return;
@@ -1164,9 +1163,8 @@
       if (o.hp != null) s.hp = clamp(+o.hp || 0, 0, 1); if (o.heat != null) s.heat = clamp(+o.heat || 0, 0, 1);
       this._show();
     },
-    // 규칙(sim)의 상태를 읽어 매 화면 음악을 따라가게 한다: 웨이브, 몰린 적, 연속 처치, 보스
     follow: function (s) {
-      var L = PG.STAGE_LEN || 5, w = s.wave + (s.state === 'cards' ? 1 : 0), th = Math.floor(w / L), b = s.boss; // 카드를 고를 때는 다음 웨이브의 단
+      var L = PG.STAGE_LEN || 5, w = s.wave + (s.state === 'cards' || s.state === 'between' ? 1 : 0), th = Math.floor(w / L), b = s.boss; // 웨이브 사이에는 다음 웨이브의 단
       this.scene({ stage: th, phase: b ? b.phase : -1, hidden: !!(b && b.hidden), hp: s.state === 'lost' ? 1 : s.core.hp / s.core.maxHp, heat: s.overheat > 0 ? 1 : s.heat / 130 });
       this.intensity(0.08 + 0.05 * (w % L) + 0.38 * Math.min(1, s.enemies.length / (th ? 70 : 45)) + 0.32 * (1 - Math.exp(-s.combo / 45)));
     },
@@ -1180,7 +1178,20 @@
       setNow(this.mx.duck.gain, 1 - a, now, 0.025); this.mx.duck.gain.setTargetAtTime(1, end, 0.22);
     },
     setMute: function (m) { this.muted = !!m; if (this.ctx && !this._hidden) setNow(this.mx.gate.gain, m ? 0 : 1, this.ctx.currentTime, 0.03); },
-    setVolume: function (v) { this.volume = clamp(+v || 0, 0, 1); if (this.ctx) setNow(this.mx.vol.gain, this._gain(), this.ctx.currentTime, 0.04); },
+    _levels: function () {
+      if (!this.ctx) return;
+      var t = this.ctx.currentTime, effects = Math.pow(this.volume, 1.5), music = Math.pow(this.musicVolume, 1.5);
+      function level(node, value) {
+        setNow(node.gain, value, t, 0.04);
+        if (!value) node.gain.setValueAtTime(0, t + 0.25);
+      }
+      this.mx.bus.forEach(function (b) { level(b, 1.35 * effects); });
+      level(this.mx.low, effects);
+      level(this.mx.music, 0.44 * music);
+      level(this.mx.musicRev, 0.44 * music);
+    },
+    setVolumes: function (music, effects) { this.musicVolume = clamp(+music || 0, 0, 1); this.volume = clamp(+effects || 0, 0, 1); this._levels(); this._hum(); },
+    setVolume: function (v) { this.setVolumes(v, v); },
 
     // 음원 파일 BGM. file://에서는 Web Audio로 넘기면 무음이 되므로 <audio>의 음량만 움직인다
     _file: function (src, state) {
@@ -1202,7 +1213,7 @@
     _start: function (f) { if (this._held) return; try { var p = f.el.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {} },
     _fade: function () {
       var self = this, dk = this.mx ? this.mx.duck.gain.value : 1;
-      this._fv += ((this.muted ? 0 : this._gain()) - this._fv) * 0.4; this._fh += ((this._held ? 0 : 1) - this._fh) * 0.5;
+      this._fv += ((this.muted ? 0 : Math.pow(this.musicVolume, 1.5)) - this._fv) * 0.4; this._fh += ((this._held ? 0 : 1) - this._fh) * 0.5;
       this._files.forEach(function (f) {
         f.v += (f.to - f.v) * 0.09; if (!f.to && f.v < 0.004) { f.v = 0; if (!f.el.paused) f.el.pause(); } else if (self._held && self._fh < 0.02 && !f.el.paused) f.el.pause();
         f.el.volume = clamp(f.v * self._fv * self._fh * dk, 0, 1);
@@ -1214,7 +1225,6 @@
     var i = Math.max(0, (n | 0) - 1); if (i > 10) i = 7 + ((i - 11) % 4);
     return PENT[i % 5] + 12 * Math.floor(i / 5);
   };
-  // 보스마다 경고 박자와 공격 음색을 다르게 한다.
   var O488_EVENTS = {
     lovebugEnvelope: 'lovebugWarn', lovebugBurst: 'lovebugAttack', chernobylCountdown: 'chernobylWarn', chernobylBlast: 'chernobylAttack',
     stuxnetWarning: 'stuxnetWarn', stuxnetStrike: 'stuxnetAttack', wannacryWarning: 'wannacryWarn', wannacryLock: 'wannacryAttack',
@@ -1222,7 +1232,6 @@
     confickerWarning: 'confickerWarn', confickerRevive: 'confickerAttack', miraiWarning: 'miraiWarn', miraiFire: 'miraiAttack',
     vaccinePatch: 'vacPatch', mirrorOpen: 'mirrorHeat', bladeOrbit: 'bladeOrbit', synergy: 'synergy', synergyBolt: 'synergyBolt', synergyFrost: 'synergyFrost', synergyLink: 'synergyLink', mainTrait: 'mainTrait', lovebugStagger: 'lovebugStagger', stuxnetControl: 'stuxnetControl', wannacryUnlock: 'wannacryUnlock', coderedShotWarning: 'coderedShotWarning', miraiShotWarning: 'miraiShotWarning', cryoLine: 'cryoLine'
   };
-  // Each cue has its own motion and texture; definitions share only playback limits.
   function o488(name, duration, level, gap, priority, fn, reverb) {
     D[name] = { n: 1, d: duration, lv: level, rv: reverb || 0, gap: gap, late: 0, max: /Warn$/.test(name) ? 1 : 2, pri: priority, vr: 0, f: fn };
   }
@@ -1271,49 +1280,55 @@
   o488('miraiShotWarning', .45, -23, .3, 6, function(k,t) { [0,.1,.2].forEach(function(u){k.tone(t+u,{w:'square',f:1250,h:.015,d:.035,g:.4});}); });
   o488('cryoLine', .3, -34, .22, 2, function(k,t) { k.noise(t,{hp:3600,d:.1,g:.4}); k.tone(t,{f:2100,f2:1300,d:.12,g:.22}); });
   var O488_VACCINES = { vac_capsule: 'vacCapsule', vac_sentry: 'vacSentry', vac_vcore: 'vacVcore', vac_redbear: 'vacRedbear', vac_goldguard: 'vacGoldguard' };
-  var ARM_KILL = { evo_shatter_rail: 'wFrostRail', evo_arc_storm: 'wStorm', evo_plasma_swarm: 'wSwarm', evo_arc_laser: 'wArcLaser', weapon_mine: 'wMine', weapon_disc: 'wDisc', weapon_gatling: 'wGatling', weapon_nanite: 'wNano', weapon_bulwark: 'wBulwarkFire', evo_blade_storm: 'wDisc', evo_hunter_mine: 'wHunterMine', evo_black_fog: 'wFog', evo_aegis: 'wAegis' };
-  // 무기 사건 → 소리. 다뤘으면 true (main.js의 sfx가 먼저 물어본다)
+  var ARM_KILL = { evo_shatter_rail: 'wFrostRail', evo_arc_storm: 'wStorm', evo_plasma_swarm: 'wSwarm', evo_arc_laser: 'wArcLaser', weapon_mine: 'wMine', weapon_disc: 'wDisc', weapon_gatling: 'wGatling', weapon_nanite: 'wNano', weapon_bulwark: 'wBulwarkFire', evo_blade_storm: 'bladeOrbit', evo_hunter_mine: 'wHunterMine', evo_black_fog: 'wFog', evo_aegis: 'wAegis',
+    awk_railgun: 'wFrostRail', awk_laser: 'wArcLaser', awk_plasma_shotgun: 'wPlasma', awk_chain_lightning: 'wZap', awk_homing_missile: 'wMissile', awk_cryo_cannon: 'wFreeze', awk_emp_cannon: 'wEmp', awk_mine: 'wMineHit', awk_disc: 'wDisc', awk_gatling: 'wGatling', awk_nanite: 'wNano', awk_bulwark: 'wAegis' };
   Audio.arm = function (A, ev, x) {
-    var evo = String(ev.id).indexOf('evo_') === 0, q;
+    var aid = String((ev && (ev.arm || ev.id || ev.src)) || ''), evo = aid.indexOf('evo_') === 0, awk = aid.indexOf('awk_') === 0, q;
     if (ev.t === 'lovebugEnvelope' && !ev.warning) return true;
     if (O488_EVENTS[ev.t]) { A.play(O488_EVENTS[ev.t], { x: x }); return true; }
     if (/^vaccine(Activate|Cleanse|Capture|Mark|Equip|Reflect)$/.test(ev.t)) { q = ev.t === 'vaccineReflect' ? 'vacGoldguard' : O488_VACCINES[ev.id]; if (q) A.play(q, { x: x }); return true; }
     switch (ev.t) {
       case 'grade': A.play(ev.grade === 'S' ? 'gradeS' : 'grade', { x: x }); return true;
-      case 'kill': q = PG.ENEMIES && PG.ENEMIES[ev.type]; if (q && q.mass >= 8 && !q.boss) A.play('wreck', { x: x }); q = ARM_KILL[ev.src]; if (q) A.play(q, { x: x, gain: .3 }); return false; // 출처가 없으면 기존 처치 소리만 쓴다
-      case 'minePlace': A.play('wMine', { x: x, pitch: evo ? -3 : 0 }); return true;
-      case 'mineHit': A.play(ev.hunter ? 'wHunterMine' : 'wMineHit', { x: x }); return true;
+      case 'kill': q = PG.ENEMIES && PG.ENEMIES[ev.type]; if (q && q.mass >= 8 && !q.boss) A.play('wreck', { x: x }); q = ARM_KILL[ev.arm || ev.src]; if (q) A.play(q, { x: x, gain: .3, pitch: String(ev.arm || ev.src || '').indexOf('awk_') === 0 ? 4 : 0 }); return false;
+      case 'shotBlock': // 여럿을 한꺼번에 막아도 0.09초에 한 번만 작게
+        q = A.ctx ? A.ctx.currentTime : 0; if (!(Math.abs(q - A._blockT) < 0.09)) { A._blockT = q; A.play('bounce', { x: x, gain: 0.25, pitch: 9 }); }
+        return true;
+      case 'minePlace': A.play('wMine', { x: x, pitch: awk ? 5 : evo ? -5 : 0, gain: evo || awk ? 1.15 : 1 }); return true;
+      case 'mineHit': A.play(ev.hunter ? 'wHunterMine' : 'wMineHit', { x: x, pitch: awk ? 4 : 0 }); if (awk) A.play('wBurst', { x: x, gain: .35, pitch: 6 }); return true;
       case 'mineEnd': return true;
-      case 'discLaunch': case 'discHit': A.play('wDisc', { x: x, gain: ev.t === 'discHit' ? .5 : .8 }); return true;
+      case 'discLaunch': case 'discHit': A.play('wDisc', { x: x, gain: ev.t === 'discHit' ? .5 : .8, pitch: awk ? 5 : 0 }); if (awk) A.play('wTick', { x: x, gain: .35, pitch: 4 }); return true;
       case 'discEnd': return true;
-      case 'gatlingShot': A.play('wGatling', { x: x }); return true;
-      case 'nanoInfect': case 'nanoSpawn': case 'nanoHit': A.play('wNano', { x: x }); return true;
+      case 'gatlingShot': A.play('wGatling', { x: x, pitch: awk ? 4 : 0 }); if (awk) A.play('wTick', { x: x, gain: .25, pitch: 6 }); return true;
+      case 'nanoInfect': case 'nanoSpawn': case 'nanoHit': A.play('wNano', { x: x, pitch: awk ? 5 : 0 }); if (awk) A.play('wTick', { x: x, gain: .25, pitch: 7 }); return true;
       case 'nanoEnd': case 'fogEnd': return true;
-      case 'fogPlace': A.play('wFog', { x: x }); return true;
-      case 'bulwarkAbsorb': A.play('wBulwarkAbsorb', { x: x }); return true;
-      case 'bulwarkFire': A.play('wBulwarkFire', { x: x }); return true;
-      case 'aegisPulse': A.play('wAegis', { x: x }); return true;
-      case 'railCharge': A.play('wCharge', { x: x, pitch: evo ? 4 : 0 }); return true;
-      case 'rail': if (Math.abs(ev.x) > 200 || Math.abs(ev.y) > 200) { A.play('wRail', { x: x, gain: 0.45, pitch: 5 }); return true; } A.play('wRail', { x: x * 0.5, pitch: evo ? 3 : 0 }); if (evo) A.play('wFrostRail', { x: x }); return true;
-      case 'laserOn': A.play(ev.id === 'evo_arc_laser' ? 'wArcLaser' : 'wTick', { x: x, gain: 0.8, pitch: 7 }); return true;
-      case 'laserTick': q = ev.id === 'evo_arc_laser'; A.play('wLaser', { x: x * 0.5, gain: 0.7 + 0.5 * ev.heat, pitch: ev.heat * 12 + (q ? 5 : 0) }); return true; // 달아오를수록 높아진다
+      case 'fogPlace': A.play('wFog', { x: x, gain: 1.15, pitch: -2 }); return true;
+      case 'bulwarkAbsorb': A.play('wBulwarkAbsorb', { x: x, pitch: awk ? 5 : aid === 'evo_aegis' ? -4 : 0 }); if (aid === 'evo_aegis') A.play('wAegis', { x: x, gain: .25, pitch: 5 }); else if (awk) A.play('wTick', { x: x, gain: .3, pitch: 5 }); return true;
+      case 'bulwarkFire': if (awk) { A.play('wAegis', { x: x, pitch: 5 }); A.play('wBulwarkFire', { x: x, gain: .4, pitch: 6 }); } else A.play('wBulwarkFire', { x: x }); return true;
+      case 'aegisPulse': A.play('wAegis', { x: x, pitch: awk ? 5 : 0 }); if (awk) A.play('wBulwarkFire', { x: x, gain: .4, pitch: 6 }); return true;
+      case 'railCharge': A.play('wCharge', { x: x, pitch: awk ? 6 : evo ? 4 : 0 }); return true;
+      case 'rail': q = evo || !!ev.evo; if (Math.abs(ev.x) > 200 || Math.abs(ev.y) > 200) { A.play('wRail', { x: x, gain: 0.45, pitch: awk ? 8 : q ? 7 : 5 }); if (q || awk) A.play('wFrostRail', { x: x, gain: awk ? 0.45 : 0.7, pitch: awk ? 6 : 4 }); return true; } A.play('wRail', { x: x * 0.5, pitch: awk ? 5 : q ? 3 : 0 }); if (q) { A.play('wFrostRail', { x: x }); A.play('wFreeze', { x: x, gain: 0.45, pitch: 2 }); } else if (awk) A.play('wFrostRail', { x: x, gain: 0.45, pitch: 5 }); return true;
+      case 'laserOn': if (awk) { A.play('wTick', { x: x, gain: 0.85, pitch: 10 }); A.play('wArcLaser', { x: x, gain: 0.4, pitch: 6 }); } else A.play(aid === 'evo_arc_laser' ? 'wArcLaser' : 'wTick', { x: x, gain: 0.8, pitch: 7 }); return true;
+      case 'laserTick': q = aid === 'evo_arc_laser'; A.play('wLaser', { x: x * 0.5, gain: 0.7 + 0.5 * ev.heat, pitch: ev.heat * 12 + (awk ? 7 : q ? 5 : 0) }); if (q) A.play('wArcLaser', { x: x, gain: 0.42, pitch: 2 + ev.heat * 5 }); else if (awk) A.play('wTick', { x: x, gain: 0.35, pitch: 6 }); return true;
       case 'laserOff': return true;
-      case 'plasma': A.play('wPlasma', { x: x }); return true;
-      case 'zap': if (ev.id === 'evo_arc_laser') A.play('wTick', { x: x }); else A.play('wZap', { x: x }); return true;
-      case 'missile': A.play(ev.mode === 'swarm' ? 'wSwarm' : 'wMissile', { x: x, gain: ev.kid ? 0.5 : 1, pitch: ev.mode === 'swarm' ? 6 : ev.kid ? 8 : 0 }); return true;
-      case 'missileHit': A.play('wBurst', { x: x, gain: ev.kid ? 0.5 : 0.9, pitch: ev.kid ? 5 : 0 }); if (ev.mode === 'swarm') A.play('wPlasma', { x: x, gain: 0.4, pitch: 7 }); return true;
+      case 'plasma': A.play('wPlasma', { x: x, pitch: awk ? 4 : 0 }); if (awk) A.play('wBurst', { x: x, gain: 0.35, pitch: 6 }); return true;
+      case 'zap': if (aid === 'evo_arc_laser') { A.play('wTick', { x: x, pitch: 4 }); A.play('wArcLaser', { x: x, gain: 0.35, pitch: 5 }); } else { A.play('wZap', { x: x, pitch: awk ? 4 : 0 }); if (awk) A.play('wEmp', { x: x, gain: 0.28, pitch: 8 }); } return true;
+      case 'missile': A.play(ev.mode === 'swarm' ? 'wSwarm' : 'wMissile', { x: x, gain: ev.kid ? 0.5 : 1, pitch: ev.mode === 'swarm' ? 6 : awk ? 5 : ev.kid ? 8 : 0 }); if (awk) A.play('wTick', { x: x, gain: 0.3, pitch: 5 }); return true;
+      case 'missileHit': A.play('wBurst', { x: x, gain: ev.kid ? 0.5 : ev.mode === 'swarm' ? 0.65 : 0.9, pitch: awk ? 5 : ev.mode === 'swarm' ? 4 : ev.kid ? 5 : 0 }); if (ev.mode === 'swarm') A.play('wPlasma', { x: x, gain: 0.55, pitch: 7 }); else if (awk) A.play('wRail', { x: x, gain: 0.22, pitch: 8 }); return true;
       case 'missileEnd': case 'fieldEnd': case 'thaw': return true;
-      case 'frost': A.play('wCryo', { x: x }); return true;
-      case 'freeze': A.play('wFreeze', { x: x }); return true;
-      case 'shatter': case 'frostBurst': A.play('wShatter', { x: x, gain: ev.t === 'shatter' ? 1 : 0.6 }); return true;
-      case 'empShell': A.play('wEmpShell', { x: x, pitch: ev.evo ? -4 : 0 }); return true;
-      case 'field': if (ev.kind !== 'burn') A.play(ev.kind === 'storm' ? 'wStorm' : 'wEmp', { x: x }); return true;
-      case 'stormTick': A.play('wTick', { x: x, pitch: -3 }); return true;
+      case 'frost': A.play('wCryo', { x: x, pitch: awk ? 4 : 0 }); if (awk) A.play('wFreeze', { x: x, gain: 0.4, pitch: 3 }); return true;
+      case 'freeze': A.play('wFreeze', { x: x, pitch: awk ? 3 : 0 }); return true;
+      case 'shatter': case 'frostBurst': A.play('wShatter', { x: x, gain: ev.t === 'shatter' ? 1 : 0.6, pitch: awk ? 3 : 0 }); return true;
+      case 'empShell': A.play('wEmpShell', { x: x, pitch: awk ? 5 : ev.evo ? -4 : 0 }); if (ev.evo) A.play('wTick', { x: x, gain: 0.45, pitch: -2 }); return true;
+      case 'field': if (ev.kind !== 'burn') { A.play(ev.kind === 'storm' ? 'wStorm' : 'wEmp', { x: x, pitch: awk ? 4 : 0 }); if (awk) A.play('wAegis', { x: x, gain: 0.3, pitch: 4 }); } return true;
+      case 'stormTick': A.play('wTick', { x: x, pitch: -3 }); A.play('wZap', { x: x, gain: 0.25, pitch: -5 }); return true;
       case 'shieldBreak': A.play('wShield', { x: x }); return true;
       case 'evolve': A.play('wEvolve'); return true;
       case 'armUp': A.play('ocReady', { pitch: (ev.lv - 1) * 4 }); return true;
       case 'blast': if (ev.kind === 'shard' || ev.kind === 'missile') return true; if (ev.kind === 'zap') { A.play('wTick', { x: x, gain: 1.6, pitch: -5 }); return true; } return false;
-      case 'hit': return !ev.crit && /^(laser|frost|burn|zap|empfield)$/.test(ev.kind || ''); // 잇달아 들어오는 피해는 무기 소리로 충분하다
+      case 'hit':
+        if (ev.kind === 'blade' || aid === 'evo_blade_storm') { A.play('bladeOrbit', { x: x, gain: 0.75, pitch: 4 }); A.play('wDisc', { x: x, gain: 0.45, pitch: -4 }); return true; }
+        if (aid === 'evo_black_fog') { A.play('wFog', { x: x, gain: 0.45, pitch: -3 }); return true; }
+        return !ev.crit && /^(laser|frost|burn|zap|empfield)$/.test(ev.kind || '');
     }
     return false;
   };

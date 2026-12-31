@@ -169,9 +169,10 @@ html { font-size: min(5.208333vw, 9.259259vh); }
 /* 첫 화면 */
 .s-title { background: linear-gradient(90deg, rgba(9,9,9,.92) 0 36%, rgba(9,9,9,.25) 72%); }
 .s-title .rack { left: 1.2rem; top: 50%; width: 7.6rem; transform: translateY(-54%); }
-.title-actions { display: flex; gap: .1rem; }
+.title-actions { display: flex; gap: .1rem; margin-top: .1rem; align-items: stretch; }
+.pg-ui .title-actions .btn { margin-top: 0; }
 .pg-ui .title-actions .btn:first-child { flex: 1; min-width: 0; }
-.pg-ui .title-actions .btn:last-child { width: auto; height: auto; flex: none; }
+.pg-ui .title-actions .btn:not(:first-child) { width: auto; height: auto; flex: none; }
 .ru-logo { padding: .42rem .4rem .3rem; } .logo { display: block; width: 100%; overflow: visible; } .lg-b { stroke: #ECE8DE; } .lg-a { stroke: var(--cy); } .ru-logo p { margin-top: .26rem; font-size: .22rem; color: #CFCABF; } .ru-logo p.how { margin-top: .08rem; color: var(--tx); font-weight: 600; } .how kbd { font-size: .19rem; }
 .ru-gold { display: flex; align-items: center; gap: .12rem; height: .72rem; padding: 0 .26rem; } .ru-gold .gi { width: .32rem; height: .32rem; } .ru-gold b { font-size: .34rem; color: var(--am2); } .ru-gold .rec { margin-left: auto; } .ru-gold .rec b { font-size: .24rem; color: var(--tx); }
 .ru-off { display: flex; align-items: center; gap: .14rem; padding: .12rem .26rem; font-size: .19rem; border-color: #7A5310; background: #1D1709; } .ru-off b { color: var(--am2); font-size: .22rem; } .ru-off i { width: .1rem; height: .1rem; background: var(--am); animation: pg-blink 1s steps(2, jump-none) infinite; }
@@ -223,7 +224,7 @@ html { font-size: min(5.208333vw, 9.259259vh); }
 .r-pt { display: flex; align-items: center; gap: .08rem; padding-top: .18rem; border-top: var(--hair) solid var(--s7); } .r-pt .lab { margin-right: auto; font-size: .23rem; color: #CFCABF; }
 .r-gold { padding: .22rem .28rem; margin-bottom: .16rem; } .r-gold div { display: flex; align-items: center; gap: .16rem; margin: .06rem 0 .08rem; } .r-gold .gi { width: .62rem; height: .62rem; } .r-gold div b { font-size: .86rem; line-height: 1; color: var(--am2); display: inline-block; transform-origin: 0 60%; } .r-gold .lab b { color: var(--tx); font-size: .22rem; }
 
-.r-l .worst { display: inline-block; margin: -.24rem 0 .36rem; padding: .06rem .16rem; font-size: .24rem; font-weight: 700; color: #F6CFC6; background: #331612; border-left: .05rem solid var(--rd); } .worst b { font-size: .3rem; line-height: 1; color: #fff; }
+.r-l p + .worst { margin-top: -.24rem; } .r-l .worst { display: inline-block; margin: .1rem 0 .36rem; padding: .06rem .16rem; font-size: .24rem; font-weight: 700; color: #F6CFC6; background: #331612; border-left: .05rem solid var(--rd); } .worst b { font-size: .3rem; line-height: 1; color: #fff; }
 /* 이겼을 때: 가운데를 비워 살아 있는 서버실을 보이고, 글은 양옆 판에 */
 .s-result.won { background: linear-gradient(rgba(9,9,9,.5), transparent 32%); } .s-result.won .res { left: .8rem; right: .8rem; top: 56%; width: auto; transform: translateY(-50%); grid-template-columns: 4.8rem 4.8rem; justify-content: space-between; align-items: center; gap: 0; }
 .won .r-l, .won .r-r { padding: .2rem .28rem; background: rgba(17,18,19,.84); border: .02rem solid var(--s7); border-top: .04rem solid var(--cy); } .won .r-l .rs:first-child { border-top: 0; }

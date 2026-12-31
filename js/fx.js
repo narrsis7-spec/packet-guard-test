@@ -201,6 +201,12 @@
         if (ev.arc) this.ring(ev.x, ev.y, 3, 52, 0.22, 6, 0.6, 2.0, 2.4, 0.8);
         this.light(ev.x, ev.y, 120, 0.15, 1.3, 0.8, 0.35);
         break;
+      case 'shotBlock': // 주포가 작은 탄을 막음: 0.1초에 네 개까지만
+        if (!(Math.abs(this.time - this.blockT) < 0.1)) { this.blockT = this.time; this.blockN = 0; }
+        if (++this.blockN > 4) break;
+        this.sparks(ev.x, ev.y, ev.a, 1.1, 5, 90, 300, 2.2, 1.7, 0.8, 0.18);
+        this.ring(ev.x, ev.y, 2, 18, 0.14, 3, 1.5, 1.5, 1.3, 0.7 * this.fl.ring);
+        break;
       case 'chain': // 전기 연쇄: 굵은 번개가 튀고, 지나간 자리마다 한동안 지직거린다
         this.lightning(ev.pts);
         break;
@@ -378,7 +384,7 @@
     var c = ev.crit, big = clamp(ev.dmg / 40, 0, 1);
     var p = this.pop({
       x: ev.x + rr(-8, 8), y: this.ux ? ev.y : (e ? Math.min(ev.y, e.b.y) - Math.min(e.b.r, 60) * 0.7 : ev.y) - (c ? 26 : 10), up: this.ux ? (e ? Math.min(e.b.r, 60) * 0.9 : 0) + (c ? 26 : 10) : 0, vx: (ev.nx || 0) * 30 + this.side * rr(c ? 50 : 20, c ? 120 : 70), vy: c ? -300 : -220, g: c ? 720 : 600,
-      str: Math.round(ev.dmg) + (c ? '!' : ''), val: ev.dmg, size: c ? (34 + big * 12) / Math.sqrt(this.textK) : (small ? 16 : 20) + big * 6, rot: c ? rr(-0.26, 0.26) : rr(-0.06, 0.06), vr: c ? rr(-0.5, 0.5) : 0,
+      str: PG.num(Math.round(ev.dmg)) + (c ? '!' : ''), val: ev.dmg, size: c ? (34 + big * 12) / Math.sqrt(this.textK) : (small ? 16 : 20) + big * 6, rot: c ? rr(-0.26, 0.26) : rr(-0.06, 0.06), vr: c ? rr(-0.5, 0.5) : 0,
       r: c ? 1.5 : 0.95, gg: c ? 1.05 : 1.05, b: c ? 0.16 : 1.15, d: c ? 0.85 : small ? 0.42 : 0.6, crit: c
     });
     if (tint && !c) { p.r = 0.45 + tint[0] * 0.28; p.gg = 0.45 + tint[1] * 0.28; p.b = 0.45 + tint[2] * 0.28; }

@@ -50,6 +50,7 @@
     if (e.type === 'lovebug_boss' || e.type === 'chernobyl_boss' || e.type === 'stuxnet_boss' || e.type === 'wannacry_boss' || e.type === 'slammer_boss' || e.type === 'codered_boss' || e.type === 'conficker_boss' || e.type === 'mirai_boss') {
       this.boss = e; e.next = 4; e.wind = 0; e.attacks = 0; e.bossT = 0;
       if (e.type === 'wannacry_boss' || e.type === 'slammer_boss' || e.type === 'codered_boss' || e.type === 'conficker_boss' || e.type === 'mirai_boss') e.variant = this.wave + 1 >= 55;
+      if (this.wave < 15 && PG.DIFFS && PG.DIFFS[this.diff]) e.variant = !!this.waveDef().bossVariant;
       this._ev({ t: 'bossSpawn', type: e.type, x: e.b.x, y: e.b.y });
     }
     return e;
@@ -136,7 +137,7 @@
       if (e.wind <= 1e-9) {
         e.wind = 0; e.atk = null; e.attacks++; e.next = 4;
         this._ping(e.b.x, e.b.y, e.a, 260, e.dmg * (e.attacks === 1 ? 0.15 : 1), 'lovebug_shard');
-        var count = 2 + e.phase * 2, order = [];
+        var count = 2 + e.phase * 2 + (e.variant ? 2 : 0), order = [];
         for (var i = 0; i < count; i++) order.push(i < count / 2);
         for (i = count - 1; i > 0; i--) { var j = Math.floor(this.rand() * (i + 1)), temp = order[i]; order[i] = order[j]; order[j] = temp; }
         for (i = 0; i < count; i++) {
@@ -145,18 +146,18 @@
           this._ev({ t: 'lovebugEnvelope', x: x, y: y, a: a + Math.PI, lane: a, r: q.b.r, left: 0, slot: -1, fake: fake, seal: fake ? 'cracked' : 'whole', shake: fake, sparkle: !fake, id: q.id });
         }
         for (i = 0; i < 12 + e.phase * 3 && this.enemies.length < PG.LIMIT; i++) { var la = a + i * Math.PI * 2 / (12 + e.phase * 3), lm = this._spawn('spam_bot', Math.cos(la) * 450, Math.sin(la) * 450); lm.b.inside = true; lm.look = 1.2; lm.hp *= 6; lm.maxHp *= 6; this.waveTotal++; }
-        if (e.phase === 2) { e.dash = 1.8; e.dashX = ux; e.dashY = uy; e.dashHit = false; }
+        if (e.phase === 2 || e.variant && e.phase === 1) { e.dash = 1.8; e.dashX = ux; e.dashY = uy; e.dashHit = false; }
       }
     } else if ((e.next -= C.DT) <= 0) {
       e.atk = 'envelope'; e.wind = 1.5; e.atkT = 0;
-      this._ev({ t: 'lovebugEnvelope', x: e.b.x, y: e.b.y, a: e.a, r: 150, left: e.wind, slot: -1, warning: true, dash: e.phase === 2 });
+      this._ev({ t: 'lovebugEnvelope', x: e.b.x, y: e.b.y, a: e.a, r: 150, left: e.wind, slot: -1, warning: true, dash: e.phase === 2 || !!e.variant && e.phase === 1 });
     }
   };
   P._stepChernobyl = function (e, d, ux, uy) {
     e.bossT += C.DT; e.a = Math.atan2(uy, ux);
     e.pressure = (e.pressure === undefined ? 5 : e.pressure) - C.DT;
     e.pressureShot = (e.pressureShot === undefined ? 5 : e.pressureShot) - C.DT;
-    if (e.pressureShot <= 0) { e.pressureShot = 2.8; this._ping(e.b.x, e.b.y, e.a, 260, e.dmg * 0.2, 'chernobyl_shard'); }
+    if (e.pressureShot <= 0) { e.pressureShot = e.variant ? 2.2 : 2.8; this._ping(e.b.x, e.b.y, e.a, 260, e.dmg * 0.2, 'chernobyl_shard'); }
     if (e.pressure <= 0) {
       e.pressure = 5;
       var pa = this.rand() * Math.PI * 2;
@@ -196,19 +197,21 @@
       e.wind -= C.DT;
       if (e.wind <= 1e-9) {
         var q = this._byId(e.controller), alive = q && !q.dead, kind = ['heat', 'cooldown', 'drift'][e.attacks % 3], slot = this.arms.length ? Math.floor(this.rand() * this.arms.length) : -1;
-        if (alive && e.phase > 0 && slot >= 0 && !this._bossDebuff(kind, slot, 6)) slot = -1;
-        var count = e.phase === 0 ? 1 : e.phase === 1 ? 2 : 8;
-        for (var i = 0; i < count; i++) this._ping(e.b.x, e.b.y, e.a + (count === 8 ? i * Math.PI / 4 : (i - (count - 1) / 2) * 0.12), 250, e.dmg * 0.12, 'stuxnet_fragment');
+        if (alive && (e.phase > 0 || e.variant) && slot >= 0 && !this._bossDebuff(kind, slot, 6)) slot = -1;
+        // 같은 공격의 파편과 회전탄은 코어 피해 한도를 함께 쓴다.
+        e.strikeDamage = 0;
+        var count = (e.phase === 0 ? 1 : e.phase === 1 ? 2 : 8) + (e.variant ? 1 : 0);
+        for (var i = 0; i < count; i++) this._ping(e.b.x, e.b.y, e.a + (e.phase === 2 ? (e.variant ? i * Math.PI * 2 / count : i * Math.PI / 4) : (i - (count - 1) / 2) * 0.12), 250, e.dmg * 0.12, 'stuxnet_fragment');
         if (alive && e.phase === 2) for (i = 0; i < 8; i++) this._ping(e.b.x, e.b.y, e.a + i * Math.PI / 4, 250, e.dmg * 0.12, 'stuxnet_spin');
-        this._ev({ t: 'stuxnetStrike', x: e.b.x, y: e.b.y, a: e.a, r: 600, left: 0, slot: slot, kind: alive && e.phase > 0 ? kind : '', blocked: !alive, phase: e.phase, fragments: count });
-        if (!alive || e.phase === 0 || slot < 0) this._clearBossChips(e);
+        this._ev({ t: 'stuxnetStrike', x: e.b.x, y: e.b.y, a: e.a, r: 600, left: 0, slot: slot, kind: alive && (e.phase > 0 || e.variant) ? kind : '', blocked: !alive, phase: e.phase, fragments: count });
+        if (!alive || e.phase === 0 && !e.variant || slot < 0) this._clearBossChips(e);
         e.wind = 0; e.atk = null; e.attacks++; e.next = Math.max(5, 9 - e.phase);
       }
     } else if ((e.next -= C.DT) <= 0) {
       this._clearBossChips(e); e.atk = 'control'; e.wind = 2.5;
       var a = this.rand() * Math.PI * 2, x = Math.cos(a) * 380, y = Math.sin(a) * 380, control = this._spawn('stux_control', x, y);
       control.owner = e.id; control.b.inside = true; control.hp = control.maxHp = this.damage() * 8; e.controller = control.id; this.waveTotal++;
-      this._ev({ t: 'stuxnetWarning', x: x, y: y, a: a, r: control.b.r, left: e.wind, slot: -1, id: control.id, phase: e.phase, shake: true, bossX: e.b.x, bossY: e.b.y, attackA: e.a, fragments: e.phase === 0 ? 1 : e.phase === 1 ? 2 : 8 });
+      this._ev({ t: 'stuxnetWarning', x: x, y: y, a: a, r: control.b.r, left: e.wind, slot: -1, id: control.id, phase: e.phase, shake: true, bossX: e.b.x, bossY: e.b.y, attackA: e.a, fragments: (e.phase === 0 ? 1 : e.phase === 1 ? 2 : 8) + (e.variant ? 1 : 0) });
     }
   };
   P._stepWannacry = function (e, d, ux, uy) {
@@ -264,7 +267,7 @@
     this._steer(e, ux * (d > 460 ? e.def.speed : d < 400 ? -e.def.speed : 0), uy * (d > 460 ? e.def.speed : d < 400 ? -e.def.speed : 0), e.def.acc);
     if (e.baseWind > 0) {
       e.baseWind -= C.DT;
-      if (e.baseWind <= 1e-9) { e.baseWind = 0; e.next = 7; this._ping(e.b.x, e.b.y, e.a, 260, e.dmg * 0.15, 'codered_shard'); }
+      if (e.baseWind <= 1e-9) { e.baseWind = 0; e.next = 7; this._ping(e.b.x, e.b.y, e.a, 260, e.dmg * 0.22, 'codered_shard'); }
     } else if ((e.next -= C.DT) <= 0) {
       e.baseWind = 1.5;
       this._ev({ t: 'coderedShotWarning', x: e.b.x, y: e.b.y, a: e.a, r: e.b.r, left: e.baseWind, slot: -1 });
@@ -278,7 +281,7 @@
           slot = 0; other = 1; e.swapIds = [this.arms[slot].id, this.arms[other].id];
           var arm = this.arms[slot]; this.arms[slot] = this.arms[other]; this.arms[other] = arm; this._armSpots();
         }
-        this._ping(e.b.x, e.b.y, e.a, 260, e.dmg * 0.15, 'codered_shard');
+        this._ping(e.b.x, e.b.y, e.a, 260, e.dmg * 0.22, 'codered_shard');
         this._ev({ t: 'coderedSwap', x: e.b.x, y: e.b.y, a: e.a, r: e.b.r, left: slot < 0 ? 0 : 6, slot: slot, other: other, variant: e.variant });
       }
     } else {

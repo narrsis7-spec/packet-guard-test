@@ -10,9 +10,7 @@
   var GRADES = { S: 1, A: 1, B: 1, C: 1 };
   var stateMap = typeof WeakMap === 'function' ? new WeakMap() : null;
 
-  function num(n) {
-    return String(Math.floor(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  }
+  var num = PG.num;
 
   function mmss(t) {
     t = Math.max(0, Math.floor(t || 0));

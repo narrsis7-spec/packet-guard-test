@@ -24,7 +24,7 @@
     e.cast = false; e.aura = A.every - A.windup;
     list = this.enemies.filter(function (q) { return q !== e && !q.dead && !q.def.boss && !q.def.block && q.type !== 'trojan' && hyp(q.b.x - e.b.x, q.b.y - e.b.y) - q.b.r < A.r; });
     list.sort(function (a, b) { return b.maxHp - a.maxHp || a.id - b.id; }); // 덩치 큰 적부터
-    for (i = 0; i < list.length && i < A.max; i++) { q = list[i]; q.shield = q.shieldMax = Math.max(q.shield, A.amount * (PG.WAVES[self.wave].hp || 1)); q.guard = e.id; }
+    for (i = 0; i < list.length && i < A.max; i++) { q = list[i]; q.shield = q.shieldMax = Math.max(q.shield, Math.min(1e200, A.amount * (self.waveDef().hp || 1))); q.guard = e.id; }
     this._ev({ t: 'shield', x: e.b.x, y: e.b.y, r: A.r, id: e.id, ids: list.slice(0, A.max).map(function (q) { return q.id; }) });
   };
 
@@ -146,8 +146,8 @@
     this._ev({ t: 'bossEmerge', x: b.x, y: b.y, traced: !!traced });
     if (traced) return;
     foe = Math.atan2(-b.y, -b.x);
-    for (i = 0; i < 14; i++) { a = foe + i * TAU / 14; this._ping(b.x + Math.cos(a) * b.r, b.y + Math.sin(a) * b.r, a, B.keySpeed * 0.9, B.keyDmg * e.rage, 'root'); }
-    for (i = -1; i < 2; i++) this._ping(b.x + Math.cos(foe) * b.r, b.y + Math.sin(foe) * b.r, foe + i * 0.14, B.keySpeed * 1.15, B.keyDmg * e.rage, 'root');
+    for (i = 0; i < 14; i++) { a = foe + i * TAU / 14; this._ping(b.x + Math.cos(a) * b.r, b.y + Math.sin(a) * b.r, a, B.keySpeed * 0.9, B.keyDmg * e.rage * this.bossShotScale(), 'root'); }
+    for (i = -1; i < 2; i++) this._ping(b.x + Math.cos(foe) * b.r, b.y + Math.sin(foe) * b.r, foe + i * 0.14, B.keySpeed * 1.15, B.keyDmg * e.rage * this.bossShotScale(), 'root');
     for (i = 0; i < B.ambush && this.enemies.length < PG.LIMIT; i++) {
       a = foe + Math.PI + (i - (B.ambush - 1) / 2) * 0.4;
       m = this._spawn('fork_shard', b.x + Math.cos(a) * (b.r + 20), b.y + Math.sin(a) * (b.r + 20), { vx: Math.cos(a) * 340, vy: Math.sin(a) * 340 });
@@ -168,7 +168,7 @@
   P._stepRootkit = function (e, d, ux, uy, gap, dt) {
     var B = PG.ROOTKIT, b = e.b, ph = B.phases[e.phase], sp = e.def.speed * e.slow, k, r, x, y;
     e.bossT += DT; e.emergeT += DT;
-    e.rage = 1 + clamp((e.bossT - B.rageAt) / B.rageRamp, 0, 3);
+    e.rage = 1 + clamp((e.bossT - (this.diff === 'extreme' && this.wave < 15 ? 55 : B.rageAt)) / B.rageRamp, 0, 3);
     if (e.exposed > 0) e.exposed -= DT;
     if (e.bite > 0) e.bite -= dt;
     if (e.hidden) { // 숨어서 자리를 옮기며 체력을 되찾는다. 이 국면이 시작된 체력보다 많아지지는 않는다
@@ -208,7 +208,7 @@
   };
 
   P._rootStrike = function (e, kind, ux, uy) {
-    var B = PG.ROOTKIT, b = e.b, foe = Math.atan2(uy, ux), ph = B.phases[e.phase], i, a, n, dmg = B.keyDmg * e.rage;
+    var B = PG.ROOTKIT, b = e.b, foe = Math.atan2(uy, ux), ph = B.phases[e.phase], i, a, n, dmg = B.keyDmg * e.rage * this.bossShotScale();
     if (kind === 'fan') {
       n = ph.keys;
       for (i = 0; i < n; i++) { a = foe + (i - (n - 1) / 2) * 0.16; this._ping(b.x + Math.cos(a) * b.r, b.y + Math.sin(a) * b.r, a, B.keySpeed, dmg, 'root'); }
@@ -262,7 +262,7 @@
     }
     e.pull = 0; n = Math.min(L.max, 3 + Math.floor(e.held / 2)); e.exposed = L.exposed; e.next = L.exposed + 0.6;
     this._ev({ t: 'bossStrike', kind: 'release', x: b.x, y: b.y, n: n });
-    for (i = 0; i < n; i++) { a = foe + (i - (n - 1) / 2) * 0.07; this._ping(b.x + Math.cos(a) * b.r, b.y + Math.sin(a) * b.r, a, PG.ROOTKIT.keySpeed * (1.1 + (i % 3) * 0.12), L.dmg * e.rage, 'root'); }
+    for (i = 0; i < n; i++) { a = foe + (i - (n - 1) / 2) * 0.07; this._ping(b.x + Math.cos(a) * b.r, b.y + Math.sin(a) * b.r, a, PG.ROOTKIT.keySpeed * (1.1 + (i % 3) * 0.12), L.dmg * e.rage * this.bossShotScale(), 'root'); }
     e.held = 0;
   };
 

@@ -1,0 +1,26 @@
+.pg-ui .pg-settings { scroll-padding-top: 68px; box-sizing: border-box; width: min(560px, 94vw); max-height: 92dvh; overflow: auto; padding: 18px; color: #ece8de; touch-action: pan-y; background: var(--shade), var(--grain), var(--face); box-shadow: var(--bev); }
+.pg-ui .pg-settings::before { content: none; }
+.pg-settings header { display: flex; justify-content: space-between; align-items: center; position: sticky; top: -18px; margin: -18px -18px 10px; padding: 12px 18px; background: #222627; z-index: 1; }
+.pg-settings h1 { margin: 0; font-size: 24px; }
+.pg-settings h2 { font-size: 18px; margin: 20px 0 8px; }
+.pg-settings .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; flex-wrap: wrap; font-size: 16px; }
+.pg-settings input[type=range] { flex: 1; max-width: 250px; height: 44px; accent-color: var(--och2); cursor: pointer; }
+.pg-settings input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--cy); cursor: pointer; }
+.pg-settings button, .pg-settings select { min-width: 44px; min-height: 44px; padding: 4px 12px; color: #ece8de; background: linear-gradient(#454a49, #303435); border: 1px solid #888; box-shadow: var(--bev); font: inherit; }
+.pg-settings :is(input, button, select):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.pg-settings footer { margin-top: 24px; border-top: 1px solid #777; padding-top: 12px; font-size: 15px; }
+.pg-ui .ctl { min-height: 44px; min-width: 44px; }
+.pg-ui[data-lay=land] .oc.now .nowt { top: 2px; right: auto; bottom: auto; left: 50%; translate: -50% 0; }
+.pg-ui[data-lay=land] .oc.now .oc-b { padding-top: 30px; padding-bottom: 6px; gap: 2px; }
+.pg-ui[data-lay=land] .oc.now .sw { height: 16px; }
+.pg-ui[data-lay=land] .oc.now .sw .ic { inset: 1px 2px 3px; padding: 1px; }
+.pg-settings .setting-row [role=alert] { width: 100%; text-align: right; color: #ffc459; }
+.pg-settings footer p { width: 100%; margin: 0; }
+.pg-settings [data-reset] { color: #ffb8a7; }
+.pg-ui .pg-settings .save-error { position: sticky; top: 54px; left: auto; transform: none; white-space: normal; z-index: 2; }
+.pg-ui .ctl small { line-height: 1; }
+.pg-ui .card-keys { margin-left: .1rem; vertical-align: middle; }
+.pg-ui .pg-tip.card-tip { box-sizing: border-box; max-width: none; display: grid; align-content: center; padding: 10px; }
+.pg-ui .pg-tip.card-tip p, .pg-ui .pg-tip.card-tip em { font-size: 14px; line-height: 1.25; }
+.pg-ui .pg-tip.card-tip .grade { justify-self: start; }
+.pg-ui .bbar u { min-width: 3px; background: #fff4cb; box-shadow: 0 0 0 1px #3d160c; }

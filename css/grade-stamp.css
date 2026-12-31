@@ -381,8 +381,12 @@
 }
 
 /* 좁은 화면(세로: 390x844) */
+/* 오른쪽 위 무기·촉매 칸(두 줄)의 바로 아래. 왼쪽에는 콤보와 상자 표시가 뜬다 */
 .pg-ui[data-lay=port] .pg-grade-stamp {
-  top: calc(var(--st) + var(--ct) + .18rem);
+  left: auto;
+  right: .14rem;
+  top: calc(var(--st) + var(--ct) + .2rem + 65px);
+  transform: none;
 }
 
 .pg-ui[data-lay=port] .wgs-card {
@@ -422,13 +426,6 @@
 .pg-ui[data-lay=port] .wgs-best {
   font-size: 12px;
   padding: 1px 6px;
-}
-
-/* 세로 화면에서 콤보가 왼쪽 위에 떠 있으면 겹치지 않도록 오른쪽 빈 자리(무기 목록 위)로 비킨다 */
-.pg-ui[data-lay=port]:has(.pg-combo.show) .pg-grade-stamp {
-  left: auto;
-  right: .14rem;
-  transform: none;
 }
 
 /* 낮은 가로(844x390) */

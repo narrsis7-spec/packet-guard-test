@@ -36,7 +36,7 @@
   };
 
   function wrapOf(name, f) { var old = P[name]; P[name] = function () { return f.call(this, old, arguments); }; }
-  function waveDmg(s) { return PG.WAVES[s.wave].dmg || 1; }
+  function waveDmg(s) { return s.waveDef().dmg || 1; }
 
   // ── 시한 폭탄: 다가오며 시계가 돈다. 다 되어 가면 돌진하고, 닿거나 시간이 다하면 터진다. 교란(EMP·태양풍)되면 시계가 멈춘다 ──
   P._logicBomb = function (e, d, ux, uy, tx, ty, sp, acc, dt) {
@@ -87,7 +87,7 @@
     if (a[4] * Math.cos(e.a) + a[5] * Math.sin(e.a) < Math.cos(M.arc)) return old.apply(this, a); // 옆이나 뒤에서 맞았다
     if (e.type === 'mitm_phantom' && u.kind === 'plasma') { p.life = 0; p.pierce = 0; this._ev({ t: 'fizzle', x: a[2], y: a[3] }); this._mirrorHeat(e, 1); return true; }
     k = Math.atan2(-a[3], -a[2]) + (this.rand() - 0.5) * M.spread;
-    p.ud = { side: 'foe', kind: e.mirror > 0 ? 'mirrorBoss' : 'mirror', dmg: M.dmg * waveDmg(this), crit: false };
+    p.ud = { side: 'foe', kind: e.mirror > 0 ? 'mirrorBoss' : 'mirror', dmg: Math.min(1e200, M.dmg * waveDmg(this)), crit: false };
     p.vx = Math.cos(k) * M.speed; p.vy = Math.sin(k) * M.speed; p.r = 9; p.mask = G.CORE; p.arcMask = G.BARRIER; p.pierce = 0; p.bounces = 0; p.life = 6; p.orb = false;
     if (!e.mirror) e.atkT = 0;
     e.glare = (e.glare || 0) + 1;
@@ -141,6 +141,7 @@
     s = this.rand() < 0.5 ? -1 : 1; b.x = b.px = s * (PG.C.WALL_X + 230); b.y = b.py = (this.rand() - 0.5) * 300;
     this.boss = e; e.a = Math.atan2(-b.y, -b.x); e.atk = null; e.wind = 0; e.next = Z.first; e.step = 0; e.steals = 0; e.orbit = s; e.bossT = 0; e.rage = 1; e.hold = 0; e.flareT = 0;
     e.bare = 0; e.isOpen = e.isFull = false; e.mirror = 0; e.ward = 0; e.what = '';
+    if (this.wave < 15 && PG.DIFFS && PG.DIFFS[this.diff]) e.variant = !!this.waveDef().bossVariant;
     this._ev({ t: 'bossSpawn', x: b.x, y: b.y, type: e.type });
     return e;
   });
@@ -161,7 +162,7 @@
   wrapOf('_stepBoss', function (old, a) { return a[0].type === 'zero_day_boss' ? this._stepZero.apply(this, a) : old.apply(this, a); });
   P._stepZero = function (e, d, ux, uy, gap, dt) {
     var b = e.b, ph = Z.phases[e.phase], sp = e.def.speed * e.slow, foe = Math.atan2(uy, ux), wind = this._zeroWind(e), k, r, open, full;
-    e.bossT += DT; e.rage = 1 + clamp((e.bossT - Z.rageAt) / Z.rageRamp, 0, 3);
+    e.bossT += DT; e.rage = 1 + clamp((e.bossT - (e.variant ? 55 : Z.rageAt)) / Z.rageRamp, 0, 3);
     if (e.bite > 0) e.bite -= dt;
     if (gap < 5 && e.bite <= 0) { this._coreHit(e.dmg * e.rage, -ux * this.core.r, -uy * this.core.r, e.type); b.vx = -ux * 300; b.vy = -uy * 300; e.bite = 1.2; }
     // 움직임: 거리를 두고 돈다. 예고하는 동안과 핵이 드러난 동안은 선다
@@ -175,7 +176,7 @@
     // 장갑 돌리기. 창과 거울은 앞을 코어로 돌려야 쓸 수 있다
     if (e.hold > 0) e.hold -= dt;
     if (e.atk === 'lance' || e.mirror > 0 || e.hold > 0) e.a = turn(e.a, foe, Z.face * dt);
-    else e.a = wrap(e.a + ph.spin * dt);
+    else e.a = wrap(e.a + ph.spin * dt * (e.variant ? 1.5 : 1));
     // 훔친 것은 시간이 지나면 사라진다. 태양풍과 EMP는 보호막을 끄고 거울을 멈춘다(js/orbit.js, js/weapons.js)
     if (e.bare > 0 && (e.bare -= DT) <= 0) { e.bare = 0; this._ev({ t: 'mirrorClose', x: b.x, y: b.y, id: e.id }); }
     if (e.mirror > 0 && (e.mirror -= DT) <= 0) { e.mirror = 0; this._ev({ t: 'mirrorClose', x: b.x, y: b.y, id: e.id }); }
@@ -204,7 +205,7 @@
     if (this._zeroWind(e)) return this.solar.t;
     if (e.atk === 'lance') return Math.max(0, e.wind) + Z.follow;
     var off = wrap(foe - e.a); if (Math.abs(off) > Math.PI / 2) off = wrap(off + Math.PI);
-    return Math.max(0, off + Z.gap) / Z.phases[e.phase].spin;
+    return Math.max(0, off + Z.gap) / (Z.phases[e.phase].spin * (e.variant ? 1.5 : 1));
   };
   P._wardOff = function (e) {
     var off = [], i, q;
@@ -213,12 +214,13 @@
   };
 
   P._zeroStrike = function (e, kind, foe) {
-    var b = e.b, L = Z.lance, i, j, a, r, q, list, wv = PG.WAVES[this.wave];
+    var b = e.b, L = Z.lance, i, j, a, r, q, list, wv = this.waveDef();
     if (kind === 'lance') {
+      if (this.wave === 14 && (this.diff === 'hard' || this.diff === 'extreme')) e.strikeDamage = 0;
       e.hold = Z.follow;
       for (i = 0; i < L.lines; i++) for (j = 0; j < L.n; j++) { // 태양풍이 불면 창도 바람에 휜다
         a = foe + (i - (L.lines - 1) / 2) * L.spread; r = b.r - j * L.gap;
-        this._ping(b.x + Math.cos(a) * r, b.y + Math.sin(a) * r, a, L.speed, L.dmg * e.rage, 'lance');
+        this._ping(b.x + Math.cos(a) * r, b.y + Math.sin(a) * r, a, L.speed, L.dmg * e.rage * this.bossShotScale(), 'lance');
       }
     } else if (kind === 'flare') { this.solar.t = 0; e.flareT = Z.flareGap; } // 다음 걸음에 js/orbit.js가 solarWarn부터 차례로 낸다
     else {
@@ -226,8 +228,8 @@
       if (e.what === 'shield') {
         list = this.enemies.filter(function (q) { return !q.dead && !q.def.boss && !q.def.block && q.type !== 'trojan' && hyp(q.b.x - b.x, q.b.y - b.y) - q.b.r < Z.shield.r; });
         list.sort(function (p, q) { return q.maxHp - p.maxHp || p.id - q.id; }); list.length = Math.min(list.length, Z.shield.max);
-        list.forEach(function (q) { q.shield = q.shieldMax = Math.max(q.shield, Z.shield.amount * (wv.hp || 1)); q.guard = e.id; });
-        e.shield = e.shieldMax = e.maxHp * Z.shield.self; e.guard = e.id; e.ward = Z.shield.dur; list.push(e);
+        list.forEach(function (q) { q.shield = q.shieldMax = Math.max(q.shield, Math.min(1e200, Z.shield.amount * (wv.hp || 1))); q.guard = e.id; });
+        e.shield = e.shieldMax = Math.min(1e200, e.maxHp * Z.shield.self); e.guard = e.id; e.ward = Z.shield.dur; list.push(e);
         this._ev({ t: 'shield', x: b.x, y: b.y, r: Z.shield.r, id: e.id, ids: list.map(function (q) { return q.id; }) });
       } else if (e.what === 'mirror') { e.mirror = Z.mirror.on; e.glare = 0; }
       else for (i = 0; i < Z.bomb.n && this.enemies.length < PG.LIMIT; i++) {
@@ -272,7 +274,7 @@
     { title: '웜 둥지',      hp: 227, dmg: 16, circle: 0.4, bonus: 220, groups: [
       { t: 0.1, type: 'spam_bot', n: 60, every: 0.02, pattern: 'cluster' }, { t: 0.5, type: 'spam_bot', n: 130, every: 0.3, pattern: 'ring' }, { t: 4, type: 'worm_hive', n: 2, every: 1, pattern: 'side' }, { t: 14, type: 'logic_bomb', n: 8, every: 0.3, pattern: 'ring' }, { t: 21, type: 'worm_hive', n: 2, every: 0.6, pattern: 'ring' }, { t: 24, type: 'mitm_phantom', n: 3, every: 0.5, pattern: 'side' }, { t: 42, type: 'mitm_phantom', n: 3, every: 0.5, pattern: 'ring' }, { t: 32, type: 'ddos_tank', n: 8, every: 0.3, pattern: 'side', elite: 'fast' }, { t: 40, type: 'spam_bot', n: 90, every: 0.02, pattern: 'cluster' },
       { t: 48, type: 'worm_hive', n: 2, every: 0.6, pattern: 'side' }, { t: 52, type: 'fork_bomb', n: 7, every: 0.3, pattern: 'side' }, { t: 60, type: 'crawler', n: 8, every: 0.3, pattern: 'side', elite: 'split' } ] },
-    { title: '제로데이', hp: 260, dmg: 21, bonus: 0, boss: 'zero_day_boss', groups: [
+    { title: '제로데이', hp: 260, dmg: 21, bossHp: 7500000, bossDmg: 4, bonus: 0, boss: 'zero_day_boss', groups: [
       { t: 0.5, type: 'spam_bot', n: 45, every: 0.04, pattern: 'cluster' }, { t: 12, type: 'zero_day_boss', n: 1, every: 0, pattern: 'side' }, { t: 14, type: 'spam_bot', n: 220, every: 0.4, pattern: 'ring', cap: 40 }, { t: 24, type: 'logic_bomb', n: 6, every: 7, pattern: 'ring', cap: 46 }, { t: 30, type: 'mitm_phantom', n: 5, every: 9, pattern: 'side', cap: 46 }, { t: 30, type: 'spam_bot', n: 45, every: 0.03, pattern: 'cluster' }, { t: 52, type: 'spam_bot', n: 45, every: 0.03, pattern: 'cluster' },
       { t: 44, type: 'crawler', n: 4, every: 6, pattern: 'side', cap: 46, elite: 'revive' }, { t: 74, type: 'spam_bot', n: 50, every: 0.03, pattern: 'cluster' } ] }
   ];

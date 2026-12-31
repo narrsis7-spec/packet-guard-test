@@ -371,6 +371,7 @@
     var ts = this.at.sheet('turret'), tw = B * (25 + level * 0.5) / ts.meta.radius, l = sim.turrets || [];
     for (i = 0; i < l.length; i++) {
       var o = l[i], fire = o.fireT < this.at.animLen('turret', 'fire'), rec = fx.recoil(o.fireT, 10, 0.042) * B;
+      R.disc(1, o.x, o.y, 22 * B, 0.12, 0.2, 0.26, 0.72);
       R.ring(2, o.x, o.y, (28 + level * 0.55) * B, 2.6, 0.25 + level * 0.08, 0.9, 1, 0.88, o.a + 0.8, o.a + TAU - 0.8);
       if (level) R.ring(2, o.x, o.y, (33 + level * 0.55) * B, 3, 1.5, 0.72, 0.18, 0.95, o.a + 0.8, o.a + 0.8 + 4.68 * level / (PG.POWER.length - 1));
       R.sprite(1, this.at.frame('turret', fire ? 'fire' : 'idle', fire ? o.fireT : t), o.x - Math.cos(o.a) * rec, o.y - Math.sin(o.a) * rec, o.a, tw, tw, 1, 1, 1, 1, 0, 1, 1, 1, 12);

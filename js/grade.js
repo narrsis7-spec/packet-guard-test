@@ -7,7 +7,7 @@
   PG.GRADE = {
     hp: 40, time: 25, combo: 15, repair: 20, repairPenalty: 1,
     thresholds: [
-      { time: [210, 330], combo: [100, 400] },
+      { time: [190, 310], combo: [100, 400] },
       { time: [205, 320], combo: [150, 480] },
       { time: [285, 350], combo: [150, 450] },
       { time: [285, 350], combo: [150, 450] }
@@ -17,7 +17,7 @@
       { wave5: 5, boss: 9, clear: 7 },
       { wave5: 7, boss: 11, clear: 9 },
       { wave5: 9, boss: 13, clear: 11 },
-      { wave5: 3, boss: 4, clear: 4 }
+      { wave5: 0, boss: 0, clear: 25 }
     ]
   };
   PG.scoreGrade = function (stage, values) {
@@ -45,7 +45,11 @@
       repair: { value: values.repair, score: Math.max(0, 20 - Math.max(0, values.repair - 2)), max: 20 }
     };
     var score = items.hp.score + items.time.score + items.combo.score + items.repair.score;
-    return { t: 'waveGrade', wave: sim.wave + 1, grade: PG.gradeForScore(score), score: score, items: items };
+    // 3·4웨이브는 상자가 쌓이면서 점수가 70~85점에 몰린다. 단 등급과 다른 경계를 쓴다.
+    var grade = PG.gradeForScore(score);
+    if (sim.wave === 2 || sim.wave === 3)
+      grade = score >= 83 ? 'S' : score >= 78 ? 'A' : score >= 50 ? 'B' : 'C';
+    return { t: 'waveGrade', wave: sim.wave + 1, grade: grade, score: score, items: items };
   };
   PG.legacyGrade = function (stage) {
     var items = {};
@@ -53,15 +57,19 @@
     return { stage: stage, grade: 'B', score: null, items: items, reason: '이전 버전에서 이어한 판' };
   };
   if (PG.Sim) PG.Sim.prototype.rewardPreview = function (wave) {
-    var self = this, bonusStage = Math.min(4, wave / PG.STAGE_LEN), reward = PG.GRADE.rewards[bonusStage - 1];
-    var earned = wave <= (PG.MAIN_WAVES || 15) || wave > this.bossBest;
-    var fixed = this._rewardAmount(wave, 'wave5');
-    for (var n = this.wave + 2; n <= wave; n++) fixed += this._rewardAmount(n, 'record');
+    var self = this, bonusStage = Math.min(4, wave / PG.STAGE_LEN);
+    var chipFactor = 1 + this.hwEffect('chip'), fixed = Math.round(this._rewardAmount(wave, 'wave5') * chipFactor);
+    for (var n = this.wave + 2; n <= wave; n++) fixed += Math.round(this._rewardAmount(n, 'record') * chipFactor);
     var out = {};
     ['C', 'B', 'A', 'S'].forEach(function (grade) {
       var mul = PG.GRADE.multiplier[grade];
-      out[grade] = fixed + (earned ? Math.round(reward.boss * mul) + Math.round(reward.clear * mul) : 0) +
-        (grade === 'S' && !self._firstS[bonusStage] ? 10 : 0);
+      if (wave <= 15 && self.diff !== 'endless') {
+        var factor = self._diffFactor('clear'), key = (self.diff || 'easy') + ':' + bonusStage;
+        out[grade] = Math.round((Math.round((20 + wave * 2) * mul * factor) + (!self._firstClear[key] ? Math.round(20 * factor) : 0) + (grade === 'S' && !(self.diff === 'easy' && self._firstS[bonusStage]) && !self._firstS[key] ? Math.round(10 * factor) : 0)) * (1 + self.hwEffect('chip')));
+        return;
+      }
+      var first = grade === 'S' && !self._firstS[self.firstSKey(wave)] ? 10 : 0;
+      out[grade] = fixed + Math.round((self.endlessClear(wave, mul) + first) * chipFactor);
     });
     return out;
   };

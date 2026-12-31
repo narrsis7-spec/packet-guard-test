@@ -21,7 +21,7 @@
   .pg-hud::before { left: 0; right: 0; top: 0; border-bottom: .02rem solid var(--s7); }
   /* 카드·갈림길·일시정지에서는 HUD를 감춘다. visibility로 감추면 싸움이 시작될 때 HUD를 한꺼번에 다시 칠해 끊긴다(휴대폰 크기 31~48ms). 그래서 칠한 채로 투명하게 두고, 눌리지 않게 하고 초점을 받는 것(패치, 음소거)만 숨긴다. 배속·일시정지는 이때 꺼져 있어 초점을 받지 않는다. 이 둘까지 visibility로 숨기면 다시 끊긴다 */
   :is(.pg-hud, .pg-ctl) { will-change: opacity; }
-  &:is([data-screen=cards], [data-screen=choice], [data-screen=pause]) :is(.pg-hud, .pg-ctl) { opacity: .001; &, & * { pointer-events: none !important; } :is(.pt, .ctl[data-act=mute]) { visibility: hidden; } }
+  &:is([data-screen=cards], [data-screen=chest], [data-screen=choice], [data-screen=pause]) :is(.pg-hud, .pg-ctl) { opacity: .001; &, & * { pointer-events: none !important; } :is(.pt, .ctl[data-act=mute]) { visibility: hidden; } }
   .pg-ctl { right: calc(var(--sr) + .1rem); top: calc(var(--st) + .05rem); gap: .06rem; }
   .ctl { width: var(--ct); height: var(--ct); } .ctl[data-act=debug] { display: none; }
   .ctl small { font-size: max(.14rem, 12px); letter-spacing: -.02em; }
@@ -46,7 +46,7 @@
   .pcb { inset: 0 0 .16rem; } .pcb::before { background: #1E2122; } .pins { height: .16rem; } .card .fx { inset: 0 0 .16rem; }
   .c-ic::before, .c-ic::after { display: none; } .c-d { font-size: max(.215rem, 14px); line-height: 1.34; } .c-s { font-size: max(.19rem, 12px); } .card strong { font-size: .29rem; } .c-top { font-size: max(.17rem, 12px); }
   .rs { padding: .07rem 0; font-size: max(.2rem, 12px); } .rs b { font-size: .32rem; } .rs dd { font-size: .24rem; }
-  .r-l p { font-size: max(.2rem, 12px); } .r-l .worst { margin: 0 0 .14rem; font-size: max(.21rem, 12px); } .worst b { font-size: .25rem; } .worst i { font-size: max(.18rem, 12px); margin-top: .02rem; }
+  .r-l p { font-size: max(.2rem, 12px); } .r-l .worst { margin: .06rem 0 .14rem; font-size: max(.21rem, 12px); } .worst b { font-size: .25rem; } .worst i { font-size: max(.18rem, 12px); margin-top: .02rem; }
   .r-pt { padding-top: .1rem; } .r-pt .lab { font-size: max(.2rem, 12px); }
   .r-gold { padding: .1rem .2rem; margin: 0 0 .06rem; } .r-gold div { margin: .02rem 0; } .r-gold .gi { width: .42rem; height: .42rem; } .r-gold div b { font-size: .58rem; } .r-gold .lab b { font-size: max(.2rem, 12px); }
   .won .r-l, .won .r-r { padding: .12rem .2rem; } .r-h h1 { font-size: .7rem; } .r-h p { font-size: max(.2rem, 12px); margin: 0; } .first { font-size: max(.22rem, 12px); margin: .04rem 0; padding: .03rem .24rem; }

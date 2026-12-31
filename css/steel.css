@@ -214,13 +214,11 @@
 .drop-rates [data-grade=rare] { color: #9fdfff; border-color: #5c9fc4; }
 .drop-rates [data-grade=epic] { color: #dfb9ff; border-color: #a87cce; }
 .drop-rates [data-grade=legend] { color: #ffdf8d; border-color: #c69b43; }
-.pg-ui .vaccine-panel { position: absolute; right: .3rem; bottom: 1.45rem; z-index: 2; display: flex; gap: .08rem; opacity: .7; pointer-events: auto; }
-.pg-ui .vaccine-panel.boss { opacity: 1; }
-.pg-ui .vaccine-panel button { position: relative; display: grid; place-items: center; min-width: 64px; min-height: 44px; padding: 3px 8px; color: #fff2db; --face: #34383a; --ln: #78817a; font-size: max(12px,.16rem); }
+.pg-ui .vaccine-panel { position: absolute; right: .3rem; bottom: 1.45rem; z-index: 2; display: flex; gap: .08rem; pointer-events: none; }
+.pg-ui .vaccine-panel .vaccine-use { position: relative; display: flex; align-items: center; min-width: 64px; min-height: 44px; padding: 3px 8px; color: #fff2db; --face: #34383a; --ln: #78817a; font-size: max(12px,.16rem); pointer-events: none; }
 .pg-ui[data-lay=wide] .vaccine-panel .vaccine-use { width: 2.1rem; min-width: 125px; height: .84rem; padding-right: 26px; }
-.pg-ui .vaccine-panel.boss button { --face: #493b1d; --ln: #ffc459; }
-.vaccine-panel button:disabled { opacity: .55; }
-.vaccine-panel kbd { position: absolute; right: 3px; top: 3px; }
+.pg-ui .vaccine-panel .ic img { width: 100%; height: 100%; object-fit: contain; }
+.pg-ui .vaccine-message { position: absolute; right: 0; bottom: 100%; padding: 4px 7px; background: #151c1e; border: 1px solid #72d6db; color: white; font-size: max(12px,.17rem); white-space: nowrap; }
 .arm-icon { position: relative; display: block; }
 .debuff-ring { position: absolute; inset: -3px; border-radius: 50%; background: conic-gradient(#ff6b52 calc(var(--left) * 1turn), transparent 0); mask: radial-gradient(transparent 55%, #000 60%); pointer-events: none; }
 .reroll { display: flex; align-items: center; justify-content: center; gap: .2rem; position: absolute; left: 0; right: 0; bottom: 1.48rem; font-size: max(.21rem,13px); }
@@ -248,9 +246,8 @@
   .main-trade .trade-cost { grid-area: 2 / 2; }
   .recipes ul { grid-template-columns: 1fr; }
   .vaccine-panel { right: .14rem; bottom: calc(var(--pan) + .06rem); }
-  .pg-hud.lift .vaccine-panel { bottom: calc(var(--pan) + .4rem); }
   .ocs { bottom: calc(var(--sb) + var(--pt) + .18rem + 50px); }
-  .b-pt { max-width: calc(100% - 2.52rem); }
+  .b-pt { max-width: calc(100% - max(3.5rem, 204px)); } /* 골드와 주포 단추 앞에서 멈추고 옆으로 넘긴다 */
   .deck { top: calc(var(--st) + 2.72rem); gap: .09rem; }
   .card { height: min(3.1rem, calc((100vh - var(--st) - var(--sb) - 3.05rem - 50px) / 3)); }
   .s-cards:has(.drop-rates) .deck { top: calc(var(--st) + 3.15rem); }
@@ -266,7 +263,6 @@
   .main-trade .trade-detail { grid-area: 2 / 1 / 2 / 3; white-space: nowrap; }
   .main-trade .trade-cost { grid-area: 3 / 1 / 3 / 3; }
   .vaccine-panel { right: calc(var(--sr) + var(--cw) + .1rem); bottom: calc(var(--sb) + .08rem); }
-  .pg-hud.lift .vaccine-panel { bottom: calc(var(--sb) + .42rem); }
   .c-h { top: calc(var(--st) + .11rem); }
   .c-combo { font-size: max(.17rem, 12px); }
   .c-partner-name { display: none; }
@@ -292,7 +288,7 @@
 .pg-ui[data-lay=land] .s-result.lost .rs { padding: .035rem 0; } /* 낮은 가로: 장비 그림 한 줄(44px)이 들어갈 자리 */
 .pg-ui[data-lay=land] .r-h { padding-inline: calc(50% - 1.5rem); word-break: keep-all; text-wrap: balance; } /* 낮은 가로의 이긴 화면: 가운데 글이 양쪽 판에 닿지 않게 두 줄로 */
 /* 누르는 동안의 표시. 크기를 바꾸면 가장자리 클릭이 사라지므로 밝기만 낮춘다 */
-.pg-ui :is(.trade, .vaccine-panel button, .card, .ch-b, .choice-grade):enabled:active { filter: brightness(.78); }
+.pg-ui :is(.trade, .card, .ch-b, .choice-grade):enabled:active { filter: brightness(.78); }
 /* 세로 첫 화면: 옆에 「무기 조합」이 있어 좁으므로 안내를 제목 아래 한 줄로 둔다 */
 .pg-ui[data-lay=port] .title-actions .btn:first-child { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; }
 /* 낮은 가로의 등급창: 첫 S 보너스까지 굴리지 않고 보인다 */
@@ -337,14 +333,14 @@
 .pg-ui .gun-level { pointer-events: auto; min-height: 44px; background: transparent; border: 0; cursor: pointer; }
 .pg-ui .vaccine-panel { position: relative; inset: auto; width: auto; opacity: 1; }
 .pg-ui .vaccine-panel .vaccine-use { width: 100%; min-width: 0; height: 100%; }
-.pg-ui .vaccine-panel.dim { opacity: .5; }
+.pg-ui .vaccine-panel.dim .vaccine-use { opacity: .5; }
 .pg-ui .heat.auto-cooling .lab::after { content: ' · 자동 냉각'; color: #aee5ea; }
 .pg-ui .auto-main .btn { min-width: 54px; min-height: 44px; margin: 4px; }
 .pg-ui .auto-main [aria-pressed=true] { --ln: #ffc459; color: #ffc459; }
 .pg-ui .reroll { flex-wrap: wrap; }
 
 .pg-ui[data-lay] .vaccine-panel { position: relative; inset: auto; width: auto; }
-.pg-ui[data-lay=wide] .vaccine-panel .vaccine-use { width: 100%; min-width: 0; padding-right: 26px; }
+.pg-ui[data-lay=wide] .vaccine-panel .vaccine-use { width: 100%; min-width: 0; }
 .pg-ui[data-lay=land] .vaccine-panel .vaccine-use { min-width: 44px; }
 
 .pg-ui .s-choice .choice-grade { border: 0; background: none; cursor: default; }
@@ -364,12 +360,12 @@
 .pg-ui .s-choice .choice-grade .grade-stamp { width: 200px; height: 200px; min-width: 200px; min-height: 200px; font-size: 132px; }
 .pg-ui[data-lay=land] .s-choice .choice-grade .grade-stamp { width: 100px; height: 100px; min-width: 100px; min-height: 100px; font-size: 66px; }
 .pg-ui .s-choice .ch-b { align-items: center; text-align: center; }
-.pg-ui .gun-level { min-width: 44px; padding: 0 5px; border: 1px solid #719b9e; border-radius: 4px; }
+.pg-ui .gun-level { min-width: 44px; padding: 0 5px; border: 1px solid #719b9e; border-radius: 4px; transform-origin: left; }
 .pg-ui[data-lay=port] .reroll .trade strong { white-space: normal; line-height: 1.15; }
 .pg-ui .s-choice .choice-grade[data-grade=S] { --grade-color: #ffe48a; }
 .pg-ui .s-choice .choice-grade[data-grade=C] { --grade-color: #f2eee4; }
-.pg-ui .vaccine-panel button { display: flex; }
  .pg-ui[data-lay=port] .t-gold { display: flex; gap: 4px; }
+.pg-ui[data-lay=port] .gun-level { width: max(1.5rem, 88px); white-space: normal; word-break: keep-all; line-height: 1.1; }
 .pg-ui[data-lay=land] .gun-level { position: absolute; top: calc(var(--ct) + 1.05rem); left: 0; width: calc(var(--cw) - .2rem); white-space: normal; line-height: 1.1; }
 
 .pg-ui[data-lay=port] .reroll .extra-cost { display: block; }
@@ -381,3 +377,21 @@
 .pg-ui[data-lay=port] .reroll > span { display: block; position: absolute; right: 5px; bottom: 100%; font-size: 12px; line-height: 1; }
 .pg-ui .oc[data-oc=repair].now .tx small { visibility: visible; }
 .pg-ui .oc[data-oc=repair].now .nowt { top: 3px; right: 3px; left: auto; bottom: auto; translate: none; }
+
+/* 전투 단추가 다섯일 때(자동으로 켜 둔 것이 없을 때)만. 넷일 때의 자리는 그대로다 */
+.pg-ui[data-lay=wide] .ocs:not(:has(> .oc[hidden])) {
+  grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .06rem;
+  .oc-b { gap: .08rem; padding-left: .07rem; padding-right: .04rem; } .sw { width: max(.46rem, 30px); height: max(.46rem, 28px); }
+}
+.pg-ui[data-lay=port] .ocs:not(:has(> .oc[hidden])) {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  .oc { grid-column: span 2; } .oc:nth-child(n+4) { grid-column: span 3; } .oc-b { gap: .06rem; }
+}
+.pg-ui[data-lay=land] .ocs:not(:has(> .oc[hidden])) {
+  .oc { --ob: 1.16rem; } .sw { height: .4rem; } .sw .ic { inset: 1px 2px 3px; padding: 1px; }
+  .oc[data-oc=cooling] { bottom: calc(var(--sb) + 2 * var(--ob) + .3rem); }
+}
+.pg-ui[data-lay=land] .pg-bot:not(:has(.oc[hidden])) .b-pt .pts { max-height: max(.57rem, 44px); } /* 오른쪽이 세 단추라 패치는 한 줄만 보이고 나머지는 밀어서 본다 */
+
+.pg-ui .vaccine-message.detonation { position: fixed; left: 50%; top: calc(50% - 110px); right: auto; bottom: auto; transform: translateX(-50%); z-index: 20; font-size: max(16px, .24rem); }
+.pg-ui[data-lay=land] .ocs:not(:has(> .oc[hidden])) .vaccine-panel { left: calc(var(--sl) + .08rem); right: auto; bottom: calc(var(--sb) + 2 * var(--ob) + .3rem); }

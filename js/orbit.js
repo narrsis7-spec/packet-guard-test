@@ -12,8 +12,14 @@
   function pushed(e) { var b = e.b; return b.vx * b.x + b.vy * b.y > 0 && hyp(b.vx, b.vy) > e.def.speed * 1.2; }
 
   // 웨이브마다 _setRule이 부른다. 파편의 물리와 태양풍의 때를 새로 건다
+  var weakSolar = Object.assign({}, PG.STAGES[2].solar, { every: 22, body: 85, shot: 130, debris: 120, weak: 0.8 });
+  P.solarRule = function () {
+    if (this.rule.solar) return this.rule.solar;
+    if (!this.plain && this.diff === 'extreme' && this.wave < 10)
+      return weakSolar;
+  };
   P._orbitRule = function () {
-    var O = this.rule.orbit, S = this.rule.solar, D = this.world.debris, self = this;
+    var O = this.rule.orbit, S = this.solarRule(), D = this.world.debris, self = this;
     if (!this._debris0) { this._debris0 = {}; DEBRIS.forEach(function (k) { self._debris0[k] = D[k]; }); }
     DEBRIS.forEach(function (k) { D[k] = O && O.debris[k] !== undefined ? O.debris[k] : self._debris0[k]; });
     if (this.solar && this.solar.phase === 'blow') this._solarEnd();
@@ -50,6 +56,7 @@
   P._stepOrbit = function () {
     var O = this.rule.orbit, i, e, b, p, l;
     this._stepSolar();
+    if (!O) { if (this.solar.k > 0) this._blow(); return; }
     for (i = 0; i < this.enemies.length; i++) {
       e = this.enemies[i]; b = e.b;
       if (!free(e) || !b.inside) continue;
@@ -83,12 +90,12 @@
   };
   function info(t, w, left, S) { return { t: t, a: w.a, x: w.x, y: w.y, left: left, dur: S.dur, power: w.power }; }
   P._solarEnd = function () {
-    var w = this.solar, S = this.rule.solar || PG.STAGES[2].solar;
+    var w = this.solar, S = this.solarRule() || PG.STAGES[2].solar;
     w.phase = 'idle'; w.t = S.every; w.k = 0; w.weak = false;
     this._ev(info('solarEnd', w, 0, S));
   };
   P._stepSolar = function () {
-    var w = this.solar, S = this.rule.solar, i, e;
+    var w = this.solar, S = this.solarRule(), i, e;
     if (this.outroT > 0 || this.clearT > 0) { if (w.phase !== 'idle') this._solarEnd(); return; } // 웨이브가 끝났으면 예고도 거둔다
     w.t -= DT;
     if (w.phase === 'idle') {
@@ -114,7 +121,7 @@
   };
   // 한쪽으로 민다. 몸은 넓고 가벼울수록 잘 밀린다
   P._blow = function () {
-    var w = this.solar, S = this.rule.solar, k = w.k * w.power, i, e, b, f, l, p, D = this.world.debris;
+    var w = this.solar, S = this.solarRule(), k = w.k * w.power, i, e, b, f, l, p, D = this.world.debris;
     for (i = 0; i < this.enemies.length; i++) {
       e = this.enemies[i]; b = e.b; if (!free(e) || !b.inside) continue;
       f = S.body * k * Math.min(1, b.r * b.r / 400 / b.m) * b.m;
@@ -128,7 +135,7 @@
     var w = this.solar, e = w && w.k > 0 ? this._byId(a[5]) : null, d, T;
     if (!e) return old.apply(this, a);
     d = Math.max(1, hyp(e.b.x - a[0], e.b.y - a[1])); T = d / PG.CORE.shotSpeed;
-    d = (w.y * Math.cos(a[2]) - w.x * Math.sin(a[2])) * this.rule.solar.shot * w.k * w.power * 0.5 * T * T / d;
+    d = (w.y * Math.cos(a[2]) - w.x * Math.sin(a[2])) * this.solarRule().shot * w.k * w.power * 0.5 * T * T / d;
     return old.call(this, a[0], a[1], a[2] - Math.asin(clamp(d, -0.5, 0.5)), a[3], a[4], a[5], a[6]);
   });
   // 바람이 부는 동안 트로이 목마는 보호막을 나눠 주지 못한다
@@ -137,7 +144,7 @@
     a[0].cast = false; a[0].aura = 0.5 + a[8]; return old.apply(this, a);
   });
   // 우리 무기도 바람이 닿은 처음 잠깐은 느려진다(포탑·드론·무기 모두)
-  wrapOf('_rateMul', function (old, a) { var r = old.apply(this, a); return this.solar && this.solar.weak ? r * this.rule.solar.weak : r; });
+  wrapOf('_rateMul', function (old, a) { var r = old.apply(this, a); return this.solar && this.solar.weak ? r * this.solarRule().weak : r; });
 
   if (typeof module !== 'undefined' && module.exports) module.exports = PG;
 })(globalThis.PG = globalThis.PG || {});

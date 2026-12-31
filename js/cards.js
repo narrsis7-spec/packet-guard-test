@@ -51,7 +51,26 @@
     return [plan(1), plan(2)];
   };
   P._tierWeight = function (c, favor) { return this._cardWeight(c) * (favor && this._mates(c) ? PG.MATE_WEIGHT : 1); };
+  // 상자에서 확정 카드(합체·진화, 짝 촉매 하나)를 빼고 무작위로 뽑는 칸의 평균 등급 확률. 그런 칸이 없으면 null. 난수를 쓰지 않는다
+  P._chestRates = function () {
+    var self = this, pool = this._chestPool(), left = 3 - Math.min(3, this._combinations().length), out = { common: 0, rare: 0, epic: 0, legend: 0 };
+    var paired = left ? pool.filter(function (c) { return c.paired; }) : [], sum = 0, count = tiers.map(function (t) { return pool.filter(function (c) { return c.tier === t; }).length; });
+    if (paired.length) left--;
+    left = Math.min(left, pool.length - (paired.length ? 1 : 0));
+    if (!left) return null;
+    function visit(count, n, chance) { // 등급마다 남은 장수만 알면 된다
+      if (!n) return;
+      var rates = self._dropRates(tiers.filter(function (t, i) { return count[i] > 0; }).map(function (t) { return { tier: t }; }));
+      tiers.forEach(function (t, i) { if (rates[t]) { out[t] += chance * rates[t] / left; visit(less(count, i), n - 1, chance * rates[t] / 100); } });
+    }
+    function less(count, i) { var c = count.slice(); c[i]--; return c; }
+    paired.forEach(function (c) { sum += self._cardWeight(c); });
+    if (!paired.length) visit(count, left, 1);
+    else paired.forEach(function (c) { visit(less(count, tiers.indexOf(c.tier)), left, self._cardWeight(c) / sum); });
+    return out;
+  };
   P.dropRate = function () {
+    if (this.state === 'chest') return this._chestRates(); // 상자는 카드와 뽑는 곳이 다르다
     var self = this, totals = { common: 0, rare: 0, epic: 0, legend: 0 }, plans = this._dropPlans();
     function visit(pool, left, chance, sum, favor) {
       if (!left || !pool.length) { for (var t in totals) totals[t] += chance * sum[t]; return; }
@@ -83,20 +102,21 @@
   // ── 탄이 맞을 때 ──
   P._cardHit = function (p, e, x, y, crit) {
     var u = p.ud, h = this.has, i, a, sp, q;
+    if (u.ember) this._ember(u, x, y);
     if (u.kind !== 'packet' && u.kind !== 'rail' && u.kind !== 'drone') return;
-    if (h.cryo_loop && !e.dead) this._chill(e, N.cryoLoop.chill);
+    if (h.cryo_loop && !e.dead) this._chill(e, N.cryoLoop.chill * this._catMul('cryo_loop'));
     if (u.kind === 'drone') return;
     if (h.cryo_line && crit) { for (i = 0; i < this.enemies.length; i++) { q = this.enemies[i]; if (!q.dead && !q.hidden && hyp(q.b.x - x, q.b.y - y) < 80 + q.b.r) this._chill(q, 35); } this._ev({ t: 'cryoLine', x: x, y: y, r: 80 }); }
     if (h.exploit_scan && !e.dead && (e.scan = (e.scan || 0) + 1) >= N.exploit.hits) {
       e.scan = 0; this._ev({ t: 'exploit', x: e.b.x, y: e.b.y, r: e.b.r, id: e.id });
       this._hurt(e, this.damage() * N.exploit.mul, { x: x, y: y, crit: true, kind: 'exploit', src: 'exploit_scan' });
     }
-    if (h.plasma_turret && ++this.plasmaN >= N.plasmaTurret.every) { this.plasmaN = 0; this._field('burn', x, y, N.plasmaTurret, this.damage() * N.plasmaTurret.dmg, false, false, 'plasma_turret'); }
+    if (h.plasma_turret && ++this.plasmaN >= N.plasmaTurret.every) { this.plasmaN = 0; this._field('burn', x, y, N.plasmaTurret, this.damage() * N.plasmaTurret.dmg * this._catMul('plasma_turret'), false, false, 'plasma_turret'); }
     if (h.packet_split && !u.split) {
       a = Math.atan2(p.vy, p.vx); sp = PG.CORE.shotSpeed;
       for (i = -1; i < 2; i += 2) {
         q = this.world.addShot({ x: x, y: y, vx: Math.cos(a + i * N.split.fan) * sp, vy: Math.sin(a + i * N.split.fan) * sp, r: 5, mask: p.mask, arcMask: 0, pierce: 0, bounces: h.ricochet ? 1 : 0, life: N.split.life,
-          ud: { side: 'ally', kind: u.kind, dmg: u.dmg * N.split.dmg, crit: false, tid: 0, split: true, src: 'packet_split' } });
+          ud: { side: 'ally', kind: u.kind, dmg: u.dmg * N.split.dmg * this._catMul('packet_split'), crit: false, tid: 0, split: true, src: 'packet_split' } });
         q.hitIds.push(e.b.id);
       }
     }
@@ -107,6 +127,10 @@
     for (i = 0; i < this.enemies.length; i++) { e = this.enemies[i]; if (e.dead || e.hidden || p.hitIds.indexOf(e.b.id) >= 0) continue; d = hyp(e.b.x - p.x, e.b.y - p.y); if (d < bd) { bd = d; best = e; } }
     if (!best || !bd) return;
     p.vx = (best.b.x - p.x) / bd * sp; p.vy = (best.b.y - p.y) / bd * sp; p.ud.dmg *= N.ricochet.dmg;
+    if (!p.ud.ricochetBoosted) {
+      p.ud.dmg *= this._catMul('ricochet');
+      p.ud.ricochetBoosted = true;
+    }
   };
 
   // ── 처치할 때 ──
@@ -116,7 +140,7 @@
     if (this.outroT > 0) return;
     if (h.shockwave && ++this.waveN >= N.shock.every) {
       this.waveN = 0; this._ev({ t: 'shock', x: x, y: y, r: N.shock.r });
-      this._blasts.push({ x: x, y: y, r: N.shock.r, dmg: this.damage() * N.shock.dmg, push: N.shock.push, kind: 'shock', skip: e, src: 'shockwave' });
+      this._blasts.push({ x: x, y: y, r: N.shock.r, dmg: this.damage() * N.shock.dmg * this._catMul('shockwave'), push: N.shock.push, kind: 'shock', skip: e, src: 'shockwave' });
     }
     if (h.nano_repair && ++this.nanoN >= N.nano.every) { this.nanoN = 0; if (this.core.hp < this.core.maxHp) this._heal(this.core.maxHp * N.nano.heal, 'nano'); }
     if (h.arc_storm && e.killBy === 'zap' && this.time >= this.forkT) { this.forkT = this.time + N.arcStorm.gap; this._forks.push({ x: x, y: y }); }
