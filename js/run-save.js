@@ -55,15 +55,17 @@
   PG.Sim.restore = function (o) {
     if (!o || o.v !== VERSION || !Number.isInteger(o.rng)) throw Error('판 저장 형식');
     var data = decode(o.rows), world = data.world, c = o.contacts;
-    if (!Number.isInteger(data.wave) || !PG.waveDef(data.diff, data.wave) || !['fight', 'cards', 'choice', 'chest', 'between', 'won', 'lost'].includes(data.state) ||
+    if (!Object.hasOwn(data, 'mainWaves')) data.mainWaves = data.diff === 'endless' || data.wave >= 15 || data.wave === 14 && data.state === 'choice' ? 15 : PG.MAIN_WAVES;
+    if (!Number.isInteger(data.wave) || !PG.waveDef(data.diff, data.wave, data.mainWaves) || !['fight', 'cards', 'choice', 'chest', 'between', 'won', 'lost'].includes(data.state) ||
         data.core.b.ud !== data.core || !world.bodies.includes(data.core.b) ||
         (data.state === 'cards' && !data.offer.length) || (data.state === 'choice' && !data.choice)) throw Error('깨진 판');
     // 생성자가 이 sim을 바라보는 물리 콜백과 단별 중력, 정의, 작업 배열을 준비한다.
-    var s = new PG.Sim({ wave: data.wave, diff: data.diff, plain: data.plain }), w = s.world;
+    var s = new PG.Sim({ wave: data.wave, diff: data.diff, plain: data.plain, mainWaves: data.mainWaves }), w = s.world;
     if (!Object.hasOwn(data, 'runId')) { data.runId = 'legacy:' + (data.signatureRun || (data.seed + ':legacy')); data.legacyHardware = true; data.hw = {}; data.diff = 'easy'; }
-    if (!Object.hasOwn(data, 'mainCleared')) data.mainCleared = data.diff !== 'endless' && data.clears >= 3;
+    data.mainCleared = data.diff !== 'endless' && (data.wave >= data.mainWaves || data.clears * PG.STAGE_LEN >= data.mainWaves);
     if (!Object.hasOwn(data, 'endlessBossBest')) data.endlessBossBest = data.bossBest;
-    if (!Object.hasOwn(data, 'auto')) data.auto = { cooling: true, rapid: false, firewall: false, repair: false, chest: false };
+    if (!Object.hasOwn(data, 'auto')) data.auto = { cooling: true, rapid: false, firewall: false, repair: false };
+    delete data.auto.chest;
     if (!Object.hasOwn(data, '_hardwareRevivesUsed')) data._hardwareRevivesUsed = 0;
     if (!Object.hasOwn(data, '_freeRerolls')) { data._freeRerolls = 0; data._freeRerollsUsed = 0; }
     if (!Object.hasOwn(data, '_freeRerollsGranted')) data._freeRerollsGranted = data._freeRerolls + data._freeRerollsUsed;
@@ -77,12 +79,22 @@
     if (patch.gained == null) patch.gained = 0;
     if (patch.used == null) patch.used = 0;
     if (patch.reasons == null) patch.reasons = {};
-    if (patch.supplyWave == null) patch.supplyWave = -1;
+    if (patch.pending == null) {
+      patch.pending = 0;
+      patch.cooldownUntil = Math.min(patch.cooldownUntil, data.time + 1);
+      patch.gained = Math.max(patch.gained, patch.count + patch.used);
+    }
+    delete patch.supplyWave;
     delete patch.bought; delete patch.grantWave; delete patch.captureLeft;
     if (!Object.hasOwn(data, '_firstClear')) { data._firstClear = {}; data._earnedFirstClear = {}; data._firstRun = false; data._stageKills = data.kills || 0; }
+    if (!Object.hasOwn(data, 'current')) data.current = s.current;
     if (!Object.hasOwn(data, 'bonuses')) data.bonuses = [];
     if (!Object.hasOwn(data, 'declined')) data.declined = [];
     if (!Object.hasOwn(data, 'drops')) data.drops = PG.Drops.start(data.time, data.kills);
+    if (!data.drops.queue) data.drops.queue = [];
+    if (data.drops.queued == null) data.drops.queued = data.drops.queue.length;
+    if (data.boxAt == null) data.boxAt = data.state === 'chest' ? 1 : 0;
+    if (data.boxReturn == null) data.boxReturn = data.state === 'chest' ? 'fight' : null;
     if (data.drops.clock == null) data.drops.clock = data.time;
     if (data.drops.opened == null) data.drops.opened = data.state === 'chest';
     if (data.drops.left == null) data.drops.left = 0;
@@ -109,9 +121,12 @@
       firewall.recharge = Math.min(firewall.cdMax, Math.max(0, firewall.cd));
       firewall.cd = 0;
     }
-    if (!Object.hasOwn(data, '_waveGradeTrack')) data._waveGradeTrack = { combo: data.combo || 0, repairs: 0 };
+    if (!data._waveGradeTrack || !Number.isFinite(data._waveGradeTrack.taken)) data._waveGradeTrack = { taken: 0 };
+    if (!data.waveCredit) data.waveCredit = { wave: 0, total: 0 };
+    if (!data.lastWaveGrade) data.lastWaveGrade = null;
     if (!Object.hasOwn(data, 'biteImmune')) data.biteImmune = 0;
     if (!Object.hasOwn(data, '_bitePending')) data._bitePending = null;
+    if (data.autoMain && data.autoMain.reserve === 100 && !Object.hasOwn(o.rows[0], 'waveCredit')) data.autoMain.reserve = 0;
     if (!Object.hasOwn(data, 'autoMain')) data.autoMain = { on: false, reserve: 0 };
     if (!Object.hasOwn(data, 'baseMaxHp')) data.baseMaxHp = data.core.maxHp;
     if (!Object.hasOwn(data, 'chestWard')) data.chestWard = 0;
@@ -124,13 +139,18 @@
     delete data.world;
     Object.assign(s, data);
     if (!data.signatureRun) s.signatureRun = data.seed + ':legacy';
-    if (!data._gradeTrack) {
-      s._gradeTrack = { start: data.time - data.waveTime, combo: data.combo || 0, repairs: 0, legacy: true };
+    if (!data._gradeTrack || !Array.isArray(data._gradeTrack.waves)) {
+      s._gradeTrack = { waves: [], legacy: true };
       if (!data._gradeReport && (data.outroT > 0 || data.state === 'choice')) {
         s._gradeReport = PG.legacyGrade(Math.min(4, Math.floor(s.wave / PG.STAGE_LEN) + 1));
         s._gradeReport.multiplier = 1; s._gradeReport.firstS = false;
         s._gradeReport.chips = { boss: null, clear: data.outroT > 0 ? s._rewardAmount(s.wave + 1, 'clear') : null, firstS: 0 };
       }
+    }
+    if (s._gradeReport && s._gradeReport.waves && s._gradeReport.waves.length && s._gradeReport.waves.length < PG.STAGE_LEN) {
+      s._gradeReport.grade = PG.scoreGrade(s._gradeReport.stage, s._gradeReport.waves).grade;
+      if (s._gradeHistory && s._gradeHistory.length) s._gradeHistory[s._gradeHistory.length - 1].grade = s._gradeReport.grade;
+      if (s.drops.grade) s.drops.grade.grade = s._gradeReport.grade;
     }
     if (!s._gradeReport && data.state === 'choice') {
       s._gradeReport = PG.legacyGrade(Math.min(4, Math.floor(s.wave / PG.STAGE_LEN) + 1));
@@ -285,7 +305,9 @@
     peek: function () {
       var r = read(); if (!r) return null;
       var s = r.sim;
-      return { wave: s.wave + 1, diff: s.diff, stage: PG.STAGES.indexOf(s.rule) + 1, gold: Math.floor(s.gold), chips: s.chips || 0, at: r.at };
+      var info = { wave: s.wave + 1, diff: s.diff, stage: PG.STAGES.indexOf(s.rule) + 1, gold: Math.floor(s.gold), chips: s.chips || 0, at: r.at };
+      if (s.mainWaves != null) info.mainWaves = s.mainWaves;
+      return info;
     },
     load: function () {
       var r = read(); if (!r) return null;

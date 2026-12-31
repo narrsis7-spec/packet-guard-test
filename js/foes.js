@@ -31,7 +31,7 @@
   // ── 포크 폭탄: 조각이 둘레를 돌며 탄을 대신 맞는다. 부서지면 남은 조각이 흩어졌다가 달려든다 ──
   P._shards = function (e, n) {
     var i, a, s, d = e.def;
-    for (i = 0; i < n; i++) {
+    for (i = 0; i < n && this.enemies.length < PG.LIMIT; i++) {
       a = e.seed + i * TAU / d.shards;
       s = this._spawn('fork_shard', e.b.x + Math.cos(a) * d.orbit, e.b.y + Math.sin(a) * d.orbit, { vx: e.b.vx, vy: e.b.vy });
       s.own = e.id; s.slot = i; s.b.inside = e.b.inside;

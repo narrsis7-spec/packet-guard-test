@@ -5,7 +5,7 @@
   var MAX = 4096, PAD = 8; // PAD: 칸 둘레 투명 여백(mip 3단계까지 이웃 칸이 새지 않는다)
 
   // 3단의 그림은 조금 줄여 넣는다. 그대로 넣으면 한 장(4096)이 넘쳐 모든 그림이 함께 작아진다(0.92 → 0.78)
-  var FIT = { zero_day_boss: 0.9, zero_day_boss_debris: 0.76, logic_bomb: 0.76, logic_bomb_debris: 0.76, mitm_phantom: 0.76, mitm_phantom_debris: 0.76, worm_hive: 0.76, worm_hive_debris: 0.76 };
+  var FIT = { kraken_boss: 0.76, kraken_boss_debris: 0.76, kraken_arm: 0.76, zero_day_boss: 0.9, zero_day_boss_debris: 0.76, logic_bomb: 0.76, logic_bomb_debris: 0.76, mitm_phantom: 0.76, mitm_phantom_debris: 0.76, worm_hive: 0.76, worm_hive_debris: 0.76 };
 
   function loadImage(src) {
     return new Promise(function (ok, no) {
@@ -172,7 +172,7 @@
 
   /* 조각이 오는 대로 채우는 아틀라스. on(ids): 그림이 채워질 때마다. 시트 하나씩 풀어 한 화면에 하나만 채운다 */
   Atlas.open = function (on) {
-    var L = PG.Loader, metas = {}, id, art, a, q = [], run = false;
+    var L = PG.Loader, metas = {}, id, art, a, q = [], run = false, failed = {};
     for (id in L.meta) metas[id] = L.meta[id];
     try { art = PG.Art && PG.Art.sheets ? PG.Art.sheets(metas) : {}; } catch (e) { art = {}; } // 묶음에 아예 없는 시트만 임시 그림으로
     for (id in art) if (!metas[id]) metas[id] = art[id].meta;
@@ -180,11 +180,11 @@
     function next() {
       if (!q.length) { run = false; return; } run = true; var id = q.shift(), t = null;
       function go() { if (!t) return; clearTimeout(t); t = null; next(); }
-      loadImage(L.src(id)).then(function (im) { a.put(id, im, 'bundle'); L.drop(id); }, function () { console.warn('그림이 깨져 임시 그림을 씀: ' + id); a.fill([id]); }).then(function () { if (on) on(id); t = setTimeout(go, 60); requestAnimationFrame(go); });
+      loadImage(L.src(id)).then(function (im) { a.put(id, im, 'bundle'); L.drop(id); }, function () { console.warn('그림이 깨져 임시 그림을 씀: ' + id); a.fill([id]); failed[id] = true; L.drop(id); }).then(function () { if (on) on(id); t = setTimeout(go, 60); requestAnimationFrame(go); });
     }
     L.give(function (ids) { ids.forEach(function (id) { if (a.sheets[id]) q.push(id); }); if (!run) next(); });
     // g번 웨이브까지 쓰는 시트가 다 채워졌는지, 아직 빠진 시트
-    a.missing = function (g) { return L.need(g).filter(function (id) { return a.sheets[id] && !a.ready(id); }); };
+    a.missing = function (g) { return L.need(g).filter(function (id) { return a.sheets[id] && !a.ready(id) && !failed[id]; }); };
     return a;
   };
 

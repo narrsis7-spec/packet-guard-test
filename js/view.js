@@ -40,6 +40,7 @@
     if (boss) this.boss(boss, k, t);
     var near = this.near; near.length = 0; // 코어에 다가온 적은 맨 위에 밝은 테두리로 그린다
     for (i = 0; i < l.length; i++) if (!PG.isBoss(l[i].type) && l[i].def.mass < 8) { if (this.crowd > 0.05 && sim.state === 'fight' && l[i].b.x * l[i].b.x + l[i].b.y * l[i].b.y < NEAR * NEAR) near.push(l[i]); else this.enemy(l[i], k, t); }
+    if (this.krakenInk) this.krakenInk(boss);
     if (sim.state !== 'lost') this.core(sim, k, t, rdt);
     if (this.arms && sim.state !== 'lost') this.arms(sim, k, t, rdt); // js/weapon-view.js
     this.shots(sim, k);

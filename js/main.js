@@ -5,7 +5,6 @@
   var canvas = $('gl'), save = PG.Save.load(), R, atlas, fx, view, audio, ui, sim, demo;
   PG.Settings.init(save);
   var run = PG.RunSave, nextSave = 0, ended = false;
-  var betweenLeft = 0; // 다음 웨이브까지 남은 초
   var mode = 'boot';            // boot | title | fight | chest | between | cards(옛 판) | choice | pause | result | upgrades
   var speed = 1, fast = 1, debug = false, acc = 0, last = 0, wait = 0, back = 'title', rookie = false, comboBase = 0; // rookie: 처음 두 판(안내를 띄운다)
   var fps = 60, frameMs = 16.7, simMs = 0, drawMs = 0, noStop = false, hudState = {}, raf = 0;
@@ -132,7 +131,7 @@
     if (saved && !sim.legacyHardware && saved._keepFreeCooling === false) { sim.hw.cooling = save.hw.cooling || 0; sim.auto.cooling = !!save.auto.cooling; }
     if (!saved) sim._keepFreeCooling = false;
     else if (!Object.hasOwn(sim, '_keepFreeCooling')) sim._keepFreeCooling = keepCooling ? true : 'old';
-    if (sim.setAutoMain) sim.setAutoMain(save.autoMain ? save.autoMain.on : true, save.autoMain ? save.autoMain.reserve : 100);
+    if (sim.setAutoMain) sim.setAutoMain(save.autoMain ? save.autoMain.on : true, save.autoMain ? save.autoMain.reserve : 0);
     ended = false; nextSave = performance.now() + 4000;
     mode = resume ? 'pause' : 'fight'; fx.panTo = fx.panX = 0;
     ui.screen(mode, { save: save, sim: sim }); audio.follow(sim); audio.music(sim.waveDef().boss ? 'boss' : 'fight');
@@ -152,7 +151,7 @@
   function result() {
     bank(); releaseRun(); mode = 'result';
     var unlocked = (save.diff && Array.isArray(save.diff.open) ? save.diff.open : []).filter(function (id) { return openBefore.indexOf(id) < 0; });
-    ui.screen('result', { saveFailed: !ended, won: sim.state === 'won', diff: sim.diff, unlocked: unlocked, clears: sim.clears, chips: sim.payout(), wave: sim.wave + 1, kills: sim.kills, maxCombo: sim.maxCombo, gold: Math.floor(sim.gold), time: sim.time, score: sim.score(), bestScore: save.score, newScore: sim.score() > topScore, cards: sim.arms.map(function (t) { return t.id; }).concat(sim.cats.map(function (c) { return c.id; }).filter(function (id) { return sim.cards.indexOf(id) < 0; }), sim.cards), hurtBy: sim.hurt, lastHit: sim.lastHit, save: save, gradeHistory: sim._gradeHistory, gradeReport: typeof sim.gradeReport === 'function' ? sim.gradeReport() : null,
+    ui.screen('result', { saveFailed: !ended, won: sim.state === 'won', diff: sim.diff, mainWaves: sim.mainWaves, unlocked: unlocked, clears: sim.clears, chips: sim.payout(), wave: sim.wave + 1, kills: sim.kills, maxCombo: sim.maxCombo, gold: Math.floor(sim.gold), time: sim.time, score: sim.score(), bestScore: save.score, newScore: sim.score() > topScore, cards: sim.arms.map(function (t) { return t.id; }).concat(sim.cats.map(function (c) { return c.id; }).filter(function (id) { return sim.cards.indexOf(id) < 0; }), sim.cards), hurtBy: sim.hurt, lastHit: sim.lastHit, save: save, gradeHistory: sim._gradeHistory, gradeReport: typeof sim.gradeReport === 'function' ? sim.gradeReport() : null,
       left: sim.state === 'lost' ? PG.OVERCLOCKS.filter(function (o) { return !sim.ocAuto(o.id) && usable(o.id); }).map(function (o) { return o.name; }) : null });
     audio.music(sim.state === 'won' ? 'safe' : 'over'); if (sim.state !== 'won' || !sim.choice) audio.play(sim.state === 'won' ? 'win' : 'lose'); // 갈림길에서 돌아왔으면 팡파르는 이미 났다
   }
@@ -180,7 +179,29 @@
     if (saveRun() === false) setTimeout(function () { ui.saveError('진행 판 저장 실패 · 다시 일시정지해 저장'); }, 0);
   }
   function backToFight() { saveRun(); say.left = 0; mode = 'fight'; wait = 0; ui.screen('fight', {}); last = performance.now(); }
+  function showBoxState() {
+    last = performance.now();
+    if (sim.state === 'between') return showBetween(true);
+    mode = sim.state; wait = 0;
+    ui.screen(mode, { sim: sim });
+    if (saveRun() === false) ui.saveError('저장 실패 · 공간과 권한 확인 후 다시 저장');
+  }
+  var waitingForArt = false;
+  function nextArtReady() {
+    var wave = sim.wave + 1;
+    waitingForArt = !artReady(wave);
+    ui.nextLoad(waitingForArt ? PG.Loader.stat(wave) : null);
+    return !waitingForArt;
+  }
+  function showBetween(shouldBank) {
+    var failed = shouldBank && run.bank(sim, save) === false;
+    mode = 'between'; wait = 0; ui.screen(mode, { sim: sim });
+    PG.Loader.stage(sim.wave + 1, sim.diff);
+    nextArtReady();
+    if (failed) ui.saveError('데이터 칩 정산 실패 · 저장 공간 확인');
+  }
   function nextWave() {
+    if (!nextArtReady()) return;
     hardware(); sim.next();
     backToFight(); audio.music(sim.waveDef().boss ? 'boss' : 'fight');
   }
@@ -197,11 +218,15 @@
     trade: function (id) { return run.buy(sim, id); },
     betweenTrade: function (id) { if (mode !== 'between' || !['ward', 'max_hp'].includes(id)) return false; return run.buy(sim, id); },
     betweenSkip: function () { if (mode === 'between') nextWave(); },
+    openBox: function () {
+      if ((mode !== 'fight' && mode !== 'between') || !sim.openBox()) return false;
+      showBoxState(); return true;
+    },
     chestTake: function (o) {
       if (mode !== 'chest' || !sim.take(o.i, o.swap)) return false;
-      audio.play('cardPick'); backToFight(); return true;
+      audio.play('cardPick'); showBoxState(); return true;
     },
-    chestSkip: function () { if (mode !== 'chest' || sim.skip() === false) return false; audio.play('click'); backToFight(); return true; },
+    chestSkip: function () { if (mode !== 'chest' || sim.skip() === false) return false; audio.play('click'); showBoxState(); return true; },
     evolve: function (o) {
       if (mode !== 'pause' || sim.state === 'chest') return false; // 상자를 고르는 중에 재료가 바뀌면 후보가 낡는다
       var opt = PG.Evolve.options(sim).find(function (x) { return x.kind === o.kind && x.id === o.id; });
@@ -215,24 +240,30 @@
       if (!sim.pick(id)) return;
       saveRun(); say.left = 0; audio.play('cardPick'); mode = 'fight'; ui.screen('fight', {}); audio.music(sim.waveDef().boss ? 'boss' : 'fight');
     },
+    vaccine: function () { return mode === 'fight' && sim.useVaccine(); },
     oc: function (id) { audio.unlock(); if (mode === 'fight' && sim.state === 'fight') sim.overclock(id); },
     repair: function () { audio.unlock(); if (mode !== 'fight' || !sim.repairInfo) return false; var info = sim.repairInfo(); return info.ok ? (info.mode === 'buy' ? run.buy(sim, 'repair') : sim.repairNow()) : false; },
     autoSet: function (id) { var a = sim.autoMain; if (!a || !sim.setAutoMain) return; var on = id === 'on' ? true : id === 'off' ? false : a.on, reserve = id === 'on' || id === 'off' ? a.reserve : Number(id); var previous = save.autoMain; save.autoMain = { on: on, reserve: reserve }; if (!PG.Save.store(save)) { save.autoMain = previous; return false; } sim.setAutoMain(on, reserve); saveRun(); return true; },
     speed: function () { if (mode === 'fight' || mode === 'cards') { speed = speed === 1 ? 2 : 1; audio.play('click'); } },
-    advance: function () { if (mode === 'choice') { if (run.bank(sim, save) === false) return ui.saveError('데이터 칩 정산 실패 · 저장 공간 확인'); handlers.upgrades(); } },
+    advance: function () { if (mode === 'choice') handlers.upgrades(); },
     continueUpgrade: function () {
       if (mode !== 'upgrades') return;
       if (back === 'choice') {
         if (sim.choice && sim.choice.skin && PG.Save.unlockCoreSkin(save, sim) === false) return ui.saveError('코어 색 저장 실패 · 저장 공간 확인');
-        hardware();
         if (!sim.advance()) return;
-        PG.Loader.stage(sim.wave + 1, sim.diff); saveRun(); mode = 'fight'; wait = 0; ui.screen('fight', {});
-      } else if (back === 'between') nextWave();
+      } else if (back !== 'between') return;
+      showBetween(back === 'choice');
     },
     retreat: function () { if (mode !== 'choice' || !sim.retreat()) return; bank(); mode = 'fight'; ui.screen('fight', {}); },
-    pause: function () { if (mode === 'fight' && sim.state === 'fight') { mode = 'pause'; var saved = saveRun(); ui.screen('pause', { save: save, sim: sim }); if (!saved) ui.saveError('저장 실패 · 공간과 권한 확인 후 다시 일시정지'); audio.play('click'); audio.hold(true); } },
-    resume: function () { if (mode === 'pause') { mode = 'fight'; ui.screen('fight', {}); say.on = false; if (say.left > 0 && !say.mark) show(); audio.play('click'); audio.hold(false); last = performance.now(); } },
-    restart: function () { openRun(false, false); },
+    pause: function () { if ((mode === 'fight' || mode === 'stageIntro') && sim.state === 'fight') { if (mode === 'stageIntro') closeIntro(); mode = 'pause'; var saved = saveRun(); ui.screen('pause', { save: save, sim: sim }); if (!saved) ui.saveError('저장 실패 · 공간과 권한 확인 후 다시 일시정지'); audio.play('click'); audio.hold(true); } },
+    resume: function () {
+      if (mode !== 'pause') return;
+      if (sim.state === 'between') showBetween(true);
+      else { mode = sim.state; ui.screen(mode, { sim: sim, offer: sim.offer, save: save }); }
+      say.on = false; if (say.left > 0 && !say.mark) show();
+      audio.play('click'); audio.hold(false); last = performance.now();
+    },
+    restart: function () { openRun(false, false, sim && sim.diff); },
     quit: function () { if (!window.confirm('진행 중인 판을 끝내고 그만두기?')) return; if (bank() === false) return ui.saveError('데이터 칩 정산 실패'); home(); },
     home: function () { if (sim && !ended) saveRun(); if (mode === 'upgrades' && back === 'result') { back = 'title'; } home(); },
     upgrades: function () { back = mode; PG.Save.store(save); save.offlineChips = 0; mode = 'upgrades'; ui.screen('upgrades', { save: save }); audio.play('click'); },
@@ -349,19 +380,24 @@
       case 'lost': A.play('bossDie', { gain: 0.8 }); A.duck(1, 2); break;
     }
   }
-  var picked = null;
+  var picked = null, closeIntro = null;
+  function stageIntro(wave) {
+    if (mode !== 'fight' || !wave || wave % PG.STAGE_LEN || wave >= (sim.mainWaves || PG.MAIN_WAVES)) return;
+    mode = 'stageIntro'; acc = 0;
+    if (ui.rm && fx.stage) { fx.stage.a = fx.stage.want(sim); fx.stage.b = null; fx.stage.mode = 0; fx.stage.t = 0; }
+    closeIntro = ui.stageIntro(PG.place(wave, sim.diff, sim.mainWaves), PG.BG_BUNDLE && PG.BG_BUNDLE['s' + (Math.floor(wave / PG.STAGE_LEN) + 1)], function () { if (mode === 'stageIntro') { mode = 'fight'; last = performance.now(); } });
+  }
   function banner(ev) {
     var powerLevel = typeof sim.dropRate === 'function' ? sim.picks : Math.min(sim.picks, PG.POWER.length - 1);
+    if (ev.t === 'wave') stageIntro(ev.n);
     if (ev.t === 'pick') picked = PG.card(ev.id);
     if (ev.t === 'wave' && picked) {
-      ui.banner({ title: '웨이브 ' + (ev.n + 1) + ' · 화력 ' + powerLevel + '단계', kind: 'wave' });
+      ui.banner({ title: PG.place(ev.n, sim.diff, sim.mainWaves).text + ' · 화력 ' + powerLevel + '단계', kind: 'wave' });
       picked = null;
       return;
     }
     var root = sim.boss && sim.boss.type === 'rootkit_boss', zero = sim.boss && sim.boss.type === 'zero_day_boss';
-    if (ev.t === 'wave' && ev.n > PG.MAIN_WAVES && ev.n % PG.STAGE_LEN === 0) ui.banner({ title: '무한 ' + (ev.n - PG.MAIN_WAVES + 1), kind: 'wave' });
-    else if (ev.t === 'wave' && ev.n && ev.n % PG.STAGE_LEN === 0) ui.banner({ title: PG.stage(ev.n).endless ? '무한 ' + PG.stage(ev.n).name : '스테이지 ' + (ev.n / PG.STAGE_LEN + 1) + ' · ' + PG.stage(ev.n).name, kind: 'wave' });
-    else if (ev.t === 'wave') ui.banner({ title: '웨이브 ' + (ev.n + 1), kind: 'wave' });
+    if (ev.t === 'wave') ui.banner({ title: PG.place(ev.n, sim.diff, sim.mainWaves).text, kind: 'wave' });
     else if (ev.t === 'bossSpawn' && root) ui.banner({ title: '경고 · 루트킷', kind: 'boss' });
     else if (ev.t === 'bossHide' && (told.hide = (told.hide || 0) + 1) < 3) ui.banner({ title: '은신', kind: 'boss' });
     else if (ev.t === 'trace') ui.banner({ title: '추적 성공', kind: 'clear' });
@@ -428,7 +464,7 @@
   function usable(id) { var o = sim.oc[id]; return !(o.cd > 0) && !(o.locked > 0) && !(sim.overheat > 0 && id !== 'cooling'); }
   function drain(s, loud) {
     var l = s.events;
-    for (var i = 0; i < l.length; i++) { if (loud && s === sim && l[i].t === 'stageClear') { if (PG.Save.unlockCoreSkin(save, sim) === false || (sim.state === 'won' ? bank() : run.bank(sim, save)) === false) ui.saveError('데이터 칩 정산 실패 · 저장 공간 확인'); } fx.event(l[i], s); fx.foeEvent(l[i], s); view.armEvent(l[i]); if (loud) { watch(l[i]); sfx(l[i]); ui.event(l[i]); banner(l[i]); } }
+    for (var i = 0; i < l.length; i++) { if (loud && s === sim && l[i].t === 'stageClear') { if (PG.Save.unlockCoreSkin(save, sim) === false || (sim.state === 'won' ? bank() : run.bank(sim, save)) === false) ui.saveError('데이터 칩 정산 실패 · 저장 공간 확인'); } fx.event(l[i], s); fx.foeEvent(l[i], s); view.armEvent(l[i]); if (loud) { watch(l[i]); sfx(l[i]); ui.event(l[i], s); banner(l[i]); } }
     l.length = 0;
   }
 
@@ -442,7 +478,7 @@
       var wave = s.wave;
       s.step(); acc -= DT; n++; drain(s, loud);
       if (loud && (s.state !== 'fight' || wave !== s.wave)) saveRun();
-      if (fx.stop > 0 && !noStop) break; // 남은 몫은 멈춤이 풀린 뒤에 돈다
+      if (mode === 'stageIntro' || fx.stop > 0 && !noStop) break; // 남은 몫은 멈춤이 풀린 뒤에 돈다
       if (s.state !== 'fight') break;
     }
     if (n >= max) acc = Math.min(acc, DT);
@@ -453,7 +489,6 @@
   function frame(now) {
     raf = requestAnimationFrame(frame);
     var raw = now - last, rdt = Math.min(0.1, Math.max(0, raw / 1000)); last = now;
-    if (mode === 'between' && (betweenLeft -= rdt) <= 0) nextWave();
     if (raw > 0 && raw < 1000) { frameMs += (raw - frameMs) * 0.06; fps = 1000 / frameMs; R.frameTime(raw); fx.lite += ((R.strained() ? 0.4 : 1) - fx.lite) * 0.02; }
     loading(now); var s = sim || demo, gdt = 0;
     if (s) {
@@ -468,16 +503,17 @@
         if (s.state === 'fight' && now >= nextSave) saveRun();
         flow(s, rdt);
       }
+      if (mode === 'between' && waitingForArt) nextArtReady();
       var t1 = performance.now();
       var fgdt = fx.stop > 0 && !noStop ? Math.max(gdt, rdt * 0.06) : gdt; // 멈춤이 막 걸린 화면에서도 이미 돈 규칙만큼은 이펙트가 늙는다
-      fx.update(mode === 'pause' ? 0 : fgdt, mode === 'pause' ? 0 : rdt, s);
+      fx.update(mode === 'pause' ? 0 : fgdt, mode === 'pause' || mode === 'stageIntro' && ui.rm ? 0 : rdt, s);
       view.mark = sim && (mode === 'fight' || mode === 'pause') ? mark : 0;
       if (view.coreSkin !== save.coreSkin) {
         var skin = PG.coreSkin(save.coreSkin), rgb = skin && parseInt(skin.color.slice(1), 16);
         view.coreSkin = save.coreSkin;
         view.coreColor = skin && [(rgb >> 16) / 255, ((rgb >> 8) & 255) / 255, (rgb & 255) / 255];
       }
-      view.draw(s, mode === 'fight' || mode === 'title' || mode === 'upgrades' && !sim || mode === 'pause' ? Math.min(1, acc / DT) : 1, mode === 'pause' ? 0 : fgdt, rdt);
+      view.draw(s, mode === 'fight' || mode === 'title' || mode === 'upgrades' && !sim || mode === 'pause' ? Math.min(1, acc / DT) : 1, mode === 'pause' ? 0 : fgdt, mode === 'stageIntro' && ui.rm ? 0 : rdt);
       drawMs += (performance.now() - t1 - drawMs) * 0.1;
       if (sim) audio.follow(sim); // 음악이 단·웨이브·적·연속 처치·보스를 따라간다
     }
@@ -494,8 +530,10 @@
     wait += rdt * (noStop ? 6 : 1);
     if (s.state === 'chest' && wait > 0.12) { wait = 0; mode = 'chest'; ui.screen('chest', { sim: s }); }
     else if ((s.state === 'between' || s.state === 'cards') && wait > 0.12) {
-      PG.Loader.stage(s.wave + 1, s.diff); if (!artReady(s.wave + 1)) { if (wait > 0.5) ui.load({ next: PG.Loader.stat(s.wave + 1) }); return; }
-      ui.load(null); wait = 0; mode = s.state; betweenLeft = 3; ui.screen(mode, { offer: s.offer, sim: s });
+      PG.Loader.stage(s.wave + 1, s.diff); if (s.state === 'cards' && !artReady(s.wave + 1)) { if (wait > 0.5) ui.load({ next: PG.Loader.stat(s.wave + 1) }); return; }
+      ui.load(null);
+      if (s.state === 'between') showBetween(true);
+      else { wait = 0; mode = s.state; ui.screen(mode, { offer: s.offer, sim: s }); }
     }
     else if (s.state === 'choice' && wait > 0.9) { mode = 'choice'; wait = 0; ui.screen('choice', { sim: s, save: save }); audio.music('choice'); audio.play('win'); }
     else if (s.state === 'won' && wait > 1.1 || s.state === 'lost' && wait > 1.9) { wait = 0; result(); }
@@ -522,7 +560,7 @@
     if (!n || !n.up || typeof n.chips !== 'number') return;
     // 여기서 다시 저장하면 두 탭이 서로를 끝없이 깨우므로 값만 옮긴다
     var held = PG.Save.heldSkin(save, n);
-    ['chips', 'best', 'bossBest', 'coreSkin', 'score', 'runs', 'wins', 'mute', 'vol', 'flash', 'lastSeen', 'autoMain', 'hw', 'spent', 'auto', 'firstS', 'firstClear', 'firstBy', 'diff', 'endlessBest', 'endlessBossBest', 'endlessFrom', 'endlessBy', 'ledger', 'closedRuns', 'wonRuns', 'startWeapon', 'settings'].forEach(function (k) { if (n[k] !== undefined) save[k] = n[k]; });
+    ['chips', 'best', 'bossBest', 'coreSkin', 'score', 'runs', 'wins', 'mute', 'vol', 'flash', 'lastSeen', 'autoMain', 'hw', 'spent', 'auto', 'firstS', 'firstClear', 'firstBy', 'diff', 'endlessBest', 'endlessBossBest', 'endlessFrom', 'endlessBy', 'ledger', 'waveCredits', 'closedRuns', 'wonRuns', 'startWeapon', 'settings'].forEach(function (k) { if (n[k] !== undefined) save[k] = n[k]; });
     PG.Settings.init(save);
     save.coreSkin = Math.max(save.coreSkin, held);
     PG.UPGRADES.forEach(function (u) { save.up[u.id] = n.up[u.id] || 0; });
@@ -554,7 +592,7 @@
     last = performance.now();
   });
   function leave() {
-    if (mode === 'fight' && sim.state === 'fight' && PG.Settings.get('autoPause')) handlers.pause();
+    if ((mode === 'fight' || mode === 'stageIntro') && sim.state === 'fight' && PG.Settings.get('autoPause')) handlers.pause();
     else saveRun();
     releaseRun();
   }

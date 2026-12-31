@@ -6,7 +6,7 @@
   var hurt = P._hurt, contact = P._onContact, coreHit = P._coreHit, onHit = P._onHit, debuff = P._bossDebuff, die = P._die;
   var V = PG.VACCINE = { capsuleEvery: 10, capsuleCount: 3, capsuleTime: 2.5, capsuleRange: 450,
     sentryRange: 260, sentryDamage: 1.1, immunity: 6, vcoreCooldown: 20, vcoreHeal: 0.04,
-    scanEvery: 12, scanDuration: 4, scanDamage: 1.5, shield: 0.5, reflectLimit: 8, eliteChance: 0.25, bossChance: 0.5, cap: 2, pityWaves: 3, supplyTime: 30, criticalHp: 0.35, dangerHp: 0.6, hitWindow: 1, crowdRange: 230, crowdCount: 12, cooldown: 8, damage: 0.3, freeze: 3, heal: 0.2, invulnerable: 1.5 };
+    scanEvery: 12, scanDuration: 4, scanDamage: 1.5, shield: 0.5, reflectLimit: 8, eliteChance: 0.25, cap: 3, cooldown: 1, bossDamage: 0.08, damage: 0.3, freeze: 3, heal: 0.2, invulnerable: 1.5 };
 
   P._addCard = function (id) {
     var card = PG.card(id);
@@ -30,34 +30,64 @@
     return result;
   };
 
+  P._vaccineLimits = function () {
+    // 본편을 넘어 이어 하는 무한은 무한 모드와 같은 규칙이다.
+    return this.wave < this.mainWaves && PG.DIFFS && PG.DIFFS[this.diff] ? PG.DIFFS[this.diff].vaccine : { eliteChance: V.eliteChance, stageCap: Infinity, chestWeight: 1, cap: V.cap };
+  };
+
+  P._vaccineAvailable = function () {
+    var p = this.vaccinePatch, stage = Math.floor(this.wave / PG.STAGE_LEN), limits = this._vaccineLimits();
+    if (p.stage !== stage) { p.stage = stage; p.stageGained = 0; } // stage가 없는 옛 저장도 여기서 0부터 센다
+    return p.count < limits.cap && p.stageGained < limits.stageCap;
+  };
+
   P._vaccineGain = function (reason) {
-    var p = this.vaccinePatch;
-    if (p.count >= V.cap) return false;
+    var p = this.vaccinePatch, limits = this._vaccineLimits();
+    if (reason !== 'hardware') {
+      this._vaccineAvailable();
+      if (p.stageGained >= limits.stageCap) return false;
+      if (p.count >= limits.cap) {
+        if (reason === 'boss' || reason === 'supply') { p.pending++; p.stageGained++; }
+        return false;
+      }
+      p.stageGained++;
+    }
     p.count++; p.gained++; p.lastGainWave = this.wave;
     this._ev({ t: 'vaccineGain', reason: reason, count: p.count });
     return true;
   };
 
   P._vaccineRoll = function (e) {
-    var p = this.vaccinePatch, boss = !!e.def.boss;
-    if (p.count >= V.cap || (!boss && !e.elite)) return false;
+    var p = this.vaccinePatch, limits = this._vaccineLimits();
+    if (e.def.boss) return this._vaccineGain('boss');
+    if (!this._vaccineAvailable() || !e.elite) return false;
     var seed = (this.seed ^ Math.imul(this.wave + 1, 0x9e3779b9) ^ Math.imul(++p.rollIndex, 0x85ebca6b)) >>> 0;
-    return PG.rng(seed)() < (boss ? V.bossChance : V.eliteChance) && this._vaccineGain(boss ? 'boss' : 'elite');
+    return PG.rng(seed)() < limits.eliteChance && this._vaccineGain('elite');
   };
 
-  P._vaccineAuto = function () {
-    var p = this.vaccinePatch, c = this.core, reason = '', self = this;
-    if (!p.count || this.state !== 'fight' || this.outroT > 0 || this.clearT > 0 || this.oc.firewall.on > 0 || this.graceT > 0 || this.time < p.cooldownUntil) return false;
-    if (c.hp <= c.maxHp * V.criticalHp && c.hitT <= V.hitWindow) reason = 'hit';
-    else if (c.hp <= c.maxHp * V.dangerHp && this.boss && this.boss.debuffs && this.boss.debuffs.length && !(this.has.vac_vcore && this.vaccineState.vcore <= DT)) reason = 'debuff';
-    else if (c.hp <= c.maxHp * V.dangerHp && this.enemies.filter(function (e) { return !e.dead && !e.hidden && !e.def.block && !e.own && Math.hypot(e.b.x, e.b.y) <= V.crowdRange; }).length >= V.crowdCount) reason = 'crowd';
-    if (!reason) return false;
+  P.useVaccine = function () {
+    if (!this._useVaccine('use')) return false;
+    this._flush();
+    this._stepPhase();
+    this._count();
+    return true;
+  };
+
+  P._useVaccine = function (reason) {
+    var p = this.vaccinePatch, c = this.core, self = this;
+    if (!p.count || this.state !== 'fight' || this.outroT > 0 || this.clearT > 0 || this.time + 1e-9 < p.cooldownUntil) return false;
     var debuffs = this.boss && this.boss.debuffs || [], shots = 0, enemies = 0;
     if (this.has.vac_sentry) debuffs.forEach(function (d) { self.vaccineState.immune[d.kind] = self.time + V.immunity; });
     debuffs.length = 0;
+    if (this.boss && this.boss.type === 'codered_boss') this._restoreCodered(this.boss);
     this.world.shots.forEach(function (shot) { if (shot.ud.side === 'foe' && shot.life > 0) { shot.life = 0; shots++; } });
     this.enemies.slice().forEach(function (e) {
-      if (e.dead || e.hidden || e.def.boss || e.def.block || e.own) return;
+      if (e.dead || e.def.block || e.own) return;
+      if (e.def.boss) {
+        self._damageHp(e, e.maxHp * V.bossDamage, { kind: 'vaccine' });
+        return;
+      }
+      if (e.hidden) return;
       enemies++;
       if (!e.elite && e.def.mass < 8) { e.hp = 0; e.dead = true; e.killBy = 'vaccine'; e.crit = false; self._dead.push(e); }
       else {
@@ -67,10 +97,9 @@
       }
     });
     p.count--; p.used++; p.reasons[reason] = (p.reasons[reason] || 0) + 1; p.cooldownUntil = this.time + V.cooldown;
-    var remaining = p.count;
+    if (p.pending > 0 && p.count < this._vaccineLimits().cap) { p.pending--; p.count++; p.gained++; p.lastGainWave = this.wave; this._ev({ t: 'vaccineGain', reason: 'boss', count: p.count }); }
     this._heal(c.maxHp * V.heal, 'vaccine'); this.graceT = Math.max(this.graceT, V.invulnerable);
-    this._flush();
-    this._ev({ t: 'vaccinePatch', reason: reason, count: remaining, enemies: enemies, shots: shots });
+    this._ev({ t: 'vaccinePatch', reason: reason, count: p.count, enemies: enemies, shots: shots });
     return true;
   };
 
@@ -195,22 +224,11 @@
 
   P.step = function () {
     if (this.state !== 'fight') return step.apply(this, arguments);
-    var patch = this.vaccinePatch;
-    var eventStart = this.events.length, used = this._vaccineAuto();
     var old = this.boss && this.boss.debuffs ? this.boss.debuffs.map(function (d) { return d.kind; }) : [];
     if (this.vaccines.length) vaccineStep(this);
     var result = step.apply(this, arguments), now = this.boss && this.boss.debuffs || [];
-    if (this.drops.supply && patch.supplyWave !== this.wave) {
-      patch.supplyWave = this.wave;
-      if (this.wave - patch.lastGainWave > V.pityWaves) this._vaccineGain('supply');
-    }
     if (this.has.vac_sentry) for (var i = 0; i < old.length; i++)
       if (!now.some(function (d) { return d.kind === old[i]; })) this.vaccineState.immune[old[i]] = this.time + V.immunity;
-    if (used) {
-      for (var j = eventStart; j < this.events.length; j++) if (this.events[j].t === 'vaccinePatch') {
-        this.events.push(this.events.splice(j, 1)[0]); break;
-      }
-    }
     return result;
   };
 })(globalThis.PG = globalThis.PG || {});

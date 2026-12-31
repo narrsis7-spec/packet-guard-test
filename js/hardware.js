@@ -1,6 +1,6 @@
 (function (PG) {
   'use strict';
-  var prices = [10, 20, 30, 45, 65, 95, 140, 205, 300, 440];
+  var prices = [10, 15, 19, 24, 45, 95, 140, 205, 300, 440];
   function item(id, tab, name, max, per, need, open, unit, ready) {
     return { id: id, tab: tab, name: name, max: max, per: per, need: need, open: open, unit: unit, ready: ready !== false };
   }
@@ -34,8 +34,7 @@
     item('cooling','auto','냉각',2,1,null,0,'단'),
     item('rapid','auto','연사',2,1,null,0,'단'),
     item('firewall','auto','방화벽',2,1,null,0,'단'),
-    item('repair','auto','수리',2,1,null,0,'단'),
-    item('chest','auto','상자',2,1,null,0,'단')
+    item('repair','auto','수리',2,1,null,0,'단')
   ];
   function find(id) { return PG.HW.find(function (u) { return u.id === id; }); }
   function cost(id, lv) {
@@ -75,7 +74,8 @@
     var amount = PG.HW.reduce(function (a, u) { var n = s.spent[u.id]; return a + (typeof n === 'number' && isFinite(n) && n > 0 ? n : 0); }, 0);
     var hw = Object.assign({}, s.hw), spent = Object.assign({}, s.spent);
     PG.HW.forEach(function (u) { delete hw[u.id]; delete spent[u.id]; });
-    var auto = Object.assign({}, s.auto, { cooling: false, rapid: false, firewall: false, repair: false, chest: false });
+    var auto = Object.assign({}, s.auto, { cooling: false, rapid: false, firewall: false, repair: false });
+    delete auto.chest;
     var next = Object.assign({}, s);
     PG.Save.accrue(next);
     next.chips = Math.round((next.chips + amount) * 1e6) / 1e6;

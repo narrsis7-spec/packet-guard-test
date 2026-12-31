@@ -1,4 +1,4 @@
-/* 패킷 가드 — 서버실 배경. 방 여섯(s1·s2·s3와 각각의 보스전)을 굽는 셰이더, 움직이는 빛 셰이더, 방이 바뀌는 때와 전환.
+/* 패킷 가드 — 서버실 배경. 방 여덟(s1·s2·s3·s4와 각각의 보스전)을 굽는 셰이더, 움직이는 빛 셰이더, 방이 바뀌는 때와 전환.
    sprites/bg.bundle.js(PG.BG_BUNDLE = { s1: 'data:image/jpeg;...' })에 그림이 있으면 그 그림을, 없으면 코드로 그린 방을 쓴다. 규칙(sim)은 읽기만 한다. */
 (function (PG) {
   'use strict';
@@ -15,7 +15,9 @@
     s2_boss: { room: 1, alert: 1, half: [1304, 733], off: [0, -10], flr: [880, 443], tile: [87.0, 84.0, 0, 0], c0: [0.74, 0.05, 0.055], c1: [1.0, 0.30, 0.04], gate: [1.0, 0.22, 0.03], mist: [0.22, 0.08, 0.07, 0.65], amb: 0.430, tint: [1.05, 0.96, 0.96], sat: 0.50, lamps: [[-630, 453], [625, 453], [-630, -453], [625, -453]] },
     // 3단: 궤도 우주 서버실. 어둡고 절제되게. 공기가 없으니 냉기 안개를 쓰지 않는다
     s3:      { room: 2, alert: 0, half: [1088, 612], off: [0, -2], flr: [880, 422], tile: [110, 105.5, 0, 0], c0: [0.26, 0.36, 0.54], c1: [0.60, 0.44, 0.20], gate: [0.40, 0.48, 0.60], mist: [0, 0, 0, 0], amb: 0.290, tint: [0.98, 1.0, 1.04], sat: 0.42 },
-    s3_boss: { room: 2, alert: 1, half: [1088, 612], off: [0, -2], flr: [880, 422], tile: [110, 105.5, 0, 0], c0: [0.74, 0.05, 0.045], c1: [0.95, 0.28, 0.05], gate: [1.0, 0.14, 0.05], mist: [0, 0, 0, 0], amb: 0.400, tint: [1.06, 0.97, 0.96], sat: 0.38, lamps: [[-1060, -147], [1060, -147], [1060, 136], [-1060, 136]] }
+    s3_boss: { room: 2, alert: 1, half: [1088, 612], off: [0, -2], flr: [880, 422], tile: [110, 105.5, 0, 0], c0: [0.74, 0.05, 0.045], c1: [0.95, 0.28, 0.05], gate: [1.0, 0.14, 0.05], mist: [0, 0, 0, 0], amb: 0.400, tint: [1.06, 0.97, 0.96], sat: 0.38, lamps: [[-1060, -147], [1060, -147], [1060, 136], [-1060, 136]] },
+    s4:      { room: 3, alert: 0, half: [1070, 602], off: [0, 0], flr: [713, 311], tile: [87, 84, 0, 0], c0: [0.04, 0.25, 0.30], c1: [0.05, 0.32, 0.34], gate: [0.08, 0.28, 0.33], mist: [0.05, 0.18, 0.20, 0.38], amb: 0.30, tint: [0.85, 1.0, 1.04], sat: 0.42 },
+    s4_boss: { room: 3, alert: 1, half: [1070, 602], off: [0, 0], flr: [713, 311], tile: [87, 84, 0, 0], c0: [0.70, 0.04, 0.05], c1: [0.9, 0.22, 0.03], gate: [1.0, 0.12, 0.03], mist: [0.18, 0.04, 0.04, 0.35], amb: 0.38, tint: [1.04, 0.95, 0.95], sat: 0.48, lamps: [[-678, -328], [678, -328], [678, 277], [-678, 277]] }
   };
 
   /* ───────── 굽기: 색+매끈함, 높이+빛 자리+빛 종류 ─────────
@@ -154,11 +156,13 @@
     '  alb=c;gloss=.30+.35*lum(b);h=.30+.55*lum(c);em=ss(.34,.72,mx)*ss(.35,.7,sat)*ss(.03,.16,mx-max3(b))*(1.-out_);id=.49*h21(floor(p/7.)+3.);',
     '  if(u_room<.5)em*=step(c.r*1.3,c.b)*step(abs(p.x+4.),362.)*step(u_F.y,ap.y);else if(u_room>1.5)em*=step(c.r*1.1,c.b);',   // 사무실은 랙의 LED만 깜박인다(전선·상자·소화기는 그대로)
     '  float fs=max(ap.x/u_F.x,ap.y/u_F.y),fm=ss(1.,.965,fs)*(1.-out_);vec3 k0=vec3(alb);float k1=gloss,k2=h,k3=em,k4=id;',            // 바닥에는 타일·구멍·케이블 도랑·코어 받침을 얹는다
-    '  if(fm>0.){floor_(p,fs*.7407);float dt=lum(alb)/.21;vec3 ti=alb/max(lum(alb),.01);float r=length(p);float own=max(ss(172.,170.,r),step(u_room,1.5)*max(ss(33.,30.,ap.y)*step(150.,ap.x)*step(.5,u_room),ss(29.,26.,ap.x)*step(150.,ap.y)));',
+    '  if(fm>0.&&u_room<1.5){floor_(p,fs*.7407);float dt=lum(alb)/.21;vec3 ti=alb/max(lum(alb),.01);float r=length(p);float own=max(ss(172.,170.,r),step(u_room,1.5)*max(ss(33.,30.,ap.y)*step(150.,ap.x)*step(.5,u_room),ss(29.,26.,ap.x)*step(150.,ap.y)));',
     '   vec3 fl=k0*(.30+1.05*dt)+vec3(.018,.022,.028)*dt;fl=mix(fl,(k0+.045)*mix(vec3(1.),ti,.5)*dt*1.35,own);if(u_alert>.5)fl=fl*(u_room<.5?2.3:1.5)+.006;alb=mix(k0,fl,fm);gloss=mix(k1,gloss,fm);h=mix(k2,h,fm);if(fm<.5){em=k3;id=k4;}',
     '   if(u_room<.5&&u_alert<.5){vec2 c=(ap-vec2(420.,205.))/vec2(330.,185.);float pl=exp(-dot(c,c))*fm;alb=alb*(1.+.60*pl)+vec3(.002,.007,.010)*pl;}}',   // 천장 등 네 개의 빛 웅덩이
-    '  vec2 a=ap-u_F;float v=max(a.x,a.y)+3.;if(abs(v-6.)<9.){float l=1.-ss(1.,2.4,abs(v-6.));alb=mix(alb,vec3(.05,.06,.08),.55*ss(9.,6.,abs(v-6.)));float u=side?p.y:p.x;float sg=abs(fract(u/130.)-.5)*130.;l*=ss(13.,11.,sg);alb=mix(alb,vec3(.20,.198,.19)*(.8+.5*fbm(vec2(u*.05,3.))),(1.-ss(2.4,3.6,abs(v-6.)))*(1.-l));id=.85;em=l;}',
-    '  float wm=ss(.02,.22,alb.r-alb.b);alb=mix(vec3(lum(alb))*vec3(1.01,1.,.985),alb,mix(u_room>.5&&u_room<1.5?.50:.34,.72,wm));',
+    '  vec2 a=ap-u_F;float v=max(a.x,a.y)+3.;if(u_room<1.5&&abs(v-6.)<9.){float l=1.-ss(1.,2.4,abs(v-6.));alb=mix(alb,vec3(.05,.06,.08),.55*ss(9.,6.,abs(v-6.)));float u=side?p.y:p.x;float sg=abs(fract(u/130.)-.5)*130.;l*=ss(13.,11.,sg);alb=mix(alb,vec3(.20,.198,.19)*(.8+.5*fbm(vec2(u*.05,3.))),(1.-ss(2.4,3.6,abs(v-6.)))*(1.-l));id=.85;em=l;}',
+    '  if(u_room>1.5&&fs<1.){em=0.;gloss=u_room>2.5?.24:.55;h=.32;}',
+    '  if(u_room>2.5&&fs<1.)alb=mix(alb,textureLod(u_img,uv,1.5).rgb,.5);',
+    '  float wm=ss(.02,.22,alb.r-alb.b);if(u_room<2.5)alb=mix(vec3(lum(alb))*vec3(1.01,1.,.985),alb,mix(u_room>.5&&u_room<1.5?.50:.34,.72,wm));',
     ' }',
     '#else',
     ' if(s<1./T)floor_(p,s);else if(s<1.)face(p,s,side);else{vec2 a=ap-W;top_(p,a.x>a.y);}',
@@ -183,6 +187,7 @@
   /* ───────── 매 프레임: 방 + 움직이는 빛 + 냉기. MIX가 켜지면 방 둘을 잇는다 ─────────
      u_tr = (종류 1 경보·2 내려가기·3 겹침, 0~1, 앞 방 확대, 다음 방 확대) */
   var BG = [
+    'uniform sampler2D u_sky;uniform vec4 u_orbit;',
     'uniform sampler2D u_t0,u_t1,u_light,u_prev,u_noise;uniform vec4 u_inv;uniform vec2 u_cam,u_half,u_ires,u_isPic;uniform vec3 u_amb;',
     'uniform float u_time,u_danger,u_pulse,u_wave,u_cold,u_power;uniform vec3 u_c0,u_c1,u_gc,u_pc;uniform vec4 u_mist;uniform vec2 u_F;uniform sampler2D u_gnd;uniform vec4 u_gr;in vec2 v_uv;out vec4 o;',
     '#ifdef MIX\nuniform sampler2D u_t2,u_t3;uniform vec4 u_tr;\n#define GM gm\n#else\n#define GM 1.\n#endif\n#define KW ' + K.toFixed(5),
@@ -200,6 +205,19 @@
     '#else',
     ' vec2 uv=p/u_half*.5+.5;A=texture(u_t0,uv,-.5);B=texture(u_t1,uv,-.5);',
     '#endif',
+    // 유리 틀은 방과 함께 굽고 천체는 매 프레임 별도 좌표로 읽는다.
+    ' if(u_orbit.x+u_orbit.y>0.){float sky=u_orbit.x;',
+    '#ifdef MIX',
+    '  if(u_tr.x>1.5&&u_tr.x<2.5)sky=s0<u_tr.w?u_orbit.y:u_orbit.x;',
+    '  else sky=mix(u_orbit.x,u_orbit.y,smoothstep(0.,1.,u_tr.y));',
+    '#endif',
+    '  vec2 uvSky=(p+vec2(0.,-2.))/vec2(1760.,844.)+.5;',
+    '  float inside=1.-smoothstep(.491,.5,max(abs(uvSky.x-.5),abs(uvSky.y-.5)));',
+    '  uvSky+=vec2(u_orbit.z,-.012*u_orbit.z)+vec2(.009,.006)*sin(u_orbit.w*vec2(.074,.052));',
+    '  vec3 space=texture(u_sky,uvSky).rgb;float glass=sky*inside;',
+    '  float hot=smoothstep(.10,.5,space.r-space.b);',
+    '  A.rgb+=space*(1.-A.rgb)*glass*mix(.75,.53,hot);A.a=mix(A.a,.49,glass);',
+    '  float refl=exp(-length(p-vec2(0.,21.))/167.);A.rgb+=glass*vec3(.025,.065,.085)*refl;}',
     ' vec2 q=px*u_ires;vec2 n=B.xy*2.-1.;n.y=-n.y;',
     ' if(u_gr.z>.5){vec4 G=texture(u_gnd,p*KW*u_gr.xy*.5+.5);vec2 gi=step(abs(p*KW*u_gr.xy),vec2(.995));G*=gi.x*gi.y*GM;A.rgb=A.rgb*(1.-G.a)+G.rgb;A.a*=1.-.75*G.a;B.z*=1.-.8*G.a;}',   // 바닥 흔적
     ' vec3 alb=toLin(A.rgb);float gloss=A.a,s=max(abs(p.x)/W.x,abs(p.y)/W.y);',
@@ -247,8 +265,8 @@
   /* ───────── 어느 방을 보여 줄지와 전환 ───────── */
   function Stage() { this.calm = false; this.reset(true); this.a = 's1'; }
   Stage.K = K; Stage.ROOMS = ROOMS; Stage.BAKE = BAKE; Stage.BAKE_B = BAKE_B; Stage.BG = BG;
-  Stage.of = function (wave) { return Math.min(2, Math.floor(Math.max(0, wave || 0) / 5)); };
-  Stage.key = function (i, boss) { return 's' + (Math.max(0, Math.min(2, i)) + 1) + (boss ? '_boss' : ''); };
+  Stage.of = function (wave, main) { wave = Math.max(0, wave || 0); return wave >= (main || 20) ? 2 : Math.min(3, Math.floor(wave / 5)); };
+  Stage.key = function (i, boss) { return 's' + (i >= 4 ? 3 : Math.max(0, i) + 1) + (boss ? '_boss' : ''); };
 
   Stage.prototype.reset = function (hard) { // 새 판: 첫 방으로
     this.downWave = -1; this.downT = 0; this.sim = null; this.wantFade = true;
@@ -259,17 +277,17 @@
   };
   // 지금 있어야 할 방
   Stage.prototype.want = function (sim) {
-    var i = Stage.of(sim.wave);
+    var i = Stage.of(sim.wave, sim.mainWaves);
     if (sim.boss) return Stage.key(i, true);
-    if (this.downWave === sim.wave) return this.downT > 2.1 && (sim.state === 'cards' || sim.state === 'between') ? Stage.key(i + 1, false) : Stage.key(i, true);
-    if (sim.state === 'cards' || sim.state === 'between') i = Stage.of(sim.wave + 1); // 웨이브 사이에 이어 한 판
+    if (this.downWave === sim.wave) return this.downT > 2.1 && (sim.state === 'cards' || sim.state === 'between') ? Stage.key(Stage.of(sim.wave + 1, sim.mainWaves), false) : Stage.key(i, true);
+    if (sim.state === 'cards' || sim.state === 'between') i = Stage.of(sim.wave + 1, sim.mainWaves); // 웨이브 사이에 이어 한 판
     return Stage.key(i, false);
   };
   // 곧 쓸 방을 미리 구워 둔다
   Stage.prototype.soon = function (sim) {
-    var i = Stage.of(sim.wave), w = sim.waveDef();
+    var i = Stage.of(sim.wave, sim.mainWaves), w = sim.waveDef();
     if (this.b) return this.b;
-    if (sim.boss || this.downWave === sim.wave) return Stage.key(i + 1, false);
+    if (sim.boss || this.downWave === sim.wave) return Stage.key(Stage.of(sim.wave + 1, sim.mainWaves), false);
     return w && w.boss || sim.wave % 5 >= 3 ? Stage.key(i, true) : null;
   };
   // ready(key): 그 방이 구워졌는지. 돌려주는 값은 이번 프레임에 도착했는지(먼지와 흔들림에 쓴다)
@@ -306,7 +324,7 @@
     if (this.mode === 1) k = Math.min(1, k * 1.6); else if (this.mode === 2) k = k < 0.3 ? 0 : Math.min(1, (k - 0.3) / 0.4);
     o = o || {}; for (i = 0; i < m.length; i++) o[m[i]] = A[m[i]].map(function (v, j) { return v + (B[m[i]][j] - v) * k; });
     o.sat = A.sat + (B.sat - A.sat) * k; o.amb = A.amb + (B.amb - A.amb) * k; o.power = this.power; o.a = this.a; o.b = this.b; o.mode = this.mode; o.t = Math.min(1, this.t); o.zA = this.zA; o.zB = this.zB;
-    o.alert = A.alert + (B.alert - A.alert) * k; return o;
+    o.alert = A.alert + (B.alert - A.alert) * k; o.calm = this.calm; return o;
   };
   // 비상등: 벽 위 네 자리에서 도는 붉은 빛줄기. 전장과 적을 함께 비춘다
   var LAMPS = [[-870, -410], [870, -410], [870, 410], [-870, 410]];

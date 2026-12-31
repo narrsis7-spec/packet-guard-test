@@ -1,10 +1,13 @@
 (function (PG) {
   'use strict';
 
-  var keys = { slot1: 'Digit1', slot2: 'Digit2', slot3: 'Digit3', cooling: 'Digit4', pause: 'KeyP', speed: 'KeyF', mute: 'KeyM', restart: 'KeyR', left: 'ArrowLeft', right: 'ArrowRight', select: 'Enter', back: 'Escape', space: 'Space' };
-  var defaults = { music: 0.7, effects: 0.7, muted: false, flash: '', shake: true, damage: true, autoPause: true, fullscreen: false };
+  var keys = { slot1: 'Digit1', slot2: 'Digit2', slot3: 'Digit3', cooling: 'Digit4', pause: 'KeyP', speed: 'KeyF', mute: 'KeyM', restart: 'KeyR', left: 'ArrowLeft', right: 'ArrowRight', select: 'Enter', back: 'Escape', space: 'Space', vaccine: 'KeyV' };
+  var defaults = { music: 0.7, effects: 0.7, muted: false, flash: '', shake: true, damage: true, autoPause: true, fullscreen: false, vaccineRescue: true };
   var current = null, save = null;
-  var labels = { slot1: '연사 / 카드 1', slot2: '방화벽 / 카드 2', slot3: '수리 / 카드 3', cooling: '냉각', pause: '일시정지', speed: '배속', mute: '음소거', restart: '재시작', left: '이전 카드', right: '다음 카드', select: '선택 / 시작', back: '뒤로 / 일시정지', space: '일시정지 보조' };
+  var labels = { slot1: '연사 / 카드 1', slot2: '방화벽 / 카드 2', slot3: '수리 / 카드 3', cooling: '냉각', pause: '일시정지', speed: '배속', mute: '음소거', restart: '재시작', left: '이전 카드', right: '다음 카드', select: '선택 / 시작', back: '뒤로 / 일시정지', space: '일시정지 보조', vaccine: '백신' };
+
+  keys.box = 'KeyB';
+  labels.box = '상자 열기';
 
   function validKey(v) {
     return typeof v === 'string' && /^(Key[A-Z]|Digit[0-9]|Numpad[0-9]|Arrow(Left|Right|Up|Down)|Enter|Space|Escape|F(?:[1-9]|1[0-2]))$/.test(v) && v !== 'F3';
@@ -20,7 +23,7 @@
       if (/^(full|low|off)$/.test(old.flash)) out.flash = old.flash;
     }
     ['music', 'effects'].forEach(function (k) { if (typeof source[k] === 'number' && isFinite(source[k])) out[k] = Math.max(0, Math.min(1, source[k])); });
-    ['muted', 'shake', 'damage', 'autoPause', 'fullscreen'].forEach(function (k) { if (typeof source[k] === 'boolean') out[k] = source[k]; });
+    ['muted', 'shake', 'damage', 'autoPause', 'fullscreen', 'vaccineRescue'].forEach(function (k) { if (typeof source[k] === 'boolean') out[k] = source[k]; });
     if (/^(full|low|off)$/.test(source.flash)) out.flash = source.flash;
     out.keys = {};
     Object.keys(keys).forEach(function (k) {
@@ -80,7 +83,7 @@
       var s = current, top = box.scrollTop;
       box.innerHTML = '<header><h1>설정</h1><button data-close>닫기</button></header>' +
         ['music', 'effects'].map(function (k) { return '<label class="setting-row"><span>' + (k === 'music' ? '배경음' : '효과음') + '</span><input type="range" min="0" max="100" value="' + Math.round(s[k] * 100) + '" data-setting="' + k + '"><output>' + Math.round(s[k] * 100) + '</output></label>'; }).join('') +
-        ['muted', 'shake', 'damage', 'autoPause', 'fullscreen'].map(function (k, i) { return '<label class="setting-row"><span>' + ['음소거', '화면 흔들림', '피해 숫자', '자동 일시정지', '전체화면'][i] + '</span><input type="checkbox" data-setting="' + k + '" ' + (s[k] ? 'checked' : '') + '></label>'; }).join('') +
+        ['muted', 'shake', 'damage', 'autoPause', 'fullscreen', 'vaccineRescue'].map(function (k, i) { return '<label class="setting-row"><span>' + ['음소거', '화면 흔들림', '피해 숫자', '자동 일시정지', '전체화면', '백신 자동 구조'][i] + '</span><input type="checkbox" data-setting="' + k + '" ' + (s[k] ? 'checked' : '') + '></label>'; }).join('') +
         '<label class="setting-row"><span>번쩍임</span><select data-setting="flash">' + [['full', '보통'], ['low', '줄임'], ['off', '끔']].map(function (v) { return '<option value="' + v[0] + '" ' + ((s.flash || (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'low' : 'full')) === v[0] ? 'selected' : '') + '>' + v[1] + '</option>'; }).join('') + '</select></label>' +
         '<h2>단축키</h2>' + Object.keys(labels).map(function (k) { return '<div class="setting-row"><span>' + labels[k] + '</span><button data-key="' + k + '">' + (waiting === k ? '키 누르기' : PG.Settings.text(s.keys[k])) + '</button>' +
           (pending && pending.action === k ? '<div role="alert">' + labels[pending.other] + '와 겹침 <button data-swap>바꿔치기</button><button data-cancel>취소</button></div>' : '') + '</div>'; }).join('') +

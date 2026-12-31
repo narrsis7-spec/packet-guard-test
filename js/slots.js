@@ -29,6 +29,22 @@
           auto: raw.auto && typeof raw.auto === 'object' ? Object.assign({}, raw.auto, { cooling: false }) : raw.auto
         });
       }
+      if (raw.spent && Object.hasOwn(raw.spent, 'chest') || raw.hw && Object.hasOwn(raw.hw, 'chest')) {
+        var spent = raw.spent && raw.spent.chest || 0;
+        if (!Number.isFinite(spent) || spent < 0) return false;
+        expected = Object.assign({}, expected, {
+          chips: Math.round((raw.chips + spent) * 1e6) / 1e6,
+          hw: Object.assign({}, expected.hw), spent: Object.assign({}, expected.spent),
+          auto: Object.assign({}, expected.auto)
+        });
+        delete expected.hw.chest; delete expected.spent.chest;
+      }
+      if (expected.auto && Object.hasOwn(expected.auto, 'chest')) {
+        expected = Object.assign({}, expected, { auto: Object.assign({}, expected.auto) });
+        delete expected.auto.chest;
+      }
+      if (raw.autoMain && raw.autoMain.reserve === 100 && raw.autoMainVersion !== 1)
+        expected = Object.assign({}, expected, { autoMain: Object.assign({}, raw.autoMain, { reserve: 0 }) });
       return kept(expected, PG.Save.clean(raw));
     } catch (e) { return false; }
   }
@@ -80,6 +96,7 @@
         raw: raw,
         at: o.at,
         wave: root.wave,
+        mainWaves: root.mainWaves == null && (root.diff === 'endless' || root.wave >= 15 || root.wave === 14 && root.state === 'choice') ? 15 : root.mainWaves,
         diff: typeof root.diff === 'string' ? root.diff : 'easy',
         runId: typeof root.runId === 'string' ? root.runId : null
       };
@@ -119,8 +136,9 @@
             slot: i + 1,
             empty: false,
             diff: meta.diff,
-            diffName: PG.diffName(meta.diff, meta.wave),
+            diffName: PG.diffName(meta.diff, meta.wave, meta.mainWaves),
             wave: meta.wave + 1,
+            mainWaves: meta.mainWaves,
             at: meta.at,
             dateText: formatDate(meta.at),
             runId: meta.runId
@@ -246,7 +264,7 @@
       return {
         ok: true,
         current: { chips: Math.floor(Number(curSave.chips) || 0), best: Math.floor(Number(curSave.best) || 0) },
-        incoming: { chips: Math.floor(data.save.chips), best: data.save.best },
+        incoming: { chips: Math.floor(PG.Save.clean(data.save).chips), best: data.save.best },
         payload: data
       };
     },
@@ -275,7 +293,7 @@
       var sim = opts.sim || null;
       var box = document.createElement('dialog');
       box.className = 'slots plate pg-slots';
-      box.setAttribute('aria-label', '저장');
+      box.setAttribute('aria-label', opts.mode === 'title' ? '불러오기' : '저장');
 
       var pending = null;
       var msg = '';
@@ -306,7 +324,7 @@
         var cards = items.map(function (it) {
           var info = it.empty
             ? '<span class="slot-empty">비어 있음</span>'
-            : '<span class="slot-meta"><span class="slot-diff">' + escapeHtml(it.diffName) + '</span><span class="slot-wave">' + it.wave + '웨이브</span><time class="slot-date">' + escapeHtml(it.dateText) + '</time></span>';
+            : '<span class="slot-meta"><span class="slot-diff">' + escapeHtml(it.diffName) + '</span><span class="slot-wave">' + escapeHtml(PG.place(it.wave - 1, it.diff, it.mainWaves).text) + '</span><time class="slot-date">' + escapeHtml(it.dateText) + '</time></span>';
           var isPending = pending && pending.slot === it.slot;
           var actions = '';
           if (isPending) {
@@ -334,7 +352,7 @@
             var cur = pending.inspected.current, inc = pending.inspected.incoming;
             preview = '<div class="import-preview" role="status">' +
               '<div class="preview-row"><span>데이터 칩</span><strong>' + numText(cur.chips) + ' → ' + numText(inc.chips) + '</strong></div>' +
-              '<div class="preview-row"><span>최고 웨이브</span><strong>' + cur.best + ' → ' + inc.best + '</strong></div>' +
+              '<div class="preview-row"><span>최고 기록</span><strong>' + (cur.best ? PG.place(cur.best - 1, 'easy').text : '없음') + ' → ' + (inc.best ? PG.place(inc.best - 1, 'easy').text : '없음') + '</strong></div>' +
               '<div class="preview-actions">' +
                 '<button type="button" data-act="confirm-import" class="accent">가져오기 확인</button>' +
                 '<button type="button" data-act="cancel">취소</button>' +
@@ -352,7 +370,7 @@
         }
 
         var alertHtml = msg ? '<p class="slot-msg ' + escapeHtml(msgKind) + '" role="alert">' + escapeHtml(msg) + '</p>' : '';
-        box.innerHTML = '<header><h1>저장</h1><button type="button" data-close>닫기</button>' + alertHtml + '</header>' + // 알림은 스크롤해도 보이는 머리글에 둔다
+        box.innerHTML = '<header><h1>' + (opts.mode === 'title' ? '불러오기' : '저장') + '</h1><button type="button" data-close>닫기</button>' + alertHtml + '</header>' + // 알림은 스크롤해도 보이는 머리글에 둔다
           '<section class="slot-list">' + cards + '</section>' +
           fileSection;
         box.appendChild(fileInput);

@@ -6,39 +6,8 @@
 
   var SHOW_MS = 1050;
   var FADE_MS = 200;
-  var ORDER = ['hp', 'combo', 'time', 'repair'];
   var GRADES = { S: 1, A: 1, B: 1, C: 1 };
   var stateMap = typeof WeakMap === 'function' ? new WeakMap() : null;
-
-  var num = PG.num;
-
-  function mmss(t) {
-    t = Math.max(0, Math.floor(t || 0));
-    return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
-  }
-
-  function formatItem(id, value) {
-    if (value == null || !isFinite(value)) return '';
-    if (id === 'hp') return '체력 ' + Math.max(0, Math.round(value * 100)) + '%';
-    if (id === 'time') return value < 60 ? '시간 ' + Math.max(0, Math.round(value)) + '초' : '시간 ' + mmss(value);
-    if (id === 'combo') return '연속 ' + num(value);
-    if (id === 'repair') return '수리 ' + num(value) + '회';
-    return '';
-  }
-
-  function pickBest(items) {
-    if (!items || typeof items !== 'object') return null;
-    var best = null;
-    for (var i = 0; i < ORDER.length; i++) {
-      var id = ORDER[i], r = items[id];
-      if (!r || r.value == null || r.score == null || !(r.max > 0)) continue;
-      var ratio = r.score / r.max;
-      if (!best || ratio > best.ratio) {
-        best = { id: id, value: r.value, score: r.score, max: r.max, ratio: ratio, text: formatItem(id, r.value) };
-      }
-    }
-    return best;
-  }
 
   function isReducedMotion() {
     try {
@@ -130,7 +99,7 @@
     var rawGrade = String(data.grade || 'C').toUpperCase();
     var grade = GRADES[rawGrade] ? rawGrade : 'C';
     var wave = Math.max(1, Math.floor(Number(data.wave) || 1));
-    var best = pickBest(data.items);
+    var reason = PG.damageText(data) + (data.chips ? ' · 칩 +' + PG.num(data.chips) : '');
     var reduced = isReducedMotion();
     var flash = resolveFlash(data, opts);
 
@@ -141,21 +110,15 @@
     el.dataset.reduced = reduced ? '1' : '0';
 
     st.gradeEl.textContent = grade;
-    st.waveEl.textContent = '웨이브 ' + wave;
-    if (best && best.text) {
-      st.bestEl.textContent = best.text;
-      st.bestEl.hidden = false;
-    } else {
-      st.bestEl.textContent = '';
-      st.bestEl.hidden = true;
-    }
-
+    st.waveEl.textContent = data.place || '웨이브 ' + wave;
+    st.bestEl.textContent = reason;
+    st.bestEl.hidden = false;
     el.hidden = false;
     void el.offsetWidth;
     el.classList.add('is-show');
 
     // 화면 읽기 프로그램에는 한 번만 짧게 알린다
-    var announce = '웨이브 ' + wave + ' 등급 ' + grade;
+    var announce = st.waveEl.textContent + ' 등급 ' + grade + ' · ' + reason;
     st.live.textContent = '';
     void st.live.offsetWidth;
     st.live.textContent = announce;
@@ -176,8 +139,6 @@
   PG.GradeStamp = {
     show: show,
     hide: hide,
-    pickBest: pickBest,
-    formatItem: formatItem,
     SHOW_MS: SHOW_MS
   };
 

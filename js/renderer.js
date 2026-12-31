@@ -343,6 +343,7 @@
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.DITHER);
 
     if (this._job && this._job.src && this._job.src.close) this._job.src.close(); // 그래픽이 끊겼다 돌아왔다. 옛 텍스처는 이미 없으니 굽던 그림만 놓아준다
+    this._sky = null;
     this._rt = null; this._rooms = {}; this._job = null; this._wantK = null; this._pics = this._pics || {}; this._frame = 0; this._out = null; this._qs = []; this._qfree = [];
     this._noiseTex = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this._noiseTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, NOISE || (NOISE = noisePix())); gl.generateMipmap(gl.TEXTURE_2D);
@@ -642,7 +643,24 @@
   }
   // 그 방을 쓸 수 있는지. 없으면 굽기를 줄 세운다(그림이 있으면 그림이 풀린 뒤에)
   P.roomReady = function (key) { this._wantK = key; this._wantF = this._frame; return !!this._rooms[key] || (this._askRoom(key), false); };
+  // 우주와 경보 방이 같은 하늘을 공유한다. 그래픽 복구 때는 묶음에서 다시 읽는다.
+  P._orbit = function () {
+    var im = this._pics.s3_sky, src = PG.BG_BUNDLE && PG.BG_BUNDLE.s3_sky;
+    if (this._sky || !src) return;
+    if (!im) { im = this._pics.s3_sky = {}; loadPic(im, src); }
+    if (!im.ok) return;
+    var gl = this.gl;
+    this._sky = gl.createTexture(); this._bind(8, this._sky);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, im.img);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    if (im.img.close) im.img.close();
+    delete this._pics.s3_sky;
+  };
   P._askRoom = function (key) {
+    if (key === 's3' || key === 's3_boss') this._orbit();
     var self = this, src = PG.BG_BUNDLE && PG.BG_BUNDLE[key], im = this._pics[key], r = this._rooms[key]; if (!key || r && r.pic && !r.blank && r.den >= this._density() - 0.01 || this._job && this._job.key === key) return;
     if (src && !im) { im = this._pics[key] = { ok: false, bad: false, img: null }; loadPic(im, src); }
     if (r && r.den >= this._density() - 0.01 && (r.pic || !im || im.bad || !im.ok)) return; // 이미 있다
@@ -908,6 +926,9 @@
       gl.uniform2f(u.u_half, HALF_X, HALF_Y); gl.uniform2f(u.u_ires, 1 / rt.w, 1 / rt.h); gl.uniform3f(u.u_amb, ar, ag, ab); gl.uniform2f(u.u_isPic, RA.pic ? 1 : 0, RB && RB.pic ? 1 : 0);
       gl.uniform1f(u.u_time, this._time % 3600); gl.uniform1f(u.u_danger, b.danger * (0.8 + b.dangerPulse * Math.sin(this._time * 5))); gl.uniform1f(u.u_pulse, b.pulse); gl.uniform1f(u.u_wave, Math.min(12, this._waveS)); gl.uniform1f(u.u_cold, b.cold); gl.uniform1f(u.u_power, lk.power);
       v3('u_c0', lk.c0); v3('u_c1', lk.c1); v3('u_gc', lk.gate); v3('u_pc', b.pc || lk.c0); gl.uniform2f(u.u_F, RA.pic ? lk.flr[0] : 666.67, RA.pic ? lk.flr[1] : 325.93); gl.uniform4f(u.u_mist, lk.mist[0], lk.mist[1], lk.mist[2], lk.mist[3]);
+      var orbit = this._sky && RA.pic && SB().ROOMS[lk.a].room === 2, orbitB = this._sky && RB && RB.pic && SB().ROOMS[lk.b].room === 2;
+      this._bind(8, this._sky || this._noiseTex); gl.uniform1i(u.u_sky, 8);
+      gl.uniform4f(u.u_orbit, orbit ? 1 : 0, orbitB ? 1 : 0, this.rot ? .045 : 0, lk.calm ? 0 : this._time);
       this._bind(7, gUse ? GR.tex : this._atlasTex); gl.uniform1i(u.u_gnd, 7); gl.uniform4f(u.u_gr, gUse ? 1 / GR.hx : 0, gUse ? 1 / GR.hy : 0, gUse ? 1 : 0, 0);
       this._full();
     } else gl.clear(gl.COLOR_BUFFER_BIT);

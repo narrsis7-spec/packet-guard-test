@@ -107,7 +107,10 @@
       case 'vaccineActivate': if (!this.armSim || !(o = this.foeAt(this.armSim, ev.target, 1))) break; z = f.dazzle(.06); f.ring(o.x, o.y, o.e.b.r*1.6, 5, .22, 4, 2*z, .5*z, .3*z, .6); f.sparks(o.x, o.y, 0, Math.PI, 6, 100, 300, 2*z, .5*z, .3*z, .2); break;
       case 'vaccineCleanse': z = f.dazzle(.1); f.ring(0, 0, 20, 180, .55, 14, .45*z, 2.1*z, 2*z, .8); f.sparks(0, 0, 0, Math.PI, 12, 120, 280, .6*z, 2*z, 1.9*z, .42); f.slabs(0, 0, 6, 4, 9, .3, .5, [.4, 1.7, 1.6]); break;
       case 'vaccineReflect': z = f.dazzle(.12); f.ring(0, 0, 40, 180, .3, 7, 2*z, 1.4*z, .4*z, .6); f.sparks(0, 0, 0, Math.PI, Math.min(8, ev.count || 1), 140, 400, 2*z, 1.4*z, .4*z, .2); break;
-      case 'vaccinePatch': z = f.dazzle(.1); f.ring(0, 0, 20, 1600, .8, 24, .6*z, 1.8*z, 2.2*z, .65*f.fl.ring); f.pocket(0, 0, 220, [.6*z*f.fl.ring, 1.8*z*f.fl.ring, 2.2*z*f.fl.ring], f.flashMode === 'off' ? 2 : 0, true); break;
+      case 'vaccinePatch': z = f.dazzle(.16);
+        f.ring(0, 0, 10, 1000, .45, 48, .8*z, 2*z, 2.2*z, .8*f.fl.ring);
+        f.sparks(0, 0, 0, Math.PI, 32, 380, 1100, .7*z, 2*z, 2*z, .6);
+        f.ring(0, 0, 20, 1800, .9, 32, .6*z, 1.8*z, 2.2*z, .65*f.fl.ring); f.pocket(0, 0, 340, [.6*z*f.fl.ring, 1.8*z*f.fl.ring, 2.2*z*f.fl.ring], f.flashMode === 'off' ? 2 : 0, true); break;
       case 'synergyFrost': case 'cryoLine': n = this.armHits = (this.armHits || 0) + 1; if (n > 12) break; z = f.dazzle(.05); f.ring(ev.x, ev.y, 5, ev.r, .3, 4, .6*z, 1.7*z, 2.1*z, .5); for (i = 0; i < 3; i++) flake(f, ev.x, ev.y, 70, 7, .4); break;
       case 'synergyLink': n = this.armHits = (this.armHits || 0) + 1; if (n > 12) break; z = f.dazzle(.04); f.chainArc([ev.x, ev.y, ev.x2, ev.y2], [1.2*z, 1.4*z, 2.2*z], 3, 0, .18); break;
       case 'synergyBolt': n = this.armHits = (this.armHits || 0) + 1; if (n > 12 || !this.armSim) break; z = f.dazzle(.08); for (i = 0; i < Math.min(6, ev.ids.length); i++) { o = this.armSim.enemies.find(function (e) { return e.id === ev.ids[i]; }); if (o) f.zap(o.b.x, o.b.y, 35, .3, [1.2*z, 1.4*z, 2.2*z]); } break;

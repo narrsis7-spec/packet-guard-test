@@ -349,22 +349,24 @@
       solar: { first: 9, every: 15, warn: 3, dur: 4.5, ramp: 0.4, body: 170, shot: 260, debris: 240, weak: 0.6, weakFor: 1.8, grow: 0.08, bossGap: 4 } }
   ];
   PG.WEAPONS.forEach(function (w) { if (w.kind === 'awk') PG.STAGES.forEach(function (st) { if (st.arm[w.id] === undefined) st.arm[w.id] = st.arm[w.from[0]]; }); });
-  PG.stage = function (wave) { return PG.STAGES[Math.min(PG.STAGES.length - 1, Math.floor(wave / PG.STAGE_LEN))]; };
+  PG.stage = function (wave, main) { return PG.STAGES[wave >= (main == null ? PG.MAIN_WAVES : main) ? 2 : Math.min(PG.STAGES.length - 1, Math.floor(wave / PG.STAGE_LEN))]; };
   // 스테이지 n(0부터)에서 벌 수 있는 골드 어림(콤보·카드 빼고). 계속할지 고르는 화면이 쓴다
-  PG.waveDef = function (id, n) {
+  PG.waveDef = function (id, n, main) {
+    main = main == null ? PG.MAIN_WAVES : main;
     if (!Number.isSafeInteger(n) || n < 0) return;
-    if (PG.endlessWave && n >= PG.MAIN_WAVES) return PG.endlessWave(n);
-    if (id && id !== 'easy' && id !== 'endless' && PG.diffWave && n < PG.MAIN_WAVES) return PG.diffWave(id, n);
+    if (PG.endlessWave && n >= main) return PG.endlessWave(n, main);
+    if (id && id !== 'easy' && id !== 'endless' && PG.diffWave && n < main) return PG.diffWave(id, n);
     return PG.WAVES[n];
   };
-  PG.stageGold = function (n, diff) {
-    var g = 0, k, i, q, d, mul = PG.stage(n * PG.STAGE_LEN).gold;
+  PG.stageGold = function (n, diff, main) {
+    var g = 0, k, i, q, d, mul = PG.stage(n * PG.STAGE_LEN, main).gold;
     for (k = 0; k < PG.STAGE_LEN; k++) {
-      var w = PG.waveDef(diff, n * PG.STAGE_LEN + k); if (!w) break;
+      var w = PG.waveDef(diff, n * PG.STAGE_LEN + k, main); if (!w) break;
       g += w.bonus;
       for (i = 0; i < w.groups.length; i++) {
         q = w.groups[i]; d = PG.ENEMIES[q.type];
-        g += q.n * (q.cap ? 0.4 : 1) * (d.gold + (d.split || 0) * PG.ENEMIES.bug_mini.gold + (d.shards || 0) * PG.ENEMIES.fork_shard.gold);
+        if (!d) continue;
+        g += (w.killRate || 1) * q.n * (q.cap ? 0.4 : 1) * (d.gold + (d.split || 0) * PG.ENEMIES.bug_mini.gold + (d.shards || 0) * PG.ENEMIES.fork_shard.gold);
       }
     }
     return Math.round(g * mul / 10) * 10;
@@ -392,9 +394,9 @@
     green: [0.25, 0.95, 0.55], violet: [0.60, 0.40, 1.0], white: [1, 1, 1], ice: [0.55, 0.85, 1.0], slate: [0.12, 0.16, 0.24]
   };
 
-  // 화면에 적는 난이도 이름. 15웨이브를 넘겨 이어 간 판은 무한이다. wave는 0부터
-  PG.isEndless = function (diff, wave) { return diff === 'endless' || wave >= PG.MAIN_WAVES; };
-  PG.diffName = function (diff, wave) { return PG.isEndless(diff, wave) ? '무한' : PG.DIFFS && PG.DIFFS[diff] ? PG.DIFFS[diff].name : '초보'; };
+  // 화면에 적는 난이도 이름. 본편 마지막 웨이브를 넘겨 이어 간 판은 무한이다. wave는 0부터
+  PG.isEndless = function (diff, wave, main) { return diff === 'endless' || wave >= (main == null ? PG.MAIN_WAVES : main); };
+  PG.diffName = function (diff, wave, main) { return PG.isEndless(diff, wave, main) ? '무한' : PG.DIFFS && PG.DIFFS[diff] ? PG.DIFFS[diff].name : '초보'; };
 
   // 화면에 적는 수. 백만부터는 만·억·조·경·해·자로 줄이고 남는 자리는 버린다
   var UNITS = ['만', '억', '조', '경', '해', '자'];

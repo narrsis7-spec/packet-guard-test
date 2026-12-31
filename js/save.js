@@ -64,7 +64,7 @@
   function blank() {
     var up = {};
     PG.UPGRADES.forEach(function (u) { up[u.id] = 0; });
-    return { v: 3, chips: 0, up: up, hw: {}, spent: {}, auto: { cooling: false, rapid: false, firewall: false, repair: false, chest: false }, firstClear: {}, firstBy: {}, endlessBy: { wave: [], boss: [] }, diff: { last: 'easy', open: ['easy'] }, startWeapon: 'weapon_railgun', endlessBest: 0, endlessBossBest: 0, endlessFrom: null, ledger: {}, closedRuns: {}, wonRuns: {}, settings: {}, best: 0, bossBest: 0, coreSkin: 0, score: 0, runs: 0, wins: 0, mute: false, vol: 0.7, flash: '', autoMain: { on: true, reserve: 100 }, lastSeen: 0, offlineChips: 0, firstS: {}, signatureDB: {}, signatureProgress: null };
+    return { v: 3, recordMainWaves: 20, chips: 0, up: up, hw: {}, spent: {}, auto: { cooling: false, rapid: false, firewall: false, repair: false }, firstClear: {}, firstBy: {}, endlessBy: { wave: [], boss: [] }, diff: { last: 'easy', open: ['easy'] }, startWeapon: 'weapon_railgun', endlessBest: 0, endlessBossBest: 0, endlessFrom: null, ledger: {}, waveCredits: {}, closedRuns: {}, wonRuns: {}, settings: {}, best: 0, bossBest: 0, coreSkin: 0, score: 0, runs: 0, wins: 0, mute: false, vol: 0.7, flash: '', autoMain: { on: true, reserve: 0 }, autoMainVersion: 1, lastSeen: 0, offlineChips: 0, firstS: {}, signatureDB: {}, signatureProgress: null };
   }
 
   // 무엇이 들어와도 쓸 수 있는 저장으로 고친다. 살릴 수 있는 칸은 살린다
@@ -105,6 +105,10 @@
         s.hw[u.id] = Math.floor(num(s.hw[u.id], 0, u.max, 0));
         s.spent[u.id] = num(s.spent[u.id], 0, MAX_CHIPS, 0);
       });
+      // 실제 지출을 돌려주고 기록을 지워 다시 더하지 않는다.
+      s.chips = round(s.chips + num(s.spent.chest, 0, MAX_CHIPS, 0));
+      if (s.chips > MAX_CHIPS) s.backupFailed = true;
+      delete s.hw.chest; delete s.spent.chest;
       var freeCooling = !(s.spent.cooling > 0);
       if (freeCooling) s.hw.cooling = 0;
       s.auto = blank().auto;
@@ -112,12 +116,18 @@
       Object.keys(s.auto).forEach(function (k) { if (typeof auto[k] === 'boolean') s.auto[k] = auto[k]; });
       Object.keys(auto).forEach(function (k) { if (!Object.hasOwn(s.auto, k)) s.auto[k] = auto[k]; });
       if (freeCooling) s.auto.cooling = false;
+      delete s.auto.chest;
       s.firstClear = safeObject(raw.firstClear);
       Object.keys(s.firstClear).forEach(function (k) { if (/^(easy|normal|hard|extreme):\d+$/.test(k)) s.firstClear[k] = s.firstClear[k] === true; });
       var diff = safeObject(raw.diff), choices = ['easy', 'normal', 'hard', 'extreme', 'endless'];
       s.diff = Object.assign(diff, { last: choices.includes(diff.last) ? diff.last : 'easy', open: Array.isArray(diff.open) ? diff.open.filter(function (id) { return choices.includes(id); }) : ['easy'] });
       if (!s.diff.open.includes('easy')) s.diff.open.unshift('easy');
       s.ledger = safeObject(raw.ledger);
+      Object.keys(s.ledger).forEach(function (id) {
+        var credit = raw.waveCredits && raw.waveCredits[id];
+        if (credit && Number.isSafeInteger(credit.wave) && credit.wave > 0 && Number.isSafeInteger(credit.total) && credit.total >= 0)
+          s.waveCredits[id] = { wave: credit.wave, total: credit.total };
+      });
       Object.keys(s.ledger).forEach(function (k) { s.ledger[k] = num(s.ledger[k], 0, MAX_CHIPS, 0); });
       s.closedRuns = safeObject(raw.closedRuns); s.wonRuns = safeObject(raw.wonRuns);
     } else {
@@ -131,8 +141,10 @@
       if (s.chips > MAX_CHIPS) s.backupFailed = true;
       PG.UPGRADES.forEach(function (u) { s.up[u.id] = 0; });
     }
-    s.endlessBest = Math.max(s.best > 15 ? s.best : 0, Math.floor(num(raw.endlessBest, 0, Number.MAX_SAFE_INTEGER, 0)));
-    s.endlessBossBest = Math.max(s.bossBest > 15 ? s.bossBest : 0, Math.floor(num(raw.endlessBossBest, 0, s.endlessBest, 0)));
+    var oldRecords = raw.recordMainWaves !== 20;
+    s.recordMainWaves = 20;
+    s.endlessBest = Math.max(oldRecords && s.best > 15 ? s.best : 0, Math.floor(num(raw.endlessBest, 0, Number.MAX_SAFE_INTEGER, 0)));
+    s.endlessBossBest = Math.max(oldRecords && s.bossBest > 15 ? s.bossBest : 0, Math.floor(num(raw.endlessBossBest, 0, s.endlessBest, 0)));
     if (s.endlessBest) s.endlessFrom = ['easy', 'normal', 'hard', 'extreme', 'endless'].includes(raw.endlessFrom) ? raw.endlessFrom : 'easy';
     if (s.bossBest >= 15 || s.best > 15) {
       if (!s.diff.open.includes('normal')) s.diff.open.push('normal');
@@ -154,7 +166,12 @@
       });
       s.signatureProgress = { run: raw.signatureProgress.run, counts: counts };
     }
-    if (raw.autoMain && typeof raw.autoMain === 'object') s.autoMain = { on: raw.autoMain.on !== false, reserve: [0, 100, 300, 500].includes(raw.autoMain.reserve) ? raw.autoMain.reserve : 100 };
+    if (raw.autoMain && typeof raw.autoMain === 'object') {
+      var reserve = raw.autoMain.reserve;
+      if (reserve === 100 && raw.autoMainVersion !== 1) reserve = 0;
+      s.autoMain = { on: raw.autoMain.on !== false, reserve: [0, 100, 300, 500].includes(reserve) ? reserve : 0 };
+    }
+    s.autoMainVersion = 1;
     s.mute = raw.mute === true;
     s.vol = num(raw.vol, 0, 1, s.vol);
     s.flash = /^(full|low|off)$/.test(raw.flash) ? raw.flash : ''; // 번쩍임. 빈 값은 아직 고르지 않음(기기 설정을 따른다)
@@ -188,7 +205,7 @@
       keys.slice(-50).forEach(function (id) { keep.add(id); });
       keys.forEach(function (id) { if (!keep.has(id)) delete ledger[id]; });
       s.ledger = ledger;
-      ['closedRuns', 'wonRuns'].forEach(function (field) { var map = safeObject(s[field]); Object.keys(map).forEach(function (id) { if (!Object.hasOwn(ledger, id)) delete map[id]; }); s[field] = map; });
+      ['closedRuns', 'wonRuns', 'waveCredits'].forEach(function (field) { var map = safeObject(s[field]); Object.keys(map).forEach(function (id) { if (!Object.hasOwn(ledger, id)) delete map[id]; }); s[field] = map; });
       // 원장에서 빠진 판의 구간은 이름을 지우고 이어 붙여 짧게 둔다
       var by = s.endlessBy || {};
       function short(list) {
@@ -338,6 +355,15 @@
         var at = name.split(':'), r = ends[at[0]] && ends[at[0]].find(function (r) { return +at[1] >= r[1] && +at[1] <= r[2]; });
         return r ? r[0] : by[name];
       }
+      // 저장 칸이 더 이른 판이면 먼저 받은 웨이브를 건너뛴다. 누계는 원장과 맞춘다.
+      var paid = s.waveCredits && s.waveCredits[sim.runId];
+      if (paid && sim.waveCredit && paid.wave >= sim.waveCredit.wave) {
+        if (sim.waveCredit.wave === paid.wave && paid.total !== sim.waveCredit.total && sim.lastWaveGrade)
+          sim.lastWaveGrade.chips = 0;
+        sim.chips += paid.total - sim.waveCredit.total;
+        sim.waveCredit = paid;
+        if (sim.choice) sim.choice.chips = sim.chips;
+      }
       sim.dropFirsts(function (name) { var id = owner(name); return id !== undefined && !(known && id === sim.runId); });
       sim.ownRecords = { wave: mine('wave'), boss: mine('boss') };
       sim.record = Math.max(sim.record, s.endlessBest);
@@ -354,6 +380,15 @@
 
     // 중간 정산 뒤 같은 판을 이어도 칩과 전적은 증가분만 더한다.
     finish: function (s, sim, final) {
+      if (sim.runId && sim.waveCredit) {
+        // 다른 탭이 먼저 정산했으면 그 탭의 잔액과 원장을 기준으로 한다.
+        try {
+          var raw = JSON.parse(Save.database.getItem(PG.C.SAVE_KEY) || 'null');
+          if (raw && raw.waveCredits && raw.waveCredits[sim.runId] &&
+              (!s.waveCredits[sim.runId] || raw.waveCredits[sim.runId].wave > s.waveCredits[sim.runId].wave))
+            Object.assign(s, clean(raw));
+        } catch (e) { return false; }
+      }
       if (sim.bonuses) Save.join(s, sim);
       var b = sim.banked || { chips: 0, run: false, won: false, best: 0 };
       var won = sim.clears > 0 || sim.state === 'won' || sim.state !== 'lost' && sim.outroT > 0; // 첫 스테이지를 막아 냈으면 그 뒤에 져도 이긴 판이다. 보스를 잡은 직후 여운 중에 나가도 이긴 것이다
@@ -369,16 +404,18 @@
       var next = Object.assign({}, s);
       next.firstS = Object.assign({}, s.firstS, sim._earnedFirstS);
       next.firstClear = Object.assign({}, s.firstClear, sim._earnedFirstClear);
-      if (sim.outroT > 0 && sim.state !== 'lost' && sim.wave + 1 <= 15 && sim.diff !== 'endless') next.firstClear[(sim.diff || 'easy') + ':' + ((sim.wave + 1) / 5)] = true;
+      if (sim.outroT > 0 && sim.state !== 'lost' && sim.wave + 1 <= sim.mainWaves && sim.diff !== 'endless') next.firstClear[(sim.diff || 'easy') + ':' + ((sim.wave + 1) / 5)] = true;
       next.firstBy = Object.assign({}, s.firstBy);
       ['firstClear', 'firstS'].forEach(function (field) { Object.keys(next[field]).forEach(function (k) { if (sim.runId && next[field][k] && !(s[field] && s[field][k])) next.firstBy[field + ':' + k] = sim.runId; }); });
       next.diff = unlockDiff(s.diff, next.firstClear);
       next.ledger = Object.assign({}, s.ledger);
+      next.waveCredits = Object.assign({}, s.waveCredits);
+      if (sim.runId && sim.waveCredit && sim.waveCredit.wave) next.waveCredits[sim.runId] = sim.waveCredit;
       if (sim.runId) { delete next.ledger[sim.runId]; next.ledger[sim.runId] = Math.max(creditedChips, pay); }
       next.closedRuns = Object.assign({}, s.closedRuns); next.wonRuns = Object.assign({}, s.wonRuns);
       if (sim.runId) { if (final) next.closedRuns[sim.runId] = true; else delete next.closedRuns[sim.runId]; } // 중간 정산하는 판은 열려 있다
       next.endlessBy = Object.assign({ wave: [], boss: [] }, s.endlessBy);
-      if (sim.runId && (sim.diff === 'endless' || best > PG.MAIN_WAVES)) [['wave', s.endlessBest, best], ['boss', s.endlessBossBest, sim.bossBest]].forEach(function (r) {
+      if (sim.runId && (sim.diff === 'endless' || best > sim.mainWaves)) [['wave', s.endlessBest, best], ['boss', s.endlessBossBest, sim.bossBest]].forEach(function (r) {
         if (!(r[2] > r[1])) return;
         var list = next.endlessBy[r[0]].slice(), last = list[list.length - 1];
         if (last && last[0] === sim.runId && last[2] === r[1]) list[list.length - 1] = [sim.runId, last[1], r[2]]; else list.push([sim.runId, r[1] + 1, r[2]]);
@@ -403,7 +440,7 @@
       next.best = Math.max(s.best, best); next.score = Math.max(s.score, pts);
       if (skin) next.coreSkin = Math.max(s.coreSkin, skin.level);
       next.bossBest = Math.max(s.bossBest, sim.bossBest);
-      if (sim.diff === 'endless' || best > PG.MAIN_WAVES) {
+      if (sim.diff === 'endless' || best > sim.mainWaves) {
         if (best > s.endlessBest) { next.endlessBest = best; next.endlessFrom = sim.diff; }
         next.endlessBossBest = Math.max(s.endlessBossBest, sim.bossBest);
       }

@@ -179,9 +179,7 @@
 @media (prefers-reduced-motion: reduce) { .grade-stamp { animation: none !important; } }
 .grade-summary span { color: #f4e5bb; font-weight: 700; }
 .grade-report ul { display: grid; gap: 8px; }
-.grade-report li > div { display: flex; justify-content: space-between; gap: 8px; }
-.grade-report progress { display: block; width: 100%; height: 10px; accent-color: #d9942b; }
-.grade-report .grade-missing { height: 10px; background: #363b3b; }
+.grade-report li > div, .choice-scores li > div { display: flex; justify-content: space-between; gap: 8px; }
 .pg-ui .choice-grade { display: inline-flex; align-items: center; justify-content: center; gap: .12rem; min-height: 44px; padding: .03rem .15rem; border: 1px solid var(--grade-color); background: #171a1a; color: #f4e5bb; font-size: max(13px,.21rem); cursor: pointer; }
 .choice-grade:focus-visible { outline: 2px solid white; outline-offset: 2px; }
 .choice-grade .grade-stamp { width: 36px; height: 36px; min-width: 36px; min-height: 36px; border-width: 3px; font-size: 25px; animation: none; }
@@ -215,9 +213,10 @@
 .drop-rates [data-grade=epic] { color: #dfb9ff; border-color: #a87cce; }
 .drop-rates [data-grade=legend] { color: #ffdf8d; border-color: #c69b43; }
 .pg-ui .vaccine-panel { position: absolute; right: .3rem; bottom: 1.45rem; z-index: 2; display: flex; gap: .08rem; pointer-events: none; }
-.pg-ui .vaccine-panel .vaccine-use { position: relative; display: flex; align-items: center; min-width: 64px; min-height: 44px; padding: 3px 8px; color: #fff2db; --face: #34383a; --ln: #78817a; font-size: max(12px,.16rem); pointer-events: none; }
+.pg-ui .vaccine-panel .vaccine-use { position: relative; display: flex; align-items: center; min-width: 64px; min-height: 44px; padding: 3px 8px; color: #fff2db; --face: #34383a; --ln: #78817a; font-size: max(12px,.16rem); pointer-events: auto; }
 .pg-ui[data-lay=wide] .vaccine-panel .vaccine-use { width: 2.1rem; min-width: 125px; height: .84rem; padding-right: 26px; }
-.pg-ui .vaccine-panel .ic img { width: 100%; height: 100%; object-fit: contain; }
+.pg-ui .vaccine-panel .ic { overflow: hidden; }
+.pg-ui .vaccine-panel .ic img { width: 100%; height: 100%; object-fit: contain; transform: scale(1.65); }
 .pg-ui .vaccine-message { position: absolute; right: 0; bottom: 100%; padding: 4px 7px; background: #151c1e; border: 1px solid #72d6db; color: white; font-size: max(12px,.17rem); white-space: nowrap; }
 .arm-icon { position: relative; display: block; }
 .debuff-ring { position: absolute; inset: -3px; border-radius: 50%; background: conic-gradient(#ff6b52 calc(var(--left) * 1turn), transparent 0); mask: radial-gradient(transparent 55%, #000 60%); pointer-events: none; }
@@ -292,7 +291,7 @@
 /* 세로 첫 화면: 옆에 「무기 조합」이 있어 좁으므로 안내를 제목 아래 한 줄로 둔다 */
 .pg-ui[data-lay=port] .title-actions .btn:first-child { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; }
 /* 낮은 가로의 등급창: 첫 S 보너스까지 굴리지 않고 보인다 */
-.pg-ui[data-lay=land] .grade-report { header { margin-bottom: 0; } .grade-summary { margin-bottom: 6px; } .grade-stamp { width: 76px; height: 76px; min-width: 76px; min-height: 76px; font-size: 50px; } ul { grid-template-columns: 1fr 1fr; gap: 8px 20px; } > p { padding: 3px 0; } }
+.pg-ui[data-lay=land] .grade-report { header { margin-bottom: 0; } .grade-summary { margin-bottom: 6px; } .grade-stamp { width: 76px; height: 76px; min-width: 76px; min-height: 76px; font-size: 50px; } ul { gap: 3px; } > p { padding: 3px 0; } }
 
 .pg-ui .save-error { position: absolute; z-index: 12; left: 50%; top: calc(var(--st, 0px) + 10px); transform: translateX(-50%); padding: 10px 16px; color: #ffd0bc; background: #381912; border: 1px solid #f0977c; font-size: max(14px,.21rem); white-space: nowrap; pointer-events: none; }
 
@@ -324,7 +323,7 @@
 /* 낮은 가로 첫 화면: 이어하기가 있으면 「새 게임」을 옆에 놓아 판이 화면 안에 든다 */
 .pg-ui[data-lay=land] .s-title .rack.has-continue { display: grid; grid-template-columns: 1.4fr 1fr; column-gap: .1rem; > * { grid-column: 1 / -1; min-width: 0; } > [data-act=continueRun] { grid-column: 1; } > [data-act=start] { grid-column: 2; } > .btn { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; .bh { white-space: nowrap; } } }
 
-.pg-ui .choice-scores { list-style: none; margin: .12rem auto; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: .08rem; }
+.pg-ui .choice-scores { list-style: none; margin: .12rem auto; padding: 0; display: grid; gap: .04rem; }
 .pg-ui .choice-scores li { display: grid; gap: .04rem; font-size: max(12px, .19rem); }
 .pg-ui .s-choice .ch-b { margin: .12rem auto 0; min-height: 44px; width: min(100%, 4rem); }
 .pg-ui .recipe-synergy { display: grid; gap: 6px; }
@@ -334,6 +333,7 @@
 .pg-ui .vaccine-panel { position: relative; inset: auto; width: auto; opacity: 1; }
 .pg-ui .vaccine-panel .vaccine-use { width: 100%; min-width: 0; height: 100%; }
 .pg-ui .vaccine-panel.dim .vaccine-use { opacity: .5; }
+.pg-ui .vaccine-panel .vaccine-use:enabled { --ln: #8fecd5; --lw: max(2px, .03rem); --face: #204b43; color: #dcfff5; }
 .pg-ui .heat.auto-cooling .lab::after { content: ' · 자동 냉각'; color: #aee5ea; }
 .pg-ui .auto-main .btn { min-width: 54px; min-height: 44px; margin: 4px; }
 .pg-ui .auto-main [aria-pressed=true] { --ln: #ffc459; color: #ffc459; }
@@ -401,6 +401,7 @@
 .pg-ui[data-lay=land] .pg-bot:not(:has(.oc[hidden])) .b-pt .pts { max-height: max(.57rem, 44px); } /* 오른쪽이 세 단추라 패치는 한 줄만 보이고 나머지는 밀어서 본다 */
 
 .pg-ui .vaccine-message.detonation { position: fixed; left: 50%; top: calc(50% - 110px); right: auto; bottom: auto; transform: translateX(-50%); z-index: 20; font-size: max(16px, .24rem); }
+.pg-ui .vaccine-message.rescue { transform: translate(-50%, -50%); font-size: clamp(24px, 4vw, 48px); font-weight: 800; padding: .4em .75em; }
 .pg-ui[data-lay=land] .ocs:not(:has(> .oc[hidden])) .vaccine-panel { left: calc(var(--sl) + .08rem); right: auto; bottom: calc(var(--sb) + 2 * var(--ob) + .3rem); }
 .pg-ui .b-pt .pts { width: 100%; height: max(.57rem, 44px); overflow: hidden; }
 .pg-ui[data-lay=port] .b-pt { width: calc(100% - max(3.5rem, 204px)); }

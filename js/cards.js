@@ -134,7 +134,7 @@
   };
 
   // ── 처치할 때 ──
-  P._bountyMul = function (e) { return this.has.bounty && (e.elite || big(e)) ? N.bounty.gold : 1; };
+  P._bountyMul = function (e) { return (this.has.bounty && (e.elite || big(e)) ? N.bounty.gold : 1) * (this.waveDef().killRate || 1); };
   P._cardKill = function (e, x, y) {
     var h = this.has;
     if (this.outroT > 0) return;

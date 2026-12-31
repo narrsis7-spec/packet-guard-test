@@ -6,8 +6,9 @@
 
   // 이 웨이브가 속한 단의 규칙을 건다. opt.plain이면 1단 규칙으로 고정한다(규칙을 끄고 비교할 때)
   P._setRule = function () {
-    var st = this.plain ? PG.STAGES[0] : PG.stage(this.wave), was = this.rule;
-    this.rule = st; if (this._orbitRule) this._orbitRule(); // 3단: js/orbit.js
+    var st = this.plain ? PG.STAGES[0] : PG.stage(this.wave, this.mainWaves), was = this.rule;
+    this.rule = st; if (this._orbitRule) this._orbitRule();
+    this.current = st === PG.STAGES[3] && !this.plain ? { t: 9, phase: '', dir: (this.wave - 15) % 4 * Math.PI / 2 } : null; // 3단: js/orbit.js
     if (was === st) return;
     for (var id in this.oc) { var o = this.oc[id]; o.cdMax = this._cdMax(id); o.cd = Math.min(o.cd, o.cdMax); }
     if (st !== PG.STAGES[0]) this._ev({ t: 'stage', n: PG.STAGES.indexOf(st) + 1, name: st.name, say: st.say });
@@ -45,6 +46,7 @@
   P._stepChain = function () {
     var i, e, k, c;
     if (this.solar && this._stepOrbit) this._stepOrbit();
+    if (this.current) this._stepCurrent();
     if (!this._chain) return;
     for (i = 0; i < this.enemies.length; i++) {
       e = this.enemies[i];
@@ -58,6 +60,28 @@
         if (c.kills >= 4) this._ev({ t: 'chainEnd', n: c.kills, x: c.x, y: c.y });
       }
     }
+  };
+
+  P._stepCurrent = function () {
+    var c = this.current, i, e, b, x = Math.cos(c.dir), y = Math.sin(c.dir), p, list;
+    if (this.outroT > 0 || this.clearT > 0) { c.phase = ''; return; }
+    c.t -= DT;
+    if (c.t <= 1e-9) {
+      if (!c.phase) { c.phase = 'warn'; c.t = 3; }
+      else if (c.phase === 'warn') { c.phase = 'on'; c.t = 4.5; }
+      else { c.phase = ''; c.t = 10; c.dir = (c.dir + Math.PI / 2) % (2 * Math.PI); }
+      this._ev({ t: 'current', phase: c.phase, dir: c.dir, left: c.t });
+    }
+    if (c.phase !== 'on') return;
+    for (i = 0; i < this.enemies.length; i++) {
+      e = this.enemies[i]; b = e.b;
+      if (e.dead || e.def.boss || e.def.block || e.own || !b.inside) continue;
+      b.fx += x * 170 * b.m; b.fy += y * 170 * b.m;
+    }
+    list = this.world.shots;
+    for (i = 0; i < list.length; i++) { p = list[i]; if (!p.alive) continue; p.vx += x * 260 * DT; p.vy += y * 260 * DT; }
+    list = this.world.debris.items;
+    for (i = 0; i < list.length; i++) { p = list[i]; if (!p.alive) continue; p.vx += x * 240 * DT; p.vy += y * 240 * DT; p.still = false; }
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = PG;

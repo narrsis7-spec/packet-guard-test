@@ -2,15 +2,15 @@
 (function (PG) {
   'use strict';
   PG.DIFFS = {
-    easy: { name: '초보', hp: 1, dmg: 1, clear: 1, lose: 1, bossVariant: false },
-    normal: { name: '숙련', hp: 1.35, dmg: 1.2, clear: 1.4, lose: 1.2, bossVariant: true },
-    hard: { name: '어려움', hp: 1.85, dmg: 1.45, clear: 1.9, lose: 1.4, bossVariant: false },
-    extreme: { name: '매우 어려움', hp: 2.6, dmg: 1.75, clear: 2.5, lose: 1.6, bossVariant: true }
+    easy: { vaccine: { eliteChance: .16, stageCap: 4, chestWeight: .8, cap: 3 }, name: '초보', hp: 1, count: 1, dmg: 1, clear: 1, lose: 1, bossVariant: false },
+    normal: { vaccine: { eliteChance: .12, stageCap: 3, chestWeight: .6, cap: 3 }, growth: .15, mirrors: [7, 7, 7], mirrorPattern: 'side', late: {}, guards: {}, guardAt: 14, name: '숙련', hp: 1.15, count: 1.25, dmg: 1.2, clear: 1.4, lose: 1.2, bossVariant: true },
+    hard: { vaccine: { eliteChance: .08, stageCap: 2, chestWeight: .4, cap: 2 }, growth: .2, mirrors: [15, 13, 13], mirrorPattern: 'ring', late: { logic_bomb: 6, ddos_tank: 4 }, guards: { mitm_phantom: 4 }, guardAt: 14, name: '어려움', hp: 1.35, count: 1.5, dmg: 1.45, clear: 1.9, lose: 1.4, bossVariant: false },
+    extreme: { vaccine: { eliteChance: .04, stageCap: 1, chestWeight: .2, cap: 2 }, growth: .3, mirrors: [28, 13, 13], mirrorPattern: 'ring', late: { worm_hive: 4, logic_bomb: 6, trojan: 5 }, guards: { mitm_phantom: 20, trojan: 4 }, guardAt: 32, name: '매우 어려움', hp: 1.6, count: 1.8, dmg: 1.75, clear: 2.5, lose: 1.6, bossVariant: true }
   };
   var bosses = { hard: ['ransom_boss', 'rootkit_boss', 'zero_day_boss'], extreme: ['wannacry_boss', 'codered_boss', 'zero_day_boss'] };
   PG.diffWave = function (id, wave) {
     var diff = PG.DIFFS[id], source = PG.WAVES[wave];
-    if (!diff || wave < 0 || wave >= 15 || !source) return null;
+    if (!diff || wave < 0 || wave >= PG.MAIN_WAVES || !source) return null;
     var w = Object.assign({}, source, { groups: source.groups.map(function (g) { return Object.assign({}, g); }) });
     if (w.boss) w.bossHp = (source.bossHp || PG.ENEMIES[source.boss].hp) * diff.hp;
     if (id === 'easy') return w;
@@ -31,17 +31,41 @@
     if (id === 'hard' && n >= 11 && n <= 14) { add('worm_hive', 2, 22); add('cryptojacker', 2, 30); }
     if (id === 'extreme' && n >= 6) { add('mitm_phantom', 2, 18); add('logic_bomb', 3, 22); add('trojan', 2, 30); }
     if (w.boss) {
-      if (bosses[id]) { var boss = bosses[id][Math.floor(wave / 5)]; w.groups.forEach(function (g) { if (g.type === w.boss) g.type = boss; }); w.boss = boss; w.title = PG.ENEMIES[boss].name; }
+      if (bosses[id] && wave < 15) { var boss = bosses[id][Math.floor(wave / 5)]; w.groups.forEach(function (g) { if (g.type === w.boss) g.type = boss; }); w.boss = boss; w.title = PG.ENEMIES[boss].name; }
       if (source.boss === 'stuxnet_boss' && w.boss !== source.boss) {
         w.bossHp = source.bossHp * 1.2 * diff.hp;
         w.bossDmg = 1;
       }
-      w.bossVariant = diff.bossVariant;
+      w.bossVariant = diff.bossVariant || source.boss === 'kraken_boss' && id === 'hard';
+    }
+    var stage = Math.floor(wave / 5), growth = diff.growth;
+    if (stage > 0 && !w.boss) {
+      // 거울 유령은 우리가 쏠수록 아프다. 한 웨이브에 몰리지 않게 정한 수까지만 채우고 아래 증가율에서도 뺀다.
+      var mirrors = w.groups.reduce(function (sum, g) { return sum + (g.type === 'mitm_phantom' ? g.n : 0); }, 0);
+      if (mirrors < diff.mirrors[stage - 1]) w.groups.push({ t: 18, type: 'mitm_phantom', n: diff.mirrors[stage - 1] - mirrors, every: 1.2, pattern: diff.mirrorPattern });
+      Object.keys(diff.late).forEach(function (type) { if (diff.late[type]) add(type, diff.late[type], 24); });
+    }
+    if (stage > 0 && w.boss) Object.keys(diff.guards).forEach(function (type) { if (diff.guards[type]) add(type, diff.guards[type], diff.guardAt); });
+    if (wave === 0) {
+      w.dmg = source.dmg * (id === 'normal' ? 0.75 : 0.65);
+      w.groups.forEach(function (g, i) {
+        var before = g.n; g.n = Math.max(1, Math.round(before * (i < source.groups.length ? (id === 'normal' ? 0.85 : 0.75) : 0.5))); g.every *= 1.4 * before / g.n;
+      });
+    } else if (stage > 0) {
+      var boss = w.boss && w.groups.find(function (g) { return g.type === w.boss; });
+      w.groups.forEach(function (g) {
+        if (g.type === w.boss || boss && g.t <= boss.t || g.type === 'mitm_phantom' || g.type === 'bug_worm' || g.type === 'fork_bomb' || g.elite === 'split' || g.elite === 'revive') return;
+        var before = g.n; g.n = Math.ceil(before * (1 + stage * growth)); g.every *= before / g.n;
+      });
+    }
+    if (n >= 2 && n <= 5) {
+      var firstDmg = id === 'normal' ? 0.75 : 0.65;
+      w.dmg = source.dmg * (firstDmg + (diff.dmg - firstDmg) * (n - 1) / 4);
     }
     return w;
   };
   // 선행 로딩은 해당 웨이브에 들어가기 전에 각 숫자(0부터 시작하는 웨이브)의 stage를 요청한다.
   PG.DIFF_PRELOAD = { normal: { 2: 5, 6: 10 }, hard: { 3: 6, 7: 12 }, extreme: { 2: 19, 7: 29 } };
-  Object.keys(PG.DIFFS).forEach(function (id) { Object.defineProperty(PG.DIFFS[id], 'waves', { enumerable: true, get: function () { return Array.from({ length: 15 }, function (_, n) { return PG.diffWave(id, n); }); } }); });
+  Object.keys(PG.DIFFS).forEach(function (id) { Object.defineProperty(PG.DIFFS[id], 'waves', { enumerable: true, get: function () { return Array.from({ length: PG.MAIN_WAVES }, function (_, n) { return PG.diffWave(id, n); }); } }); });
   if (typeof module !== 'undefined' && module.exports) module.exports = PG;
 })(globalThis.PG = globalThis.PG || {});

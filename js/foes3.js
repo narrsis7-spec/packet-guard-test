@@ -113,6 +113,7 @@
       if (n >= N.max || this.enemies.length >= PG.LIMIT) { e.lay = 0.5; return; }
       e.cast = true; e.lay = N.windup; e.atkT = 0; return;
     }
+    if (this.enemies.length >= PG.LIMIT) { e.lay = 0.5; return; }
     e.cast = false; e.lay = N.every - N.windup; e.pods--;
     a = wrap(e.a + (N.pods - e.pods) * TAU / 6); // 여섯 알집에서 차례로
     this._hatch(e, a, 260); this._ev({ t: 'hatch', x: e.b.x + Math.cos(a) * e.b.r, y: e.b.y + Math.sin(a) * e.b.r, a: a, id: e.id, left: e.pods });

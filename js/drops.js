@@ -2,7 +2,7 @@
   'use strict';
 
   function start(time, kills, previous) {
-    return { clock: previous ? previous.clock : time, opened: false, left: 0, supply: false, elite: null, eliteDone: false, killsAt: kills, milestone: false,
+    return { clock: previous ? previous.clock : time, opened: false, left: 0, queued: previous ? previous.queue.length : 0, supply: false, elite: null, eliteDone: false, killsAt: kills, milestone: false,
       boss: false, last: previous ? previous.last : time, queue: previous ? previous.queue : [] };
   }
   function count(rand, boss) {
@@ -19,7 +19,7 @@
       s.eliteDone = true;
       if (rand() < chance) give(s, 'elite', time, rand);
     }
-    if (!s.milestone && kills - s.killsAt >= 150) {
+    if (!s.milestone && kills - s.killsAt >= Math.ceil(150 / (s.killRate || 1) - 1e-9)) {
       s.milestone = true; give(s, 'kills', time, rand);
     }
     if (enemy.boss && !s.boss) { s.boss = true; give(s, 'boss', time, rand); }
@@ -37,6 +37,7 @@
     dual_laser: 'weapon_gatling', swarm_drone: 'weapon_nanite', reflect_firewall: 'weapon_bulwark'
   };
   var ITEMS = {
+    vaccine: { name: '백신', desc: '백신 +1' },
     heal: { name: '회복', desc: '체력 20% 회복' },
     gold: { name: '골드', desc: '골드 200 획득' },
     reserve: { name: '비상금', desc: '골드 100 획득' },

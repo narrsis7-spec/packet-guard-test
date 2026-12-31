@@ -643,7 +643,8 @@
   var STAGE = [
     { fight: 116, boss: [140, 144, 148], wet: 0.05, echo: 0.5, pad: 1300, set: [0, 3, 5, 7, 10, 12] },   // 사무실 서버실: 바싹 마른 북, 촘촘한 베이스
     { fight: 104, boss: [128, 132, 138], wet: 0.24, echo: 0.42, pad: 1700, set: [0, 3, 5, 8, 10, 12] },  // 수랭 데이터센터: 큰 북과 금관, 반으로 느린 박
-    { fight: 92, boss: [120, 126, 134], wet: 0.34, echo: 0.8, pad: 950, set: [0, 3, 5, 7, 10, 12] }];    // 궤도 서버실: 비어 있고 메아리가 멀리 간다
+    { fight: 92, boss: [120, 126, 134], wet: 0.34, echo: 0.8, pad: 950, set: [0, 3, 5, 7, 10, 12] }, // 궤도 서버실
+    { fight: 96, boss: [118, 126, 136], wet: 0.42, echo: 0.7, pad: 750, set: [0, 2, 5, 7, 10, 12], pattern: 1 }]; // 심해는 수랭실 악보와 박자를 쓰고 속도·음색은 4단 설정을 쓴다
   var ODD = { E7: [0, 2, 5, 7, 11, 12], Eb: [0, 3, 5, 6, 10, 12] }; // 이 화음 위에서는 처치음도 화음을 따라간다
   var BPM = { title: 70, over: 70, clear: 76, choice: 80, safe: 74 };
   var SONG = { title: 'title', fight: 'fight', cards: 'fight', boss: 'boss', over: 'over', clear: 'clear', choice: 'choice', safe: 'safe' }; // clear 보스 격파, choice 갈림길, safe 안전 귀환
@@ -794,7 +795,7 @@
       }
     },
     play: function (t) {
-      var s = this.cur, st = this.step, F = FORM[this.song(s, this.th)], sec = F[(st >> 7) % F.length], cyc = Math.floor((st >> 7) / F.length), r = this.r;
+      var s = this.cur, st = this.step, F = FORM[this.song(s, STAGE[this.th].pattern || this.th)], sec = F[(st >> 7) % F.length], cyc = Math.floor((st >> 7) / F.length), r = this.r;
       var i = st & 15, bar = (st >> 4) & 7, c32 = st & 31, ci = bar >> 1, ch = CH[sec.ch[ci]], D16 = this.dur, soft = !SONG[s].indexOf('fight') || s === 'boss' ? 0 : 1;
       if (i % 4 === 0) { this.hurt += (this.wantHurt - this.hurt) * (this.wantHurt > this.hurt ? 0.5 : 0.25); if (this.hurt < 0.01) this.hurt = 0; this.I += (this.wantI - this.I) * (this.wantI > this.I ? 0.4 : 0.15); this.apply(t, 0.35); } // 오를 때는 빠르게, 내릴 때는 천천히
       if (i === 0 && s === 'fight') this.climb(t);
@@ -895,7 +896,7 @@
       });
       if (!x.line && i % 8 === 6 && r() < 0.5) this.bell(t, this.any(ch) + 24, 1.5, 0.07, r() - 0.5);
       if (th === 2 && r() < 0.02) this.blip(t);
-      if (beat) this['beat' + th](x, thin, top);
+      if (beat) this['beat' + (STAGE[th].pattern || th)](x, thin, top);
       if (this.lv < 4 && I > STEP[this.lv] && i > 11 && this.lv) this.drum(t, '_tom', 0.24 + (i - 12) * 0.05, (i - 13.5) * 0.25, 1.3 - (i - 12) * 0.12); // 다음 마디에 층이 하나 더 들어온다는 신호
       if (this.lv > 1 && (st & 127) === 0 && st) this.drum(t, '_crash', 0.17);
     },
@@ -1042,7 +1043,7 @@
     _hum: function () {
       var R = this.room, s = this._see, t, h = s.heat, d = this._hurt(), a, set = function (p, v, tau) { p.setTargetAtTime(v, t, tau); }; if (!R) return;
       a = ({ off: 0, title: 0.8, over: 0.7, cards: 0.6 }[this._st]); if (a == null) a = 1; var key = [this._st, s.stage, Math.round(h * 20), Math.round(d * 20), this.musicVolume].join(); if (key === R.key) return; R.key = key; t = this.ctx.currentTime;
-      set(this.mx.room.gain, a * ROOM_LV * Math.pow(this.musicVolume, 1.5), a && this.musicVolume ? 0.4 : 0.04); set(R.fan.playbackRate, [1, 0.8, 0.9][s.stage] * (1 + 0.32 * h), 0.7); set(R.fanG.gain, [0.9, 1.1, 0.6][s.stage] * (0.8 + 0.6 * h), 0.5); set(R.hum.playbackRate, 1 - 0.07 * d, 0.5); set(R.humG.gain, [0.9, 1.1, 1.2][s.stage] * (1 + 0.9 * d), 0.4);
+      set(this.mx.room.gain, a * ROOM_LV * Math.pow(this.musicVolume, 1.5), a && this.musicVolume ? 0.4 : 0.04); set(R.fan.playbackRate, [1, 0.8, 0.9, 0.62][s.stage] * (1 + 0.32 * h), 0.7); set(R.fanG.gain, [0.9, 1.1, 0.6, 0.4][s.stage] * (0.8 + 0.6 * h), 0.5); set(R.hum.playbackRate, 1 - 0.07 * d, 0.5); set(R.humG.gain, [0.9, 1.1, 1.2, 1.5][s.stage] * (1 + 0.9 * d), 0.4);
     },
     _hurt: function () { return clamp((0.45 - this._see.hp) / 0.3, 0, 1); }, // 체력 45%부터 오르기 시작해 15%에서 가득
 
@@ -1164,7 +1165,7 @@
       this._show();
     },
     follow: function (s) {
-      var L = PG.STAGE_LEN || 5, w = s.wave + (s.state === 'cards' || s.state === 'between' ? 1 : 0), th = Math.floor(w / L), b = s.boss; // 웨이브 사이에는 다음 웨이브의 단
+      var L = PG.STAGE_LEN || 5, w = s.wave + (s.state === 'cards' || s.state === 'between' ? 1 : 0), th = w >= (s.mainWaves || PG.MAIN_WAVES) ? 2 : Math.floor(w / L), b = s.boss; // 웨이브 사이에는 다음 웨이브의 단
       this.scene({ stage: th, phase: b ? b.phase : -1, hidden: !!(b && b.hidden), hp: s.state === 'lost' ? 1 : s.core.hp / s.core.maxHp, heat: s.overheat > 0 ? 1 : s.heat / 130 });
       this.intensity(0.08 + 0.05 * (w % L) + 0.38 * Math.min(1, s.enemies.length / (th ? 70 : 45)) + 0.32 * (1 - Math.exp(-s.combo / 45)));
     },
@@ -1230,11 +1231,15 @@
     stuxnetWarning: 'stuxnetWarn', stuxnetStrike: 'stuxnetAttack', wannacryWarning: 'wannacryWarn', wannacryLock: 'wannacryAttack',
     slammerWarning: 'slammerWarn', slammerRush: 'slammerAttack', coderedWarning: 'coderedWarn', coderedSwap: 'coderedAttack',
     confickerWarning: 'confickerWarn', confickerRevive: 'confickerAttack', miraiWarning: 'miraiWarn', miraiFire: 'miraiAttack',
+    krakenWarn: 'krakenWarn', krakenAttack: 'krakenAttack', krakenCut: 'krakenCut',
     vaccinePatch: 'vacPatch', mirrorOpen: 'mirrorHeat', bladeOrbit: 'bladeOrbit', synergy: 'synergy', synergyBolt: 'synergyBolt', synergyFrost: 'synergyFrost', synergyLink: 'synergyLink', mainTrait: 'mainTrait', lovebugStagger: 'lovebugStagger', stuxnetControl: 'stuxnetControl', wannacryUnlock: 'wannacryUnlock', coderedShotWarning: 'coderedShotWarning', miraiShotWarning: 'miraiShotWarning', cryoLine: 'cryoLine'
   };
   function o488(name, duration, level, gap, priority, fn, reverb) {
     D[name] = { n: 1, d: duration, lv: level, rv: reverb || 0, gap: gap, late: 0, max: /Warn$/.test(name) ? 1 : 2, pri: priority, vr: 0, f: fn };
   }
+  o488('krakenWarn', .9, -20, .7, 8, function(k,t) { k.tone(t,{f:260,f2:520,ft:.7,d:.8,g:.4}); });
+  o488('krakenAttack', .6, -21, .3, 7, function(k,t) { k.noise(t,{bp:[900,350,.3,2],d:.4,g:.7}); k.boom(t,100,45,.35,.7); });
+  o488('krakenCut', .5, -22, .15, 7, function(k,t) { k.metal(t,440,.3,.6,5); k.noise(t,{hp:1500,d:.12,g:.5}); });
   o488('lovebugWarn', .72, -20, .7, 8, function(k,t) { k.bell(t, 81, .28, .6); k.bell(t+.18, 85, .28, .5); k.tone(t+.37,{f:1120,f2:1020,d:.18,g:.26}); });
   o488('lovebugAttack', .65, -21, .3, 6, function(k,t) { k.noise(t,{hp:1800,d:.055,g:.8}); k.noise(t,{bp:[1600,600,.12,1],d:.15,g:.55}); k.bits(t+.04,12,.3,1300,4000,.25,.025); });
   o488('chernobylWarn', .9, -19, .7, 8, function(k,t) { [0,.22,.38,.49,.57,.63].forEach(function(u){k.noise(t+u,{hp:3000,d:.014,g:.6});}); k.tone(t,{w:'square',f:115,a:.02,h:.45,d:.3,lp:500,g:.4}); });
@@ -1263,7 +1268,7 @@
   o488('vacVcore', .55, -25, .1, 3, function(k,t) { k.tone(t,{f:1200,f2:450,ft:.2,d:.3,g:.5}); k.noise(t,{bp:[1400,400,.22,2],d:.25,g:.3}); });
   o488('vacRedbear', .55, -24, .1, 3, function(k,t) { k.boom(t,180,90,.25,.55); k.metal(t+.07,360,.3,.3,4); });
   o488('vacGoldguard', .55, -25, .1, 3, function(k,t) { k.metal(t,900,.38,.38,5); k.tone(t+.12,{f:1100,f2:1500,d:.15,g:.22}); }, 1);
-  o488('vacPatch', .55, -24, .1, 4, function(k,t) { k.noise(t,{hp:2500,d:.025,g:.35}); k.tone(t,{f:450,f2:1300,ft:.16,d:.25,g:.5}); k.tone(t+.16,{f:1500,d:.15,g:.25}); });
+  o488('vacPatch', .8, -20, .1, 4, function(k,t) { k.boom(t,150,42,.58,.8); k.noise(t,{hp:2500,d:.025,g:.35}); k.tone(t,{f:450,f2:1300,ft:.16,d:.25,g:.5}); k.tone(t+.16,{f:1500,d:.15,g:.25}); });
   o488('mirrorHeat', .6, -24, .1, 4, function(k,t) { k.noise(t,{hp:3500,d:.04,g:.6}); k.metal(t,1100,.4,.3,6); k.bits(t+.02,6,.2,2200,5200,.15,.03); }, 1);
   o488('bladeOrbit', .24, -34, .22, 2, function(k,t) { k.noise(t,{bp:[1200,3200,.08,1],d:.12,g:.5}); k.metal(t,900,.08,.15,3); });
   o488('synergy', .6, -24, .25, 4, function(k,t) { k.bell(t,76,.24,.4); k.bell(t+.14,83,.3,.4); });
