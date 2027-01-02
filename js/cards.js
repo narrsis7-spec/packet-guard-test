@@ -55,8 +55,11 @@
   P._chestRates = function () {
     var self = this, pool = this._chestPool(), left = 3 - Math.min(3, this._combinations().length), out = { common: 0, rare: 0, epic: 0, legend: 0 };
     var paired = left ? pool.filter(function (c) { return c.paired; }) : [], sum = 0, count = tiers.map(function (t) { return pool.filter(function (c) { return c.tier === t; }).length; });
+    var limits = left ? this._sureLimits(pool) : [];
+    if (limits.length) left--;
+    if (!left) return null;
     if (paired.length) left--;
-    left = Math.min(left, pool.length - (paired.length ? 1 : 0));
+    left = Math.min(left, pool.length - (paired.length ? 1 : 0) - (limits.length ? 1 : 0));
     if (!left) return null;
     function visit(count, n, chance) { // 등급마다 남은 장수만 알면 된다
       if (!n) return;
@@ -65,8 +68,11 @@
     }
     function less(count, i) { var c = count.slice(); c[i]--; return c; }
     paired.forEach(function (c) { sum += self._cardWeight(c); });
-    if (!paired.length) visit(count, left, 1);
-    else paired.forEach(function (c) { visit(less(count, tiers.indexOf(c.tier)), left, self._cardWeight(c) / sum); });
+    (limits.length ? limits : [null]).forEach(function (l) {
+      var start = l ? less(count, tiers.indexOf(l.tier)) : count, share = 1 / (limits.length || 1);
+      if (!paired.length) visit(start, left, share);
+      else paired.forEach(function (c) { visit(less(start, tiers.indexOf(c.tier)), left, share * self._cardWeight(c) / sum); });
+    });
     return out;
   };
   P.dropRate = function () {
@@ -99,6 +105,13 @@
     return pool.indexOf(eligible[i]);
   };
 
+  // 플라즈마 포탑의 불길: 상한이면 가장 오래된 것부터 끝낸다. 상한은 본편에서 겹치는 수보다 크다
+  P._turretFire = function (x, y) {
+    var K = N.plasmaTurret, own = this.fields.filter(function (f) { return f.src === 'plasma_turret'; }), old = own[0];
+    if (own.length >= K.max) { this.fields.splice(this.fields.indexOf(old), 1); this._ev({ t: 'fieldEnd', kind: old.kind, x: old.x, y: old.y, r: old.r, n: old.n }); }
+    this._field('burn', x, y, K, this.damage() * K.dmg * this._catMul('plasma_turret'), false, false, 'plasma_turret');
+  };
+
   // ── 탄이 맞을 때 ──
   P._cardHit = function (p, e, x, y, crit) {
     var u = p.ud, h = this.has, i, a, sp, q;
@@ -111,7 +124,7 @@
       e.scan = 0; this._ev({ t: 'exploit', x: e.b.x, y: e.b.y, r: e.b.r, id: e.id });
       this._hurt(e, this.damage() * N.exploit.mul, { x: x, y: y, crit: true, kind: 'exploit', src: 'exploit_scan' });
     }
-    if (h.plasma_turret && ++this.plasmaN >= N.plasmaTurret.every) { this.plasmaN = 0; this._field('burn', x, y, N.plasmaTurret, this.damage() * N.plasmaTurret.dmg * this._catMul('plasma_turret'), false, false, 'plasma_turret'); }
+    if (h.plasma_turret && ++this.plasmaN >= N.plasmaTurret.every) { this.plasmaN = 0; this._turretFire(x, y); }
     if (h.packet_split && !u.split) {
       a = Math.atan2(p.vy, p.vx); sp = PG.CORE.shotSpeed;
       for (i = -1; i < 2; i += 2) {

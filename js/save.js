@@ -77,6 +77,10 @@
     });
     return Object.assign({}, diff, { open: open });
   }
+  // 예전에는 무한을 시작만 해도 안 깬 보스가 깬 구간으로 적혔다. 실제로 간 웨이브를 넘는 몫은 버린다
+  function clipRanges(list, top) {
+    return list.filter(function (r) { return r[1] <= top; }).map(function (r) { return [r[0], r[1], Math.min(r[2], top)]; });
+  }
   function clean(raw) {
     var s = blank();
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return s;
@@ -145,6 +149,7 @@
     s.recordMainWaves = 20;
     s.endlessBest = Math.max(oldRecords && s.best > 15 ? s.best : 0, Math.floor(num(raw.endlessBest, 0, Number.MAX_SAFE_INTEGER, 0)));
     s.endlessBossBest = Math.max(oldRecords && s.bossBest > 15 ? s.bossBest : 0, Math.floor(num(raw.endlessBossBest, 0, s.endlessBest, 0)));
+    s.endlessBy.boss = clipRanges(s.endlessBy.boss, s.endlessBossBest);
     if (s.endlessBest) s.endlessFrom = ['easy', 'normal', 'hard', 'extreme', 'endless'].includes(raw.endlessFrom) ? raw.endlessFrom : 'easy';
     if (s.bossBest >= 15 || s.best > 15) {
       if (!s.diff.open.includes('normal')) s.diff.open.push('normal');
@@ -217,6 +222,7 @@
       }
       s.endlessBy = { wave: short(by.wave), boss: short(by.boss) };
     },
+    clipRanges: clipRanges,
     storage: null,                               // 시험용으로 바꿔 끼울 수 있다
     get temporary() { return storage() === memStore; },
     get database() { return guarded(); },
@@ -414,8 +420,9 @@
       if (sim.runId) { delete next.ledger[sim.runId]; next.ledger[sim.runId] = Math.max(creditedChips, pay); }
       next.closedRuns = Object.assign({}, s.closedRuns); next.wonRuns = Object.assign({}, s.wonRuns);
       if (sim.runId) { if (final) next.closedRuns[sim.runId] = true; else delete next.closedRuns[sim.runId]; } // 중간 정산하는 판은 열려 있다
+      var beaten = Math.min(sim.bossBest, (sim.clears + (sim.outroT > 0 && sim.state !== 'lost' ? 1 : 0)) * PG.STAGE_LEN);
       next.endlessBy = Object.assign({ wave: [], boss: [] }, s.endlessBy);
-      if (sim.runId && (sim.diff === 'endless' || best > sim.mainWaves)) [['wave', s.endlessBest, best], ['boss', s.endlessBossBest, sim.bossBest]].forEach(function (r) {
+      if (sim.runId && (sim.diff === 'endless' || best > sim.mainWaves)) [['wave', s.endlessBest, best], ['boss', s.endlessBossBest, beaten]].forEach(function (r) {
         if (!(r[2] > r[1])) return;
         var list = next.endlessBy[r[0]].slice(), last = list[list.length - 1];
         if (last && last[0] === sim.runId && last[2] === r[1]) list[list.length - 1] = [sim.runId, last[1], r[2]]; else list.push([sim.runId, r[1] + 1, r[2]]);
@@ -442,7 +449,7 @@
       next.bossBest = Math.max(s.bossBest, sim.bossBest);
       if (sim.diff === 'endless' || best > sim.mainWaves) {
         if (best > s.endlessBest) { next.endlessBest = best; next.endlessFrom = sim.diff; }
-        next.endlessBossBest = Math.max(s.endlessBossBest, sim.bossBest);
+        next.endlessBossBest = Math.max(s.endlessBossBest, beaten);
       }
       if (!Save.store(next)) return false;
       Object.assign(s, next);

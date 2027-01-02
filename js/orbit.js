@@ -102,7 +102,7 @@
       if (w.t > 1e-9) return;
       if (this._solarBusy(S)) { w.t = 0; w.held = true; return; }
       w.phase = 'warn'; w.held = false; w.t = S.warn; w.a = U.wrap(this.rand() * TAU); w.x = Math.cos(w.a); w.y = Math.sin(w.a);
-      w.power = 1 + S.grow * Math.max(0, this.wave - 2 * PG.STAGE_LEN);
+      w.power = Math.min(3, 1 + S.grow * Math.max(0, this.wave - 2 * PG.STAGE_LEN));
       this._ev(info('solarWarn', w, S.warn, S));
       return;
     }

@@ -9,9 +9,9 @@
   // bomb. clock: 벽 안에 들어온 뒤 터지기까지(초), near·hold: 시계가 남았어도 코어에 이만큼 가까워지면 hold초 멈칫했다가 돌진, rush: 남은 시간이 이만큼이면 돌진, speed: 돌진 빠르기, r: 폭발 반경, push: 미는 힘, hurt: 둘레 적이 입는 피해(공격력 배수), early: 미리 부쉈을 때의 피해 배수
   E.logic_bomb = { name: '시한 폭탄', hp: 60, speed: 74, r: 28, mass: 2.6, dmg: 7, gold: 5, armor: 0, rest: 0.6, acc: 460, back: 240, rest2: 1, aim: -60, ai: '_logicBomb',
     bomb: { clock: 9, near: 170, hold: 0.8, rush: 1.3, speed: 560, r: 190, push: 460, hurt: 4, early: 2 } };
-  // mirror. arc: 앞쪽 거울의 반각(라디안), hits: 이만큼 되쏘면 과열로 열림, open: 열려 있는 시간, dmg: 되쏜 탄의 피해, speed: 되쏜 탄의 빠르기, spread: 흩어짐, jam: 이보다 짧은 교란에는 꺼지지 않음(EMP의 4초 가운데 앞의 2초만 꺼지고, 번개 구름의 0.5초에는 버틴다)
+  // mirror. arc: 앞쪽 거울의 반각(라디안), hits: 이만큼 되쏘면 과열로 열림, open: 열려 있는 시간, dmg: 되쏜 탄의 피해, speed: 되쏜 탄의 빠르기, spread: 흩어짐, jam: 이보다 짧은 교란에는 꺼지지 않음(EMP의 4초 가운데 앞의 2초만 꺼지고, 번개 구름의 0.5초에는 버틴다), burst·window: window초 안에 한 마리가 되쏘는 최대 탄 수(넘은 탄은 되쏘지 않고 거울만 달군다). burst 0은 한도 없음이고, 어려움부터 PG.DIFFS[].foes가 켠다
   E.mitm_phantom = { name: '거울 유령', hp: 170, speed: 62, r: 36, mass: 5, dmg: 8, gold: 10, armor: 0, rest: 0.6, acc: 420, back: 220, rest2: 1.2, aim: 160, hold: 330, stay: 16, ai: '_mitm',
-    mirror: { arc: 1.05, hits: 5, open: 3.2, dmg: 1.1, speed: 340, spread: 0.3, jam: 2 } };
+    mirror: { arc: 1.05, hits: 5, open: 3.2, dmg: 1.1, speed: 340, spread: 0.3, jam: 2, burst: 0, window: 1.5 } };
   // nest. pods: 품은 알의 수, every: 낳는 간격, max: 한 둥지에서 나와 살아 있는 수, windup: 예고, burst: 부서질 때 한꺼번에 나오는 최대 수
   E.worm_hive = { name: '웜 둥지', hp: 420, speed: 36, r: 48, mass: 14, dmg: 12, gold: 16, armor: 2, rest: 0.25, acc: 320, back: 140, rest2: 1.8, aim: 40, hold: 380, stay: 26, ai: '_hive',
     nest: { pods: 12, every: 2.4, max: 8, windup: 0.4, burst: 5 } };
@@ -78,14 +78,20 @@
   };
   P._mitm = function (e, d, ux, uy, tx, ty, sp, acc, dt) {
     this._linger(e, d, ux, uy, tx, ty, sp, acc, dt);
-    if (e.open > 0 && (e.open -= dt) <= 0) { e.open = 0; e.glare = 0; this._ev({ t: 'mirrorClose', x: e.b.x, y: e.b.y, id: e.id }); }
+    if (e.open > 0 && (e.open -= dt) <= 0) { e.open = 0; e.glare = 0; if (e.mirrorAt) e.mirrorAt.length = 0; this._ev({ t: 'mirrorClose', x: e.b.x, y: e.b.y, id: e.id }); }
   };
   wrapOf('_onHit', function (old, a) {
-    var p = a[0], e = a[1].ud, u = p.ud, M, k;
+    var p = a[0], e = a[1].ud, u = p.ud, M, k, at;
     if (u.side !== 'ally' || !e || e.type !== 'mitm_phantom' && !(e.mirror > 0) || e.dead || !this._mirrorUp(e)) return old.apply(this, a);
     M = e.mirror > 0 ? PG.ZERODAY.mirror : e.def.mirror; // 제로데이가 훔친 거울도 같은 규칙이다
     if (a[4] * Math.cos(e.a) + a[5] * Math.sin(e.a) < Math.cos(M.arc)) return old.apply(this, a); // 옆이나 뒤에서 맞았다
     if (e.type === 'mitm_phantom' && u.kind === 'plasma') { p.life = 0; p.pierce = 0; this._ev({ t: 'fizzle', x: a[2], y: a[3] }); this._mirrorHeat(e, 1); return true; }
+    if (e.type === 'mitm_phantom' && M.burst > 0 && M.window > 0) {
+      at = e.mirrorAt || (e.mirrorAt = []);
+      while (at.length && this.time - at[0] >= M.window - 1e-9) at.shift();
+      if (at.length >= M.burst) { p.life = 0; p.pierce = 0; this._ev({ t: 'mirrorSoak', x: a[2], y: a[3], id: e.id, n: (e.glare || 0) + 1, max: M.hits }); this._mirrorHeat(e, 1); return true; }
+      at.push(this.time);
+    }
     k = Math.atan2(-a[3], -a[2]) + (this.rand() - 0.5) * M.spread;
     p.ud = { side: 'foe', kind: e.mirror > 0 ? 'mirrorBoss' : 'mirror', dmg: Math.min(1e200, M.dmg * waveDmg(this)), crit: false };
     p.vx = Math.cos(k) * M.speed; p.vy = Math.sin(k) * M.speed; p.r = 9; p.mask = G.CORE; p.arcMask = G.BARRIER; p.pierce = 0; p.bounces = 0; p.life = 6; p.orb = false;

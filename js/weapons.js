@@ -398,7 +398,7 @@
     for (i = 0; i < n; i++) {
       // 보스가 있으면 장판 둘 가운데 하나(하나뿐이면 두 번에 한 번)는 보스에게 깐다
       d = boss && (n > 1 ? i === 1 : (t.turn = !t.turn)) ? { e: boss, x: boss.b.x, y: boss.b.y } : sim._dense(t.x, t.y, 900, 130, i ? t.last : null, evo ? 'storm' : null); if (!d) { if (i) break; t.cd = 0.1; return; }
-      t.last = d; t.cd = !evo && t.lv > 2 ? K.every3 : K.every; t.fireT = 0; t.a = Math.atan2(d.y - t.y, d.x - t.x);
+      t.last = { x: d.x, y: d.y }; t.cd = !evo && t.lv > 2 ? K.every3 : K.every; t.fireT = 0; t.a = Math.atan2(d.y - t.y, d.x - t.x);
       sim.shells.push({ x0: t.x, y0: t.y, x: t.x, y: t.y, x2: clamp(d.x + d.e.b.vx * A.emp.fly * 0.8, -C.WALL_X, C.WALL_X), y2: clamp(d.y + d.e.b.vy * A.emp.fly * 0.8, -C.WALL_Y, C.WALL_Y), t: 0, kind: evo ? 'storm' : 'emp', dmg: sim._armDmg(t, K.dmg), wide: evo ? t.up > 0 : t.lv > 1, stun: t.def.kind === 'awk' ? A.awk.shove.stun : 1, soft: !!boss && d.e === boss && !!(sim.rule.emp && sim.rule.emp.soft), src: t.id, shove: t.def.kind === 'awk' ? (t.up > 0 ? A.awk.shove.v2 : A.awk.shove.v) : 0 });
       sim._ev({ t: 'empShell', x: t.x, y: t.y, x2: d.x, y2: d.y, dur: A.emp.fly, evo: evo, arm: t.id });
     }

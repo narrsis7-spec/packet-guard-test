@@ -243,7 +243,7 @@
 
   PG.CAT_MULTIPLIER = [1, 1.25, 1.5];
   PG.CARD_NUM = {
-    swarm: { n: 3, dmg: 1.3 }, plasmaTurret: { every: 4, r: 80, dur: 2, dmg: 0.8 }, cryoLoop: { chill: 24 }, arcStorm: { n: 4, jump: 260, dmg: 1.2, gap: 0.08 },
+    swarm: { n: 3, dmg: 1.3 }, plasmaTurret: { every: 4, r: 80, dur: 2, dmg: 0.8, max: 128 }, cryoLoop: { chill: 24 }, arcStorm: { n: 4, jump: 260, dmg: 1.2, gap: 0.08 },
     shock: { every: 8, r: 240, dmg: 4, push: 720 }, split: { fan: 0.42, dmg: 0.6, life: 0.4 }, ricochet: { bounces: 2, seek: 700, dmg: 2, shot: 1.12 }, balancer: { heat: 0.4, cd: 0.75, to: 30 },
     sync: { cut: 0.4 }, nano: { every: 6, heal: 0.025 }, bounty: { gold: 3, sec: 6, fire: 1.6 }, exploit: { hits: 5, mul: 12 },
     pit: { every: 7, dur: 2, r: 280, range: 900, speed: 230, pull: 2600, dmg: 16 }, honey: { every: 11, dur: 5, at: 330, r: 420, boom: 240, dmg: 18 },
@@ -401,6 +401,7 @@
   // 화면에 적는 수. 백만부터는 만·억·조·경·해·자로 줄이고 남는 자리는 버린다
   var UNITS = ['만', '억', '조', '경', '해', '자'];
   PG.num = function (n) {
+    if (!Number.isFinite(n)) return n > 0 ? 'MAX' : '0';
     n = Math.floor(n || 0);
     if (n >= 1e28) return n.toPrecision(3);
     var unit = '';

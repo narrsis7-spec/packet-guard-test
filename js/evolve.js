@@ -66,10 +66,10 @@
     return true;
   }
 
-  function canLimit(sim, id) { return full(sim.arm(id)); }
+  function canLimit(sim, id) { var t = sim.arm(id); return full(t) && (t.over || 0) < PG.ARM.over.cap; }
   function limit(sim, id) {
     var t = sim.arm(id);
-    if (!full(t)) return false;
+    if (!canLimit(sim, id)) return false;
     t.over = (t.over || 0) + 1; t.fireT = 9;
     sim._ev({ t: 'armUp', id: id, lv: FULL, over: t.over });
     return true;
@@ -80,7 +80,7 @@
     var own, i;
     if (!t || !t.over) return false;
     own = list.filter(function (q) { return q.src === t.id && q.life !== 0; });
-    for (i = 0; i < own.length; i++) own[i].dmg += dmg / own.length;
+    for (i = 0; i < own.length; i++) own[i].dmg = Math.min(PG.ARM.most, own[i].dmg + dmg / own.length);
     return own.length > 0;
   }
 

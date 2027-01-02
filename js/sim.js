@@ -168,11 +168,30 @@
     return PG.Evolve.options(this).filter(function (o) { return self.declined.indexOf(o.id) < 0; });
   };
 
+  // 본편 뒤 무한 웨이브에서 돌파할 무기가 셋 이상이면 웨이브마다 처음 PG.ENDLESS.sure번의 상자는 한 칸을 한계 돌파로 채운다
+  P._limitPool = function (pool) {
+    var l = this.wave >= this.mainWaves ? pool.filter(function (c) { return c.limit; }) : [];
+    return l.length > 2 ? l : [];
+  };
+  P._sureLimits = function (pool) { return this.sureBox ? this._limitPool(pool) : []; };
+  // 새 상자의 후보. 확정할 상자인지는 여기서 한 번만 정한다. 다시 뽑기는 그 상자의 것을 따르고 횟수를 쓰지 않는다
+  P._boxOffer = function () {
+    this.sureBox = this.sureCount < PG.ENDLESS.sure && this._combinations().length < 3 && this._limitPool(this._chestPool()).length > 0;
+    if (this.sureBox) this.sureCount++;
+    this.offer = this._chestOffer();
+  };
+
   P._chestOffer = function (previous) {
     var pool = this._chestPool(), options = [], combos = this._combinations();
     while (combos.length && options.length < 3) {
       var combo = combos.splice(Math.floor(this.rand() * combos.length), 1)[0];
       options.push(Object.assign({}, combo, { lv: 1 }));
+    }
+    var limits = this._sureLimits(pool);
+    if (limits.length && options.length < 3) {
+      var sure = limits[Math.floor(this.rand() * limits.length)];
+      options.push(this._candidate(sure.id));
+      pool.splice(pool.indexOf(sure), 1);
     }
     var paired = pool.filter(function (c) { return c.paired; });
     if (paired.length && options.length < 3) {
@@ -189,7 +208,7 @@
     }, this);
     if (previous && options.every(function (o) { return previous.some(function (p) { return p.id === o.id; }); })) {
       var fresh = this._alternatives();
-      if (fresh.length && options[2] && options[2].kind !== 'fuse' && options[2].kind !== 'evolve') options[2] = this._candidate(fresh[this._drawTier(fresh, false)].id);
+      if (fresh.length && options[2] && options[2].kind !== 'fuse' && options[2].kind !== 'evolve' && options[2].kind !== 'limit') options[2] = this._candidate(fresh[this._drawTier(fresh, false)].id);
     }
     return options;
   };
@@ -243,7 +262,7 @@
     this.boxAt = 1;
     this.drops.left = box.n - 1;
     this.state = 'chest';
-    this.offer = this._chestOffer();
+    this._boxOffer();
     this._ev({ t: 'chestOffer' });
   };
 
@@ -336,7 +355,7 @@
     if (this.drops.left > 0) {
       this.drops.left--;
       this.boxAt++;
-      this.offer = this._chestOffer();
+      this._boxOffer();
       this._ev({ t: 'chestOffer' });
       return;
     }
@@ -344,6 +363,7 @@
     this.state = this.boxReturn;
     this.boxReturn = null;
     this.boxAt = 0;
+    this.sureBox = false;
     this._showGrade();
     if (this.state === 'fight' && !this.outroT && !this.remaining && !this.boss) this._progress();
   };
@@ -360,7 +380,7 @@
     if (this.state !== 'chest') return false;
     var self = this;
     this.offer.forEach(function (opt) {
-      if (opt.kind === 'evolve' || opt.kind === 'fuse') self.declined.push(opt.id);
+      if ((opt.kind === 'evolve' || opt.kind === 'fuse') && self.declined.indexOf(opt.id) < 0) self.declined.push(opt.id);
     });
     this._finishChest([]);
     return true;
@@ -790,8 +810,8 @@
     this._waveGradeTrack = { taken: 0 }; this.lastWaveGrade = null;
     this.swirl = this.rand() < 0.5 ? -1 : 1; // 이번 웨이브의 떼가 도는 방향
     this.drops = PG.Drops.start(this.time, this.kills, this.drops);
-    this.wave = n; this.waveTime = 0; this.clearT = 0; this._setRule(); this.core.ward = this.core.maxHp * this._nextWard();
-    this.wardNext = false; this.chestWard = 0;
+    this.wave = n; this.waveTime = 0; this.clearT = 0; this.chains = {}; this._setRule(); this.core.ward = this.core.maxHp * this._nextWard();
+    this.wardNext = false; this.chestWard = 0; this.sureCount = 0; this.sureBox = false;
     this._spawns = def.groups.map(function (g) {
       total += g.n * weight(g.type);
       return { g: g, left: g.n, t: g.t, spot: self._edge() };
@@ -857,9 +877,22 @@
   // 시험용 손잡이. 그 자리에 적 하나를 놓는다
   P.spawn = function (type, x, y) { var e = this._spawn(type, x, y); if (e.def.shards) this._shards(e, e.def.shards); return e; };
 
+  // 이 난이도의 적 값. PG.DIFFS[].foes에 적은 칸만 덮어쓴 새 객체를 주고 PG.ENEMIES는 그대로 둔다. 본편 뒤의 무한 웨이브에서는 덮지 않는다
+  // 합친 값은 난이도·종류마다 하나만 만들어 같은 적끼리 같이 쓴다(저장 글이 적마다 늘지 않게). 그래서 e.def를 직접 고치면 안 된다
+  var foeDefs = {};
+  P._foeDef = function (type) {
+    var d = PG.ENEMIES[type], o = this.wave < this.mainWaves && PG.DIFFS && PG.DIFFS[this.diff], f = o && o.foes && o.foes[type], key = this.diff + ':' + type, c = foeDefs[key], r, k;
+    if (!d || !f) return d;
+    if (c && c.base === d && c.over === f) return c.def;
+    r = Object.assign({}, d);
+    for (k in f) r[k] = f[k] && typeof f[k] === 'object' ? Object.assign({}, d[k], f[k]) : f[k];
+    foeDefs[key] = { base: d, over: f, def: r };
+    return r;
+  };
+
   P._spawn = function (type, x, y, o) {
     o = o || {};
-    var d = PG.ENEMIES[type], wv = this.waveDef(), hp = d.boss && wv.boss === type && wv.bossHp || d.hp * (d.boss ? 1 : (wv.hp || 1) * (1 + (this.rand() - 0.5) * PG.HP_SPREAD));
+    var d = this._foeDef(type), wv = this.waveDef(), hp = d.boss && wv.boss === type && wv.bossHp || d.hp * (d.boss ? 1 : (wv.hp || 1) * (1 + (this.rand() - 0.5) * PG.HP_SPREAD));
     var el = o.elite ? PG.ELITE[o.elite] : null; if (el) hp *= el.hp; hp = Math.min(1e200, hp * this.threat().hp);
     var boss = !!d.boss, cipher = !!d.block;
     var bossDmg = type === wv.boss && (this.diff === 'easy' || type === 'stuxnet_boss') ? wv.bossDmg || 1 : 1;
@@ -971,12 +1004,14 @@
     if (e.fuse > 0) this._burst(e); // 심지가 다 타기 전에 죽으면 그 자리에서 터진다
     if (e.chainId || this.rule.chain) this._ignite(e);
     if (d.split && !this.outroT) {
+      var spawned = 0;
       this._ev({ t: 'split', x: x, y: y, n: d.split });
       for (i = 0; i < d.split && this.enemies.filter(function (q) { return !q.dead; }).length < PG.LIMIT; i++) {
         a = e.seed + (i + this.rand() * 0.5) * TAU / d.split; sp = 260 + this.rand() * 120;
         var m = this._spawn('bug_mini', x + Math.cos(a) * 14, y + Math.sin(a) * 14, { vx: vx * 0.4 + Math.cos(a) * sp, vy: vy * 0.4 + Math.sin(a) * sp });
-        m.recoil = 0.6; m.b.inside = b.inside;
+        m.recoil = 0.6; m.b.inside = b.inside; spawned++;
       }
+      if (spawned < d.split) this.waveTotal = Math.max(0, this.waveTotal - (d.split - spawned));
     }
     this._dieFoe(e);
     if (e === this.boss) {
@@ -1693,6 +1728,7 @@
     for (i = 0; i < this.turrets.length; i++) mix(this.turrets[i].a);
     for (i = 0; i < this.arms.length; i++) { mix(this.arms[i].a); mix(this.arms[i].cd); }
     for (i = 0; i < this.missiles.length; i++) { mix(this.missiles[i].x); mix(this.missiles[i].y); }
+    if (this.sureCount) mix(this.sureCount); if (this.sureBox) mix(-1); // 본편에서는 늘 0이라 섞지 않는다
     return h >>> 0;
   };
 

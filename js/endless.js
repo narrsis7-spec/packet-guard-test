@@ -38,7 +38,7 @@
 
   // 무한 오버드라이브(16웨이브부터): 같은 번호는 늘 같은 웨이브
   PG.MAIN_WAVES = 20;
-  PG.ENDLESS = { hp: 1.27, dmg: 1.04, bossStart: 4, bossHp: 1.8, more: 0.04, moreMax: 0.5, elite: 6, eliteUp: 0.6, eliteMax: 14, pair: 4, mirror: 2, mirrorUp: 0.34, mirrorMax: 5 };
+  PG.ENDLESS = { hp: 1.27, dmg: 1.04, bossStart: 4, bossHp: 1.8, bossFloor: 60, sure: 4, more: 0.04, moreMax: 0.5, elite: 6, eliteUp: 0.6, eliteMax: 14, pair: 4, mirror: 2, mirrorUp: 0.34, mirrorMax: 5 };
   PG.endlessWave = function (n, main) {
     main = main == null ? PG.MAIN_WAVES : main;
     var E = PG.ENDLESS;
@@ -55,7 +55,7 @@
       g.push({ t: 12, type: r() < 0.5 ? 'spam_bot' : 'bug_worm', n: i, every: 7.2 / i, pattern: 'side', elite: EL[el] });
       if (k >= E.pair) g.push({ t: 26, type: r() < 0.5 ? 'crawler' : 'bug_worm', n: Math.ceil(i / 2), every: 1.2, pattern: 'ring', elite: EL[(el + 1 + Math.floor(r() * 3)) % 4] });
     }
-    return { title: boss ? PG.ENEMIES[q].name + ' 재침투' : '무한 ' + k, hp: hp, dmg: dmg, circle: 0.4, bonus: boss ? 0 : 230, boss: boss ? q : undefined, bossHp: boss ? Math.min(1e200, PG.ENEMIES.zero_day_boss.hp * E.bossStart * Math.pow(E.bossHp, k / 5 - 1)) : undefined, groups: g };
+    return { title: boss ? PG.ENEMIES[q].name + ' 재침투' : '무한 ' + k, hp: hp, dmg: dmg, circle: 0.4, bonus: boss ? 0 : 230, boss: boss ? q : undefined, bossHp: boss ? Math.min(1e200, Math.max(PG.ENEMIES.zero_day_boss.hp * E.bossStart * Math.pow(E.bossHp, k / 5 - 1), PG.ENEMIES.spam_bot.hp * hp * E.bossFloor)) : undefined, groups: g };
   };
 
   // 본편·무한 모두 원본 편성에서 한 번만 늘린다. 보스 본체와 출현 시간은 그대로다.
@@ -107,17 +107,17 @@
   };
   P._dieFoe = function (e) {
     dieFoe.call(this, e);
-    var b = e.b, i, a, m, el = e.elite;
+    var b = e.b, i, a, m, el = e.elite, w = 1 + (e.def.split || 0), made = 0;
     if (this.outroT > 0) return;
     if (el === 'revive' && this.enemies.filter(function (q) { return !q.dead; }).length < PG.LIMIT) {
-      m = this._spawn(e.type, b.x, b.y, { vx: b.vx * 0.3, vy: b.vy * 0.3 }); m.b.inside = b.inside; m.hp = m.maxHp = e.maxHp * PG.ELITE.revive.back; m.stun = PG.ELITE.revive.down; m.risen = true; this.waveTotal++;
+      m = this._spawn(e.type, b.x, b.y, { vx: b.vx * 0.3, vy: b.vy * 0.3 }); m.b.inside = b.inside; m.hp = m.maxHp = e.maxHp * PG.ELITE.revive.back; m.stun = PG.ELITE.revive.down; m.risen = true; this.waveTotal += w;
       this._ev({ t: 'rise', x: b.x, y: b.y, r: b.r, id: m.id, sec: PG.ELITE.revive.down });
     } else if (el === 'split') {
-      for (i = 0; i < 2 && this.enemies.length < PG.LIMIT; i++) {
+      for (i = 0; i < 2 && (this.wave >= this.mainWaves ? this.enemies.filter(function (q) { return !q.dead; }).length : this.enemies.length) < PG.LIMIT; i++) {
         a = e.seed + i * Math.PI; m = this._spawn(e.type, b.x + Math.cos(a) * b.r * 0.6, b.y + Math.sin(a) * b.r * 0.6, { vx: Math.cos(a) * 320, vy: Math.sin(a) * 320 });
-        m.b.inside = b.inside; m.hp = m.maxHp = e.maxHp * PG.ELITE.split.part; m.recoil = 0.5; m.half = true; this.waveTotal++;
+        m.b.inside = b.inside; m.hp = m.maxHp = e.maxHp * PG.ELITE.split.part; m.recoil = 0.5; m.half = true; this.waveTotal += w; made++;
       }
-      this._ev({ t: 'split', x: b.x, y: b.y, n: 2 });
+      if (made > 0 || this.wave < this.mainWaves) this._ev({ t: 'split', x: b.x, y: b.y, n: this.wave >= this.mainWaves ? made : 2 });
     }
   };
 

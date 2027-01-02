@@ -1,11 +1,13 @@
-/* 패킷 가드 — 본편 난이도 자료. wave는 0부터 시작한다. */
+/* 패킷 가드 — 본편 난이도 자료. wave는 0부터 시작한다.
+   foes: 이 난이도에서만 덮어쓸 PG.ENEMIES의 값(적이 나올 때와 이어할 때 sim._foeDef가 읽는다). 나올 때 세는 split·shards는 덮지 않는다.
+   폭탄은 살아서 코어에 닿게 하되 한 발을 작게 했다. 매우 어려움의 폭탄 체력은 웜 둥지(420)를 넘기지 않는다 */
 (function (PG) {
   'use strict';
   PG.DIFFS = {
-    easy: { vaccine: { eliteChance: .16, stageCap: 4, chestWeight: .8, cap: 3 }, name: '초보', hp: 1, count: 1, dmg: 1, clear: 1, lose: 1, bossVariant: false },
-    normal: { vaccine: { eliteChance: .12, stageCap: 3, chestWeight: .6, cap: 3 }, growth: .15, mirrors: [7, 7, 7], mirrorPattern: 'side', late: {}, guards: {}, guardAt: 14, name: '숙련', hp: 1.15, count: 1.25, dmg: 1.2, clear: 1.4, lose: 1.2, bossVariant: true },
-    hard: { vaccine: { eliteChance: .08, stageCap: 2, chestWeight: .4, cap: 2 }, growth: .2, mirrors: [15, 13, 13], mirrorPattern: 'ring', late: { logic_bomb: 6, ddos_tank: 4 }, guards: { mitm_phantom: 4 }, guardAt: 14, name: '어려움', hp: 1.35, count: 1.5, dmg: 1.45, clear: 1.9, lose: 1.4, bossVariant: false },
-    extreme: { vaccine: { eliteChance: .04, stageCap: 1, chestWeight: .2, cap: 2 }, growth: .3, mirrors: [28, 13, 13], mirrorPattern: 'ring', late: { worm_hive: 4, logic_bomb: 6, trojan: 5 }, guards: { mitm_phantom: 20, trojan: 4 }, guardAt: 32, name: '매우 어려움', hp: 1.6, count: 1.8, dmg: 1.75, clear: 2.5, lose: 1.6, bossVariant: true }
+    easy: { vaccine: { eliteChance: .16, stageCap: 4, chestWeight: .8, cap: 3 }, foes: {}, name: '초보', hp: 1, count: 1, dmg: 1, clear: 1, lose: 1, bossVariant: false },
+    normal: { vaccine: { eliteChance: .12, stageCap: 3, chestWeight: .6, cap: 3 }, foes: {}, growth: .15, mirrors: [7, 7, 7], mirrorPattern: 'side', late: {}, guards: {}, guardAt: 14, name: '숙련', hp: 1.15, count: 1.25, dmg: 1.2, clear: 1.4, lose: 1.2, bossVariant: true },
+    hard: { vaccine: { eliteChance: .08, stageCap: 2, chestWeight: .4, cap: 2 }, foes: { mitm_phantom: { mirror: { burst: 2, window: 1.5 } }, logic_bomb: { hp: 360, dmg: 2.2, aim: 160, bomb: { clock: 4.5, rush: 1.8 } } }, growth: .2, mirrors: [7, 7, 7], mirrorPattern: 'ring', late: { logic_bomb: 9, ddos_tank: 7, crawler: 6 }, guards: { mitm_phantom: 1, logic_bomb: 4, ddos_tank: 4 }, guardAt: 14, name: '어려움', hp: 1.75, count: 1.5, dmg: 1.45, clear: 1.9, lose: 1.4, bossVariant: false },
+    extreme: { vaccine: { eliteChance: .04, stageCap: 1, chestWeight: .2, cap: 2 }, foes: { mitm_phantom: { mirror: { burst: 2, window: 1.5, dmg: 1.6 } }, logic_bomb: { hp: 420, dmg: 1.75, aim: 160, bomb: { clock: 4.5, rush: 1.8 } }, trojan: { hp: 350, dmg: 1.75 } }, growth: .3, mirrors: [9, 8, 8], mirrorPattern: 'ring', late: { worm_hive: 10, logic_bomb: 10, trojan: 14, ddos_tank: 6, crawler: 6 }, guards: { mitm_phantom: 3, trojan: 9, logic_bomb: 8, ddos_tank: 6 }, guardAt: 32, name: '매우 어려움', hp: 2.3, count: 1.8, dmg: 1.75, clear: 2.5, lose: 1.6, bossVariant: true }
   };
   var bosses = { hard: ['ransom_boss', 'rootkit_boss', 'zero_day_boss'], extreme: ['wannacry_boss', 'codered_boss', 'zero_day_boss'] };
   PG.diffWave = function (id, wave) {

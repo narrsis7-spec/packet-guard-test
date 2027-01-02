@@ -11,6 +11,7 @@
     function copy(v) {
       if (v === undefined) return ['u'];
       if (v === Infinity) return ['inf'];
+      if (v === -Infinity) return ['-inf'];
       if (Object.is(v, -0)) return ['-0'];
       if (!v || typeof v !== 'object') return v;
       if (ids.has(v)) return [ids.get(v)];
@@ -28,6 +29,7 @@
       if (!Array.isArray(v)) return v;
       if (v[0] === 'u') return undefined;
       if (v[0] === 'inf') return Infinity;
+      if (v[0] === '-inf') return -Infinity;
       if (v[0] === '-0') return -0;
       if (!Number.isInteger(v[0]) || !items[v[0]]) throw Error('없는 참조');
       return items[v[0]];
@@ -99,6 +101,8 @@
     if (data.drops.opened == null) data.drops.opened = data.state === 'chest';
     if (data.drops.left == null) data.drops.left = 0;
     if (!Object.hasOwn(data, 'usedArms')) data.usedArms = [];
+    if (!Object.hasOwn(data, 'sureCount')) data.sureCount = 0;
+    if (!Object.hasOwn(data, 'sureBox')) data.sureBox = data.state === 'chest'; // 횟수를 적기 전의 상자는 모두 확정이었다
     if (!Object.hasOwn(data, 'cats')) {
       var maxCats = 3 + (data.legacyHardware ? 0 : PG.Hardware.effect('catalystSlot', data.hw.catalystSlot));
       data.cats = data.cards.filter(function (id) { return PG.Drops.CATS[id]; }).slice(0, maxCats)
@@ -161,7 +165,7 @@
     if (s.choice && s.choice.moreChips == null) s.choice.moreChips = s._makeChoice().moreChips;
     if (s.boss && !s.boss.debuffs) s.boss.debuffs = [];
     s.rand = PG.rng(o.rng);
-    s.enemies.forEach(function (e) { e.def = PG.ENEMIES[e.type]; if (!e.def || e.b.ud !== e) throw Error('적'); });
+    s.enemies.forEach(function (e) { e.def = s._foeDef(e.type); if (!e.def || e.b.ud !== e) throw Error('적'); });
     s.arms.forEach(function (t) { t.def = PG.weapon(t.id); if (!t.def) throw Error('무기'); if (t.id === 'evo_aegis' && PG.ARM.aegis.absorbMax > 0 && t.absorb == null) t.absorb = PG.ARM.aegis.absorbMax; });
     s._refreshSynergy();
     if (s.state === 'cards') { // 옛 규칙으로 나온 합체 카드는 지금 조건이 안 되면 뺀다
@@ -221,10 +225,10 @@
       }
       if (s.state === 'won' || s.state === 'lost') throw Error('끝난 판');
       return { sim: s, raw: raw, at: o.at };
-    } catch (e) {
-      try { if (raw != null && store().getItem(KEY) === raw) clear(); } catch (_) {}
-      return null;
-    }
+    } catch (e) { return null; } // 못 읽는 판은 지우지 않는다. 옛 창이 새 version의 판을 지울 수 있다
+  }
+  function broken() {
+    try { return store().getItem(PG.C.SAVE_KEY) != null && store().getItem(KEY) != null && !read() && store().getItem(KEY) != null; } catch (e) { return false; }
   }
   function owns(s) {
     if (!owners.has(s) || owners.get(s) === false) return false;
@@ -254,7 +258,7 @@
   }
 
   PG.RunSave = {
-    key: KEY, clear: clear, save: write, owns: owns,
+    key: KEY, clear: clear, save: write, owns: owns, broken: broken,
     exportRun: function (s) {
       if (!s || s.state === 'won' || s.state === 'lost' || typeof s.snapshot !== 'function') return null;
       try { return pack(s); } catch (e) { return null; }

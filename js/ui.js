@@ -581,10 +581,12 @@
 
     _title(d) {
       const run = PG.RunSave && PG.RunSave.peek();
+      const runPlace = run ? PG.place(run.wave - 1, run.diff, run.mainWaves).text : '';
+      const runHead = run ? (runPlace.startsWith('무한') ? runPlace : diffName(run.diff, run.wave - 1, run.mainWaves) + ' · ' + runPlace) : '';
       const s = this.save || {}, off = Math.floor(s.offlineChips || 0), best = typeof s.best === 'number' ? s.best : 0;
       return el('<div class="scr s-title"><div class="rack' + (run ? ' has-continue' : '') + '">' +
         '<div class="ru ru-logo">' + LOGO + '</div>' +
-        (run ? this._btn('continueRun', '이어하기', diffName(run.diff, run.wave - 1, run.mainWaves) + ' · ' + PG.place(run.wave - 1, run.diff, run.mainWaves).text + ' · ' + num(run.gold) + ' 골드', 'big pri', true) : '') +
+        (run ? this._btn('continueRun', '이어하기', runHead + ' · ' + num(run.gold) + ' 골드', 'big pri', true) : '') +
         '<div class="start-row">' + this._btn('start', '새 게임', '', run ? '' : 'big pri', !run) + (s.hw && s.hw.startWeapon > 0 ? this._startButton() : '') + '</div>' +
         '<div class="ru ru-load is-hidden" aria-hidden="true" role="status"><span class="ld-t">전투 준비 중</span><b class="num ld-n">0%</b><div class="bar ldbar"><i class="fl"></i></div></div>' +
         '<div class="title-actions">' + this._btn('upgrades', '증설', this._shopHint(), this._canBuy() ? 'big gold' : 'big') +
@@ -681,7 +683,7 @@
     _slotsScreen() {
       const done = () => { this._slotsOpen = false; };
       this._slotsOpen = true;
-      PG.Slots.open(this.root, { mode: this.name, save: this.save, sim: this.name === 'pause' ? this.sim : null, onLoad: o => { done(); this._on('slotsLoaded', o); }, onClose: done });
+      PG.Slots.open(this.root, { mode: this.name, save: this.save, sim: this.name === 'pause' ? this.sim : null, claim: o => this._on('claimRun', o), release: () => this._on('releaseRun'), onLoad: o => { done(); this._on('slotsLoaded', o); }, onClose: done });
     }
     refreshKeys() {
       this.root.querySelectorAll('.oc[data-oc] kbd').forEach((n, i) => { n.textContent = PG.Settings.text(PG.Settings.key(i === 3 ? 'cooling' : 'slot' + (i + 1))); });
@@ -745,16 +747,20 @@
     }
 
     _end(wave) { return (Math.floor(wave / PG.STAGE_LEN) + 1) * PG.STAGE_LEN; }
-    _gradeRows(report) {
+    _gradeRows(report, diff, main) {
       const waves = report && report.waves || [];
       if (!waves.length) return '<li>기록 없음</li>';
-      return waves.map(w => '<li><div><b>웨이브 ' + ((w.wave - 1) % PG.STAGE_LEN + 1) + ' · ' + w.grade + '</b><span>' +
-        PG.damageText(w, true) + (w.chips ? ' · 칩 +' + num(w.chips) : '') + '</span></div></li>').join('');
+      return waves.map(w => {
+        const p = PG.place(w.wave - 1, diff, main);
+        const name = p.name === '무한' ? p.text : '웨이브 ' + p.wave;
+        return '<li><div><b>' + name + ' · ' + w.grade + '</b><span>' +
+          PG.damageText(w, true) + (w.chips ? ' · 칩 +' + num(w.chips) : '') + '</span></div></li>';
+      }).join('');
     }
     _choice(d) {
       const c = d.sim.choice, skin = c.skin && PG.coreSkin(c.skin.level);
       const r = typeof d.sim.gradeReport === 'function' ? d.sim.gradeReport() : null;
-      const rows = this._gradeRows(r);
+      const rows = this._gradeRows(r, d.sim.diff, d.sim.mainWaves);
       const fork = c && c.from === d.sim.mainWaves + 1 && d.sim.diff !== 'endless';
       const actions = fork
         ? '<div class="ch-fork"><button type="button" class="plate ch-b go" data-act="advance" data-focus><kbd>1</kbd><strong>무한 이어 가기</strong></button>' +
@@ -969,7 +975,7 @@
     }
     _gradeReport(report, saveFailed, wave, diff, mainWaves) {
       const title = PG.place(wave - 1, diff, mainWaves).text + ' 등급';
-      const rows = this._gradeRows(report);
+      const rows = this._gradeRows(report, diff, mainWaves);
       const chips = report.chips;
       const box = this.dialog = el('<dialog class="settings grade-report" data-grade="' + report.grade + '" aria-label="' + title + '"><header><h1>' + title + '</h1>' + this._btn('close', '닫기', '', 'sm') + '</header>' +
         '<div class="grade-summary"><b class="grade-stamp">' + report.grade + '</b></div>' +
@@ -1085,10 +1091,10 @@
         const w = sim.waveDef(), place = PG.place(sim.wave, df, sim.mainWaves);
         const beyond = place.name === '무한';
         e.wd.textContent = diffName(df, sim.wave, sim.mainWaves);
-        e.wn.textContent = beyond ? place.text : (place.endless ? '무한 · ' : '') + '스테이지 ' + place.stage;
+        e.wn.textContent = beyond ? place.text : '스테이지 ' + place.stage;
         e.wnl.textContent = beyond ? '' : ' · 웨이브 ' + place.wave + '/' + place.of;
         e.wn.dataset.place = beyond ? '' : ' ' + place.name;
-        e.wt.textContent = w ? w.title : '';
+        e.wt.textContent = w && w.title !== place.text ? w.title : '';
       }
       if (sim.outroT > 0) c.dead = true;
       const boss = c.dead ? null : sim.boss, bm = c.dead ? 2 : boss ? 1 : 0; // 0 보통, 1 보스전, 2 보스를 부순 뒤
@@ -1096,8 +1102,8 @@
         const was = c.bmode; c.bmode = bm; c.bphase = c.bp = c.rem = -1;
         e.wave.classList.toggle('boss', bm > 0); e.wave.classList.toggle('down', bm === 2); this.hudEl.classList.toggle('hud-boss', bm > 0);
         e.wl.textContent = bm ? '보스 체력' : '남은 적'; e.wp.textContent = '';
-        const w = sim.waveDef();
-        e.wt.textContent = bm === 2 ? (w && w.boss ? PG.ENEMIES[w.boss].name : '보스') + ' 제거' : bm ? (PG.ENEMIES[boss.type] || PG.ENEMIES.ransom_boss).name : w ? w.title : '';
+        const w = sim.waveDef(), place = PG.place(sim.wave, df, sim.mainWaves);
+        e.wt.textContent = bm === 2 ? (w && w.boss ? PG.ENEMIES[w.boss].name : '보스') + ' 제거' : bm ? (PG.ENEMIES[boss.type] || PG.ENEMIES.ransom_boss).name : w && w.title !== place.text ? w.title : '';
         if (bm === 1) { const thirds = /^(lovebug|chernobyl|stuxnet|wannacry|slammer|codered|conficker|mirai)_boss$/.test(boss.type); e.bbar.querySelectorAll('u').forEach((n, i) => { n.style.left = (thirds ? (i + 1) * 100 / 3 : PG.BOSS.phases[2 - i].at * 100) + '%'; }); c.g2.v = clamp01(boss.hp / boss.maxHp); this._an(e.bbar, 'in', [{ transform: 'scaleX(.02)' }, { transform: 'none' }], 520, 'cubic-bezier(.2,1,.3,1)'); }
         else if (bm === 2 && was === 1) { this._an(e.wt, 'pop', K.pop, 420); this._stripOff(); this.hint(null); }
       }
@@ -1171,7 +1177,7 @@
           const detail = b.querySelector('.trade-detail'), steps = b.querySelector('.trait-steps');
           detail.hidden = steps.hidden = !growth;
           if (growth) {
-            const next = Math.round(r.nextValue * 10) / 10;
+            const next = r.nextValue >= 1e4 ? num(r.nextValue) : Math.round(r.nextValue * 10) / 10;
             detail.textContent = (this.lay === 'land' ? '피해 → ' : '다음 피해 ') + next;
             detail.setAttribute('aria-label', '다음 피해 ' + next);
             steps.innerHTML = Array.from({ length: 5 }, (_, i) => '<i' + (i < 5 - r.levelsToTrait ? ' class="on"' : '') + '></i>').join('');

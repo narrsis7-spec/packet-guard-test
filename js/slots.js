@@ -45,7 +45,10 @@
       }
       if (raw.autoMain && raw.autoMain.reserve === 100 && raw.autoMainVersion !== 1)
         expected = Object.assign({}, expected, { autoMain: Object.assign({}, raw.autoMain, { reserve: 0 }) });
-      return kept(expected, PG.Save.clean(raw));
+      var read = PG.Save.clean(raw);
+      if (raw.endlessBy && Array.isArray(raw.endlessBy.boss)) // 잘못 적힌 보스 구간은 읽으면서 줄어든다
+        expected = Object.assign({}, expected, { endlessBy: Object.assign({}, raw.endlessBy, { boss: PG.Save.clipRanges(raw.endlessBy.boss, read.endlessBossBest) }) });
+      return kept(expected, read);
     } catch (e) { return false; }
   }
 
@@ -130,7 +133,7 @@
         var raw = readKey(SLOT_KEYS[i]);
         var meta = raw ? inspectRunRaw(raw, false) : null;
         if (!meta) {
-          out.push({ slot: i + 1, empty: true });
+          out.push(raw ? { slot: i + 1, empty: false, broken: true } : { slot: i + 1, empty: true });
         } else {
           out.push({
             slot: i + 1,
@@ -209,12 +212,15 @@
         var saveObj = JSON.parse(saveText);
         if (!saveObj || saveObj.v !== 3) return null;
         saveObj = PG.Save.clean(saveObj); // 다음에 열 때 읽힐 값으로 내보낸다. 그래야 다시 가져올 수 있다
-        var runRaw = store.getItem(PG.C.RUN_KEY);
-        reopen(saveObj, runRaw);
-        var slots = SLOT_KEYS.map(function (k) {
+        var dropped = 0;
+        function readable(k) { // 못 읽는 판 하나 때문에 파일 전체를 못 가져오지 않게 뺀다
           var v = store.getItem(k);
-          return v != null ? v : null;
-        });
+          if (v != null && !inspectRunRaw(v, true)) { dropped++; return null; }
+          return v;
+        }
+        var runRaw = readable(PG.C.RUN_KEY);
+        reopen(saveObj, runRaw);
+        var slots = SLOT_KEYS.map(readable);
         var payload = { save: saveObj, run: runRaw != null ? runRaw : null, slots: slots };
         var ts = now != null ? now : Date.now();
         var envelope = {
@@ -224,7 +230,7 @@
           check: checksum(JSON.stringify(payload)),
           data: payload
         };
-        return { filename: fileName(ts), text: JSON.stringify(envelope) };
+        return { filename: fileName(ts), text: JSON.stringify(envelope), dropped: dropped };
       } catch (e) {
         return null;
       }
@@ -315,16 +321,18 @@
       }
 
       function hasActiveRun() {
-        return mode === 'pause' || !!(PG.RunSave && PG.RunSave.peek && PG.RunSave.peek());
+        return mode === 'pause' || !!(PG.RunSave && PG.RunSave.peek && (PG.RunSave.peek() || PG.RunSave.broken()));
       }
 
       function draw(focusSelector) {
         var top = box.scrollTop;
         var items = Slots.list();
         var cards = items.map(function (it) {
-          var info = it.empty
+          var placeText = it.empty || it.broken ? '' : PG.place(it.wave - 1, it.diff, it.mainWaves).text;
+          var diffHtml = !it.empty && !it.broken && placeText.indexOf('무한') !== 0 ? '<span class="slot-diff">' + escapeHtml(it.diffName) + '</span>' : '';
+          var info = it.broken ? '<span class="slot-empty">읽을 수 없음</span>' : it.empty
             ? '<span class="slot-empty">비어 있음</span>'
-            : '<span class="slot-meta"><span class="slot-diff">' + escapeHtml(it.diffName) + '</span><span class="slot-wave">' + escapeHtml(PG.place(it.wave - 1, it.diff, it.mainWaves).text) + '</span><time class="slot-date">' + escapeHtml(it.dateText) + '</time></span>';
+            : '<span class="slot-meta">' + diffHtml + '<span class="slot-wave">' + escapeHtml(placeText) + '</span><time class="slot-date">' + escapeHtml(it.dateText) + '</time></span>';
           var isPending = pending && pending.slot === it.slot;
           var actions = '';
           if (isPending) {
@@ -336,7 +344,7 @@
             if (mode === 'pause') {
               actions += '<button type="button" data-act="save" data-slot="' + it.slot + '">저장</button>';
             }
-            actions += '<button type="button" data-act="load" data-slot="' + it.slot + '"' + (it.empty ? ' disabled' : '') + '>불러오기</button>';
+            actions += '<button type="button" data-act="load" data-slot="' + it.slot + '"' + (it.empty || it.broken ? ' disabled' : '') + '>불러오기</button>';
             actions += '<button type="button" data-act="clear" data-slot="' + it.slot + '"' + (it.empty ? ' disabled' : '') + '>지우기</button>';
           }
           return '<div class="slot-card" data-slot="' + it.slot + '">' +
@@ -419,9 +427,20 @@
         });
       });
 
-      function doLoad(slotNum) {
+      // 다른 창이 진행 중이면 하던 판을 덮지 않고 알린다
+      function alone(focus, fn) {
+        if (!opts.claim) return fn();
+        opts.claim({ run: function () { if (box.open) fn(); else if (opts.release) opts.release(); }, busy: function () {
+          if (!box.open) return;
+          pending = null; msg = '다른 창에서 진행 중 · 그 창을 최소화한 뒤 다시 시도'; msgKind = 'error'; draw(focus);
+        } });
+      }
+
+      function doLoad(slotNum) { alone('[data-act="load"][data-slot="' + slotNum + '"]', function () { loadNow(slotNum); }); }
+      function loadNow(slotNum) {
         var loaded = Slots.loadSlot(slotNum, opts.save);
         if (!loaded) {
+          if (opts.release) opts.release();
           pending = null; msg = '불러오기 실패'; msgKind = 'error';
           draw('[data-act="load"][data-slot="' + slotNum + '"]');
           return;
@@ -436,6 +455,7 @@
         if (!btn || btn.disabled) return;
         if (btn.hasAttribute('data-close')) { box.close(); return; }
         var act = btn.dataset.act;
+        if ((act === 'confirm' || act === 'confirm-import') && e.detail > 1) return; // 두 번 누르기로 확인까지 넘어가지 않게
         var slotNum = btn.dataset.slot ? Number(btn.dataset.slot) : 0;
 
         if (act === 'cancel') {
@@ -505,7 +525,7 @@
             link.click();
             link.remove();
             setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-            msg = '파일 내보냄'; msgKind = 'ok';
+            msg = exp.dropped ? '내려받기 시작 · 읽을 수 없는 판 ' + exp.dropped + '개 빠짐' : '내려받기 시작'; msgKind = 'ok';
           } catch (err) {
             msg = '내보내기 실패'; msgKind = 'error';
           }
@@ -518,19 +538,24 @@
           return;
         }
         if (act === 'confirm-import' && pending && pending.kind === 'import') {
-          var res = Slots.applyImport(pending.inspected);
-          pending = null;
-          if (!res.ok) {
-            msg = res.reason || '가져오기 실패'; msgKind = 'error';
-            draw('[data-act="import"]');
-            return;
-          }
-          box.close();
-          if (typeof opts.onLoad === 'function') opts.onLoad({ type: 'file', save: res.save });
+          var inspected = pending.inspected;
+          alone('[data-act="import"]', function () {
+            var res = Slots.applyImport(inspected);
+            pending = null;
+            if (!res.ok) {
+              if (opts.release) opts.release();
+              msg = res.reason || '가져오기 실패'; msgKind = 'error';
+              draw('[data-act="import"]');
+              return;
+            }
+            box.close();
+            if (typeof opts.onLoad === 'function') opts.onLoad({ type: 'file', save: res.save });
+          });
         }
       });
 
       box.addEventListener('keydown', function (e) {
+        if (e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return; }
         if (e.key === 'Escape') {
           e.preventDefault();
           e.stopPropagation();

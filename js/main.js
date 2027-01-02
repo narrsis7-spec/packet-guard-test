@@ -12,8 +12,15 @@
   var compact = false; // 좁은 화면 배치인지
   function seed() { return (Math.random() * 4294967296) >>> 0; }
 
+  function syncSoftGpu() {
+    var gpu = R && R.info && R.info.gpu ? String(R.info.gpu) : '';
+    if (/swiftshader|basic render|llvmpipe/i.test(gpu)) document.documentElement.dataset.softGpu = '1';
+    else delete document.documentElement.dataset.softGpu;
+  }
+
   function boot() {
     try { R = new PG.Renderer(canvas); } catch (e) { return fail(e); }
+    syncSoftGpu(); canvas.addEventListener('webglcontextrestored', syncSoftGpu); // 렌더러가 새 그래픽 이름을 읽은 뒤에 불리도록 여기서 건다
     R.weak = !!(window.matchMedia && matchMedia('(hover: none) and (pointer: coarse)').matches); // 휴대폰은 약한 그래픽으로 보고 시작한다
     fx = new PG.Fx(); audio = new PG.Audio(); fx.hear = function (n, o) { if (sim) audio.play(n, o); }; // 구르는 파편의 쇳소리
     if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) fx.calm = true;
@@ -71,7 +78,8 @@
   // 보이는 창 하나만 진행한다. 숨길 때 동기 저장을 마친 뒤 다른 창에 넘긴다.
   var release = null, acquiring = false;
   function releaseRun() { if (release) release(); release = null; }
-  async function claim(fn) {
+  // busy를 주면 다른 창이 진행 중일 때 첫 화면으로 보내지 않고 그것만 부른다
+  async function claim(fn, busy) {
     if (acquiring) return;
     var locks;
     try { locks = navigator.locks; } catch (e) {}
@@ -81,6 +89,7 @@
     locks.request(run.key, { ifAvailable: true }, function (lock) {
       acquiring = false;
       if (document.hidden) return;
+      if (!lock && busy) return busy();
       if (!lock) { home(); window.alert('다른 창에서 진행 중 · 그 창을 최소화한 뒤 다시 시도'); return; }
       var held = new Promise(function (resolve) { release = resolve; });
       fn();
@@ -95,12 +104,14 @@
     var info = run.peek();
     if (resume && !info) { home(); return ui.saveError('이어하기 실패 · 저장소 확인 후 다시 시도'); }
     if (!resume && !confirmed && (info || mode === 'pause') && !window.confirm('진행 중인 판을 끝내고 새 게임 시작?')) return;
+    var unread = !resume && !info && run.broken();
+    if (unread && !confirmed && !window.confirm('읽을 수 없는 판이 남아 있음 · 지우고 새 게임 시작?')) return;
     if (!resume && diff && !save.diff.open.includes(diff)) return;
     var wave = resume ? info.wave - 1 : 0;
     PG.Loader.stage(wave, resume ? info.diff : diff || save.diff.last);
     if (!artReady(wave)) {
-      if (mode !== 'title') home();
-      queued = { wave: wave, resume: resume, confirmed: !!info, diff: diff }; loadAt = 0; return;
+      if (mode !== 'title') home(); else releaseRun(); // 그림을 기다리는 동안 다른 창을 막지 않는다
+      queued = { wave: wave, resume: resume, confirmed: !!info || unread, diff: diff }; loadAt = 0; return;
     }
     claim(function () {
       if (resume) {
@@ -115,6 +126,7 @@
           var previous = run.load();
           if (!previous || run.finish(previous, save) === false) { ui.saveError('데이터 칩 정산 실패'); return home(); }
         }
+        if (run.broken()) run.clear();
         start(null, false, diff);
       }
     });
@@ -211,6 +223,9 @@
     endless: function (confirmed) { openRun(false, confirmed === true, 'endless'); },
     continueRun: function () { openRun(true); },
     saveRun: saveRun,
+    // 저장 칸과 파일은 다른 창이 진행 중이 아닐 때만 하던 판을 덮는다
+    claimRun: function (o) { claim(o.run, o.busy); },
+    releaseRun: function () { if (mode === 'title') releaseRun(); },
     slotsLoaded: function (o) { // 칸은 하던 판만, 파일은 저장 전체가 바뀐다
       if (!o || o.type !== 'file') return openRun(true);
       save = PG.Save.load(); PG.Settings.init(save); applySettings(); audio.hold(false); home();
@@ -557,17 +572,27 @@
     }
     if (e.key !== C.SAVE_KEY || !e.newValue) return;
     var n; try { n = JSON.parse(e.newValue); } catch (x) { return; }
+    adopt(n);
+    if (ui && (mode === 'title' || mode === 'upgrades')) ui.screen(mode, { save: save });
+  });
+  // 저장소의 값을 이 창으로 옮긴다
+  function adopt(n) {
     if (!n || !n.up || typeof n.chips !== 'number') return;
     // 여기서 다시 저장하면 두 탭이 서로를 끝없이 깨우므로 값만 옮긴다
     var held = PG.Save.heldSkin(save, n);
-    ['chips', 'best', 'bossBest', 'coreSkin', 'score', 'runs', 'wins', 'mute', 'vol', 'flash', 'lastSeen', 'autoMain', 'hw', 'spent', 'auto', 'firstS', 'firstClear', 'firstBy', 'diff', 'endlessBest', 'endlessBossBest', 'endlessFrom', 'endlessBy', 'ledger', 'waveCredits', 'closedRuns', 'wonRuns', 'startWeapon', 'settings'].forEach(function (k) { if (n[k] !== undefined) save[k] = n[k]; });
+    ['chips', 'best', 'bossBest', 'coreSkin', 'score', 'runs', 'wins', 'mute', 'vol', 'flash', 'lastSeen', 'autoMain', 'hw', 'spent', 'auto', 'firstS', 'firstClear', 'firstBy', 'diff', 'endlessBest', 'endlessBossBest', 'endlessFrom', 'endlessBy', 'ledger', 'waveCredits', 'closedRuns', 'wonRuns', 'startWeapon', 'settings', 'signatureDB', 'signatureProgress'].forEach(function (k) { if (n[k] !== undefined) save[k] = n[k]; });
     PG.Settings.init(save);
     save.coreSkin = Math.max(save.coreSkin, held);
     PG.UPGRADES.forEach(function (u) { save.up[u.id] = n.up[u.id] || 0; });
     if (sim && sim.setAutoMain && n.autoMain) sim.setAutoMain(save.autoMain.on, save.autoMain.reserve);
     applySettings();
-    if (ui && (mode === 'title' || mode === 'upgrades')) ui.screen(mode, { save: save });
-  });
+  }
+  // 잠든 창과 뒤로 가기로 돌아온 창은 storage 사건을 못 받는다. 쓰기 전에 다시 읽는다
+  function reread() {
+    if (PG.Save.temporary || save.backupFailed) return;
+    try { adopt(JSON.parse(PG.Save.database.getItem(C.SAVE_KEY))); } catch (e) {}
+  }
+  addEventListener('pageshow', function (e) { if (e.persisted) comeBack(); });
   canvas.addEventListener('pointerdown', function (e) {
     audio.unlock(); if (mode !== 'fight' || !sim) return;
     var p = R.toWorld(e.clientX, e.clientY);
@@ -586,11 +611,16 @@
   }
   addEventListener('keydown', function () { audio && audio.unlock(); restoreScreen(); }, { capture: true });
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) { if (PG.Settings.get('autoPause')) leave(); else saveRun(); }
-    else if (sim && !ended) claim(function () { if (!run.owns(sim)) home(); });
+    if (document.hidden) { if (PG.Settings.get('autoPause')) leave(); else saveRun(); last = performance.now(); return; }
+    comeBack();
+  });
+  // 돌아온 창: 저장소를 다시 읽고, 그 사이 다른 창이 가져간 판이면 첫 화면으로 간다
+  function comeBack() {
+    reread();
+    if (sim && !ended) claim(function () { if (!run.owns(sim)) home(); });
     else if (ui && (mode === 'title' || mode === 'upgrades')) { PG.Save.store(save); ui.screen(mode, { save: save }); }
     last = performance.now();
-  });
+  }
   function leave() {
     if ((mode === 'fight' || mode === 'stageIntro') && sim.state === 'fight' && PG.Settings.get('autoPause')) handlers.pause();
     else saveRun();

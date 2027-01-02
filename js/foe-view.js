@@ -224,7 +224,7 @@
       case 'prismVent': this.flare(ev.x, ev.y, 60, 0.3, 2.6, 0.9, 0.4, 0.7, 0.3); this.sparks(ev.x, ev.y, -Math.PI / 2, 0.7, 8, 60, 220, 2.6, 1.2, 0.5, 0.5); break; // 방전 레이저가 식으려고 꺼짐
       case 'chainEnd':
         if (ev.n < 10) break;
-        this.pops.push({ x: ev.x, y: ev.y - 30, vx: 0, vy: -46, t: 0, str: '연쇄 ' + ev.n, val: ev.n, size: Math.min(64, 30 + ev.n * 0.5), rot: 0, vr: 0, r: 1.6, gg: 0.9, b: 0.25, d: 1.1, crit: true });
+        this.pop({ x: ev.x, y: ev.y - 30, vx: 0, vy: -46, g: 0, str: '연쇄 ' + ev.n, size: Math.min(64, 30 + ev.n * 0.5), rot: 0, vr: 0, r: 1.6, gg: 0.9, b: 0.25, d: 1.1, crit: true });
         break;
       case 'shield':
         o = this.ring(ev.x, ev.y, 30, ev.r, 0.45, 9, 0.6, 1.9, 3.2, 0.9); o.nz = 1; this.light(ev.x, ev.y, ev.r * 1.6, 0.4, 0.3, 0.9, 1.8);
@@ -252,6 +252,9 @@
         break;
       // 스테이지 3. 알아볼 만큼만 그린다
       case 'mirror': this.flare(ev.x, ev.y, 60, 0.12, 1.8, 2.4, 3, 0.8, 0.5); break;
+      case 'mirrorSoak': // 거울이 삼킨 탄. 과열에 가까울수록 큰 주황빛, 0.07초에 한 번
+        a = this.time - this.soakAt; if (a >= 0 && a < 0.07) break;
+        this.soakAt = this.time; this.flare(ev.x, ev.y, 46 + 30 * Math.min(1, ev.n / ev.max), 0.14, 3, 1.3, 0.35, 0.9, 0.5); break;
       case 'mirrorOpen': o = this.ring(ev.x, ev.y, 30, 170, 0.35, 10, 0.8, 2.8, 1.2, 0.9); o.nz = 2; break;
       case 'bombRush': this.flare(ev.x, ev.y, 110, 0.16, 3, 0.8, 0.3, 0.9, 0.8); break;
       case 'bombBoom': o = this.ring(ev.x, ev.y, 20, ev.r, 0.35, 16, 3, 1.0, 0.3, 0.95); o.nz = 2; this.shake(0.2); break;

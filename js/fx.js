@@ -306,6 +306,7 @@
         if (rnd() < 0.5) this.sparks(ev.x, ev.y, 0, Math.PI, 3, 60, 200, 2.0, 1.1, 0.6, 0.16);
         break;
       case 'wave': // 랙에 불이 바깥부터 차례로 들어오고 바닥으로 빛 고리가 지나간다
+        this.iced = {};
         this.glitch = Math.max(this.glitch, ev.boss ? 0.8 : 0.3); this.pulse = 1; this.pulseCol = ev.boss ? [1.2, 0.08, 0.10] : [0.7, 0.45, 0.15];
         c = ev.boss ? [2.4, 0.45, 0.35] : [1.2, 1.35, 1.4];
         o = this.ring(0, 0, 90, 1350, 0.9, 12, c[0], c[1], c[2], 0.6); o.nz = 2; o.sh = 0.7;
@@ -375,7 +376,7 @@
    
     var v = e && this.vis(e), old = v && v.pop;
     if (old && old.t < (tint && /laser|frost|burn/.test(ev.kind) ? 0.3 : old.crit ? 0.2 : 0.16) && (old.crit || !ev.crit)) {
-      old.val += ev.dmg; old.str = Math.round(old.val) + (old.crit ? '!' : ''); old.t = Math.min(old.t, 0.03); old.size = Math.min(old.crit ? 54 / Math.sqrt(this.textK) : 28, old.size + (ev.crit ? 3 : 1)); return;
+      old.val += ev.dmg; old.str = PG.num(Math.round(old.val)) + (old.crit ? '!' : ''); old.t = Math.min(old.t, 0.03); old.size = Math.min(old.crit ? 54 / Math.sqrt(this.textK) : 28, old.size + (ev.crit ? 3 : 1)); return;
     }
     if (!ev.crit && this.pops.length > 14) return; // 떼가 한꺼번에 맞을 때 작은 숫자가 적을 덮지 않게
     if (this.crowded(ev, old)) return;

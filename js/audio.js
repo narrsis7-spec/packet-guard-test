@@ -1298,6 +1298,9 @@
       case 'shotBlock': // 여럿을 한꺼번에 막아도 0.09초에 한 번만 작게
         q = A.ctx ? A.ctx.currentTime : 0; if (!(Math.abs(q - A._blockT) < 0.09)) { A._blockT = q; A.play('bounce', { x: x, gain: 0.25, pitch: 9 }); }
         return true;
+      case 'mirrorSoak': // 거울이 삼킨 탄. 연사 때도 0.12초에 한 번, 과열에 가까울수록 높게
+        q = A.ctx ? A.ctx.currentTime : 0; if (!(Math.abs(q - A._soakT) < 0.12)) { A._soakT = q; A.play('bounce', { x: x, gain: 0.3, pitch: -7 + 5 * Math.min(1, ev.n / ev.max) }); }
+        return true;
       case 'minePlace': A.play('wMine', { x: x, pitch: awk ? 5 : evo ? -5 : 0, gain: evo || awk ? 1.15 : 1 }); return true;
       case 'mineHit': A.play(ev.hunter ? 'wHunterMine' : 'wMineHit', { x: x, pitch: awk ? 4 : 0 }); if (awk) A.play('wBurst', { x: x, gain: .35, pitch: 6 }); return true;
       case 'mineEnd': return true;

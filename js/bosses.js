@@ -66,6 +66,7 @@
     var sim = this;
     this.enemies = this.enemies.filter(function (q) {
       if (!['chernobyl_chip', 'stux_control', 'wannacry_key', 'wannacry_block', 'conficker_replicator', 'conficker_corpse', 'mirai_device'].includes(q.type) || q.owner !== e.id) return true;
+      if (q.fuse > 0 && sim.chains && sim.chains[q.chainId]) sim.chains[q.chainId].live--;
       sim.world.removeBody(q.b); return false;
     });
   };
@@ -221,7 +222,7 @@
       e.wind -= C.DT;
       if (e.wind <= 1e-9) {
         var key = this._byId(e.key), alive = key && !key.dead, blocks = this.enemies.filter(function (q) { return q.type === 'wannacry_block' && q.owner === e.id && !q.dead; }).length, block = null;
-        if (alive && blocks < (e.variant ? 10 : 8)) {
+        if (alive && blocks < (e.variant ? 10 : 8) && this.enemies.length < PG.LIMIT) {
           var a = this.rand() * Math.PI * 2; block = this._spawn('wannacry_block', Math.cos(a) * 300, Math.sin(a) * 300);
           block.owner = e.id; block.b.inside = true; block.hp = block.maxHp = this.damage() * 8; this.waveTotal++;
         }
