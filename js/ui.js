@@ -208,8 +208,20 @@
     _icon(sheet, name) { let u = null; try { u = this.o.icon && this.o.icon(sheet, name); } catch (e) { u = null; } return u || I.blank; }
     _pic(sheet, name) { return 'src="' + this._icon(sheet, name) + '" data-ic="' + sheet + '|' + name + '"'; }
     art(id) { this.root.querySelectorAll('img[data-ic^="' + id + '|"]').forEach(n => { n.src = this._icon(id, n.dataset.ic.split('|')[1]); }); }
+    setShake(v) {
+      const k = typeof v === 'number' && isFinite(v) ? Math.max(0, Math.min(1, v)) : (v ? 1 : 0);
+      this.root.style.setProperty('--shake', String(k));
+    }
     _an(node, key, frames, ms, easing, extra) {
-      if (SHAKY[key] && (this.rm || !PG.Settings.get('shake'))) return null;
+      if (SHAKY[key]) {
+        const raw = PG.Settings.get('shake'), shake = typeof raw === 'number' && isFinite(raw) ? raw : (raw ? 1 : 0);
+        if (this.rm || !(shake > 0)) return null;
+        if (shake < 1) {
+          frames = frames.map(f => f.transform ? Object.assign({}, f, {
+            transform: f.transform.replace(/-?(?:\d+\.?\d*|\.\d+)rem/g, m => (parseFloat(m) * shake).toFixed(4) + 'rem')
+          }) : f);
+        }
+      }
       if (key === 'flash' && PG.Settings.get('flash') === 'off') return null;
       const all = node._an || (node._an = {});
       if (all[key]) all[key].cancel();
@@ -351,7 +363,7 @@
       if (dev && c === 'F3') { e.preventDefault(); return this._act('debug'); }
       const key = action => PG.Settings.matches(action, c);
       const pause = key('pause') || key('back') || key('space');
-      if ((s === 'fight' || s === 'between') && key('box')) { e.preventDefault(); return this._act('openBox'); }
+      if ((s === 'fight' || (s === 'upgrades' && this.inRun)) && key('box')) { e.preventDefault(); return this._act('openBox'); }
       if (key('mute')) return this._act('mute');
       const d = [1, 2, 3].find(i => key('slot' + i)) || 0;
       if (s === 'fight') {
@@ -384,8 +396,6 @@
           e.preventDefault(); const i = opts.indexOf(D.activeElement), n = opts.length;
           opts[i < 0 ? 0 : (i + (key('right') ? 1 : n - 1)) % n].focus();
         }
-      } else if (s === 'between') {
-        if (key('select') && !onBtn) { e.preventDefault(); return this._act('betweenSkip'); }
       } else if (s === 'choice') {
         const bs = this.cur ? Array.from(this.cur.querySelectorAll('.ch-b')) : [];
         if (d === 1) { e.preventDefault(); return this._act('advance'); }
@@ -414,7 +424,8 @@
           if (candidates.length) candidates[0].n.focus();
           return;
         }
-        if (key('back')) { e.preventDefault(); return this._act(this.from === 'choice' || this.from === 'between' ? 'continueUpgrade' : 'home'); }
+        if (this.inRun && key('select') && !onBtn) { e.preventDefault(); return this._act('betweenSkip'); }
+        if (key('back') && !this.inRun) { e.preventDefault(); return this._act('home'); }
       } else if (s === 'title') {
         if ((key('select') || key('space')) && !onBtn) { e.preventDefault(); return this._act(this.cur.querySelector('[data-act=continueRun]') ? 'continueRun' : 'start'); }
       }
@@ -457,7 +468,7 @@
       }
       if (act === 'buy') return this._buy(id, b);
       if (act === 'hwSelect') { this._hwSelected = id; this._upFill(true); return; }
-      if (act === 'betweenTrade') { const ok = this._on('betweenTrade', id); if (ok === null) return this.saveError('저장 실패 · 구매 취소'); this.root.querySelector('.save-error')?.remove(); if (ok) this.screen('between', { sim: this.sim }); else this._sfx('deny'); return; }
+      if (act === 'betweenTrade') { const ok = this._on('betweenTrade', id); if (ok === null) return this.saveError('저장 실패 · 구매 취소'); this.root.querySelector('.save-error')?.remove(); if (ok) { this._sfx('buy'); this._upFill(); } else this._sfx('deny'); return; }
       if (act === 'hwTab') { this._hwTab = id; this._upFill(true); return; }
       if (act === 'hwAuto') { if (this._on('hardwareAuto', id) === false) return this.saveError('저장 실패'); this.root.querySelector('.save-error')?.remove(); this._upFill(true); return; }
       if (act === 'refund') { if (!this._refundArmed) { this._refundArmed = true; b.querySelector('.bl').textContent = '한 번 더 누르기'; return; } this._refundArmed = false; if (this._on('refund') === false) return this.saveError('환불 저장 실패'); this.root.querySelector('.save-error')?.remove(); b.querySelector('.bl').textContent = '무료 환불'; this._upFill(true); return; }
@@ -532,10 +543,11 @@
     screen(name, data) {
       data = data || {};
       this._seen(data.save);
-      if (name === this.name && name === 'upgrades') { this._upFill(); return; }
+      if (data.sim) this.sim = data.sim;
+      if (name === this.name && name === 'upgrades' && !!data.inRun === !!this.inRun) { this._upFill(); return; }
       const old = this.cur, prev = this.name;
       if (prev === 'upgrades' && this._treeObserver) this._treeObserver.disconnect();
-      if (name === 'upgrades') { this.from = prev; this._refundArmed = false; }
+      if (name === 'upgrades') { this.from = prev; this._refundArmed = false; this.inRun = !!data.inRun; } else this.inRun = false;
       this.name = name; this.root.dataset.screen = name; this._slotsOpen = false; this._tip(null); this._tipLock = true; this._hov = null; this.hint(null); this._stripOff();
       if (this._raf) { cancelAnimationFrame(this._raf); this._raf = 0; }
       if (old) { // 나가는 화면은 눌리지 않게 하고 짧게 사라진다
@@ -552,7 +564,7 @@
       this.e.bSpeed.hidden = this.e.bPause.hidden = !hud; this.e.bSpeed.disabled = this.e.bPause.disabled = name !== 'fight';
       if (name !== 'fight') this._bannerOff();
       if (name === 'fight') { this.refreshKeys(); if (D.activeElement && D.activeElement !== D.body) D.activeElement.blur(); return; }
-      const make = { title: this._title, cards: this._cards, chest: this._chest, between: this._between, pause: this._pause, choice: this._choice, result: this._result, upgrades: this._upgrades }[name];
+      const make = { title: this._title, cards: this._cards, chest: this._chest, pause: this._pause, choice: this._choice, result: this._result, upgrades: this._upgrades }[name];
       if (!make) return;
       this.cur = make.call(this, data); this.layer.appendChild(this.cur); this.refreshKeys();
       if (name === 'upgrades') {
@@ -757,10 +769,69 @@
           PG.damageText(w, true) + (w.chips ? ' · 칩 +' + num(w.chips) : '') + '</span></div></li>';
       }).join('');
     }
+    _chipSummary(sim) {
+      const earned = Math.floor(sim ? sim.chips || 0 : 0);
+      const held = Math.floor(this.save ? this.save.chips || 0 : 0);
+      const hasTrack = !!(sim && typeof sim.runStartChips === 'number' && isFinite(sim.runStartChips) && typeof sim.runSpentChips === 'number' && isFinite(sim.runSpentChips));
+      const start = hasTrack ? Math.floor(sim.runStartChips) : null;
+      const spent = hasTrack ? Math.floor(sim.runSpentChips) : null;
+      const credited = hasTrack && this.save && this.save.ledger && Object.hasOwn(this.save.ledger, sim.runId) ? Math.floor(this.save.ledger[sim.runId]) : earned;
+      const delta = hasTrack ? held - (start + credited - spent) : 0;
+      const item = (k, label, val) => '<span class="chip-stat" data-chip="' + k + '"><span class="lab">' + label + '</span><b class="num">' + val + '</b></span>';
+      const parts = [];
+      if (hasTrack) parts.push(item('start', '시작 칩', num(start)));
+      parts.push(item('earned', '받은 칩', num(earned)));
+      if (hasTrack) parts.push(item('spent', '쓴 칩', num(spent)));
+      if (hasTrack && delta !== 0) parts.push(item('delta', '변동', (delta > 0 ? '+' : '−') + num(Math.abs(delta))));
+      parts.push(item('held', '가진 칩', num(held)));
+      return { start, earned, spent, delta, held, hasTrack, html: '<div class="chip-summary">' + I.chip + parts.join('') + '</div>' };
+    }
+    _choiceRows(sim, report) {
+      const c = sim.choice, waves = report && report.waves || [];
+      if (!waves.length) return '<li>기록 없음</li>';
+      const rows = [];
+      let sum = 0;
+      const prev = typeof sim._stageStartChips === 'number' && sim._stageStartChips > 0 ? Math.floor(sim._stageStartChips) : 0;
+      if (prev > 0) {
+        sum += prev;
+        rows.push('<li class="choice-bonus" data-row="prev"><div><b>앞 스테이지</b><span>칩 +' + num(prev) + '</span></div></li>');
+      }
+      for (const w of waves) {
+        const p = PG.place(w.wave - 1, sim.diff, sim.mainWaves);
+        const name = p.name === '무한' ? p.text : '웨이브 ' + p.wave;
+        sum += w.chips || 0;
+        rows.push('<li data-row="wave"><div><b>' + name + ' · ' + w.grade + '</b><span>' +
+          PG.damageText(w, true) + (w.chips ? ' · 칩 +' + num(w.chips) : '') + '</span></div></li>');
+      }
+      const rec = typeof sim._stageRecordChips === 'number' && sim._stageRecordChips > 0 ? Math.floor(sim._stageRecordChips) : 0;
+      if (rec > 0) {
+        sum += rec;
+        rows.push('<li class="choice-bonus" data-row="record"><div><b>무한 기록</b><span>칩 +' + num(rec) + '</span></div></li>');
+      }
+      const chips = report && report.chips;
+      const endless = sim.diff === 'endless' || (c && c.from - 1 > sim.mainWaves);
+      if (chips && chips.clear > 0) {
+        sum += chips.clear;
+        rows.push('<li class="choice-bonus" data-row="clear"><div><b>' + (endless ? '무한 첫 격파' : '돌파 보너스') + '</b><span>칩 +' + num(chips.clear) + '</span></div></li>');
+      }
+      if (chips && chips.firstClear > 0) {
+        sum += chips.firstClear;
+        rows.push('<li class="choice-bonus" data-row="firstClear"><div><b>첫 돌파</b><span>칩 +' + num(chips.firstClear) + '</span></div></li>');
+      }
+      if (chips && chips.firstS > 0) {
+        sum += chips.firstS;
+        rows.push('<li class="choice-bonus" data-row="firstS"><div><b>첫 S 보너스</b><span>칩 +' + num(chips.firstS) + '</span></div></li>');
+      }
+      const total = Math.floor(c ? c.chips : sim.chips);
+      if (sim._stageStartChips == null && total > sum) {
+        rows.push('<li class="choice-bonus" data-row="other"><div><b>앞 스테이지</b><span>칩 +' + num(total - sum) + '</span></div></li>');
+      }
+      return rows.join('');
+    }
     _choice(d) {
       const c = d.sim.choice, skin = c.skin && PG.coreSkin(c.skin.level);
       const r = typeof d.sim.gradeReport === 'function' ? d.sim.gradeReport() : null;
-      const rows = this._gradeRows(r, d.sim.diff, d.sim.mainWaves);
+      const rows = this._choiceRows(d.sim, r);
       const fork = c && c.from === d.sim.mainWaves + 1 && d.sim.diff !== 'endless';
       const actions = fork
         ? '<div class="ch-fork"><button type="button" class="plate ch-b go" data-act="advance" data-focus><kbd>1</kbd><strong>무한 이어 가기</strong></button>' +
@@ -768,7 +839,7 @@
         : '<button type="button" class="plate ch-b go" data-act="advance" data-focus><kbd>1</kbd><strong>다음</strong></button>';
       return el('<div class="scr s-choice"><div class="rack"><h1>' + PG.place(c.from - 2, d.sim.diff, d.sim.mainWaves).text + ' 돌파</h1>' +
         '<div class="choice-grade" data-grade="' + (r ? r.grade : '') + '"><b class="grade-stamp">' + (r ? r.grade : '—') + '</b></div><ul class="choice-scores">' + rows + '</ul>' +
-        '<p class="ch-g">받은 칩 ' + num(c.chips) + (skin ? ' · <i class="skin-color" style="background:' + skin.color + '"></i> 새 코어 색' : '') + '</p>' +
+        '<div class="ch-g">' + this._chipSummary(d.sim).html + (skin ? '<span class="ch-skin"><i class="skin-color" style="background:' + skin.color + '"></i> 새 코어 색</span>' : '') + '</div>' +
         actions + '</div></div>');
     }
 
@@ -883,27 +954,6 @@
       return '<span class="cell" data-grade="' + (def ? def.tier : 'common') + '" title="' + name + '">' + (def ? '<img alt="' + name + '" ' + this._art(o.id) + '>' : o.id === 'vaccine' ? '<img alt="백신" ' + this._art('vaccine_patch') + '>' : itemPic(o.id, name)) + (o.lv > 1 ? '<b class="num">' + o.lv + '</b>' : '') + '</span>';
     }
 
-    _between(d) {
-      const sim = d.sim, rows = sim.shop(), grade = sim.lastWaveGrade;
-      const result = grade ? '<div class="between-grade" data-grade="' + grade.grade + '"><b class="grade-stamp">' + grade.grade + '</b>' +
-        '<span>' + PG.damageText(grade, true) + '</span>' +
-        (grade.chips ? '<span class="between-value">' + I.chip + '+' + num(grade.chips) + '</span>' : '') + '</div>' : '';
-      const trade = (id, label, icon) => {
-        const row = rows.find(r => r.id === id);
-        return '<button type="button" class="plate btn" data-act="betweenTrade" data-id="' + id + '"' + (row.ok ? '' : ' disabled') + '>' +
-          icon + '<span class="bl">' + label + '</span><span class="between-value">' + I.gold + num(row.cost) + '</span></button>';
-      };
-      const boxes = sim.boxes ? '<button type="button" class="plate btn" data-act="openBox">' + HW_ICONS.chest +
-        '<span class="bl">상자 ' + sim.boxes + '</span></button>' : '';
-      const balance = '<div class="between-balance"><span class="between-value" aria-label="보유 골드">' + I.gold + num(Math.floor(sim.gold)) +
-        '</span><span class="between-value" aria-label="보유 칩">' + I.chip + num(this.save.chips) + '</span></div>';
-      const place = PG.place(sim.wave, sim.diff, sim.mainWaves);
-      return el('<div class="scr s-between">' + result + '<div class="rack"><h1>' + place.text + '</h1>' + balance +
-        '<button type="button" class="plate btn' + (this._canBuy() ? '' : ' dim') + '" data-act="upgrades">' + I.cpu +
-        '<span class="bl">증설</span></button>' +
-        trade('ward', '보호막', I.firewall) + trade('max_hp', '최대 체력', I.repair) + boxes +
-        this._btn('betweenSkip','다음','','big gold',true) + '</div></div>');
-    }
     _art(id) { const w = PG.weapon(id); return w ? this._pic('icons_weapons', w.kind === 'awk' ? 'weapon_' + id.slice(4) : id) : /^vac_|^vaccine_patch$/.test(id) ? this._pic('icons_vaccine', id) : this._pic(PG.card(id) && PG.card(id).from ? 'icons_cards2' : 'icons_cards', id); }
     _face(id, sim) {
       const c = PG.card(id) || { id, kind: 'eco', name: id, desc: '', stat: '' }, own = sim && sim.arm ? sim.arm(id) : null, nm = w => PG.weapon(w).name;
@@ -1010,18 +1060,55 @@
       this._raf = requestAnimationFrame(step);
     }
 
-    _upgrades() {
-      const again = this.from === 'result', inRun = this.from === 'choice' || this.from === 'between';
+    _upgrades(d) {
+      const again = this.from === 'result', inRun = !!(d && d.inRun), sim = inRun ? (d.sim || this.sim) : null;
       const tabs = [['atk','공격'],['def','방어'],['util','특수'],['auto','자동화']];
       this._hwSelected = PG.HW.some(u => u.id === this._hwSelected) ? this._hwSelected : PG.HW[0].id;
-      return el('<div class="scr s-up"><div class="up-h"><h1>하드웨어 증설</h1><div class="up-g"><span class="lab">보유 데이터 칩</span><span class="gi">' + I.chip + '</span><b class="num">0</b></div></div>' +
+      let headerRight, waveGrade = '', footer;
+      if (inRun && sim) {
+        const grade = sim.lastWaveGrade, place = PG.place(sim.wave, sim.diff, sim.mainWaves);
+        waveGrade = grade ? '<div class="up-wave-grade" data-grade="' + grade.grade + '"><b class="grade-stamp">' + grade.grade + '</b><span>' + place.text + (grade.chips ? ' · 칩 +' + num(grade.chips) : '') + '</span></div>'
+          : '<span class="up-place">' + place.text + '</span>';
+        headerRight = '<div class="up-chips">' + this._chipSummary(sim).html + '</div>';
+        footer = '<span class="up-gold" aria-label="보유 골드">' + I.gold + '<b class="num">' + num(Math.floor(sim.gold)) + '</b></span>' +
+          '<button type="button" class="plate btn up-trade" data-act="betweenTrade" data-id="ward">' + I.firewall + '<span class="bl">보호막</span><span class="between-value">' + I.gold + '<b class="num">0</b></span></button>' +
+          '<button type="button" class="plate btn up-trade" data-act="betweenTrade" data-id="max_hp">' + I.repair + '<span class="bl">최대 체력</span><span class="between-value">' + I.gold + '<b class="num">0</b></span></button>' +
+          '<button type="button" class="plate btn up-box" data-act="openBox"' + (sim.boxes ? '' : ' hidden') + '>' + HW_ICONS.chest + '<span class="bl">상자 ' + sim.boxes + '</span></button>' +
+          '<span class="up-next-row">' + this._btn('refund', '무료 환불', '', 'up-refund') + this._btn('betweenSkip', '다음', '', 'pri gold', true) + '</span>';
+      } else {
+        headerRight = '<div class="up-g"><span class="lab">보유 데이터 칩</span><span class="gi">' + I.chip + '</span><b class="num">0</b></div>';
+        footer = this._btn('refund', '무료 환불', '', '') + this._btn('home', '처음으로', '', '') + (again ? this._btn('restart', '재시작', '', 'pri', true) : this._btn('start', '새 게임', '', 'pri', true));
+      }
+      return el('<div class="scr s-up' + (inRun ? ' in-run' : '') + '"><div class="up-h"><h1>하드웨어 증설</h1>' + waveGrade + headerRight + '</div>' +
         '<div class="hw-tree">' + tabs.map(([id,name]) => '<section class="hw-branch" data-branch="' + id + '"><header><b>' + name + '</b> <small class="hw-spent">' + I.chip + '<span></span></small></header>' + (id === 'auto' ? '<small class="hw-manual">수동 +' + Math.round((PG.OC_MANUAL - 1) * 100) + '%</small>' : '<small class="hw-manual">&nbsp;</small>') + '<div class="hw-nodes"><svg class="hw-lines" aria-hidden="true"></svg>' + PG.HW.filter(u => u.tab === id).map(u => '<button type="button" class="plate hw-node" data-act="hwSelect" data-id="' + u.id + '" aria-label="' + u.name + '"><span class="hw-icon">' + (HW_ICONS[u.id] || (HW_ART[u.id] ? '<img alt="" draggable="false" ' + this._art(HW_ART[u.id]) + '>' : I.cpu)) + '</span><small></small><i class="hw-state"></i></button>').join('') + '</div></section>').join('') + '</div>' +
         '<div class="hw-detail"><span class="hw-icon"></span><div class="hw-copy"><strong></strong><span class="hw-effect"></span><span class="hw-condition"></span></div><button type="button" class="hw-auto" data-act="hwAuto"></button><button type="button" class="plate buy" data-act="buy"><span class="pr"></span><small></small></button><i class="fx"></i></div>' +
-        '<div class="up-f">' + (this.from === 'between' ? '' : this._btn('refund', '무료 환불', '', '')) + (inRun ? this._btn('continueUpgrade','계속','','pri',true) : this._btn('home','처음으로','','') + (again ? this._btn('restart','재시작','','pri',true) : this._btn('start','새 게임','','pri',true))) + '</div></div>');
+        '<div class="up-f">' + footer + '</div></div>');
     }
     _upFill(first) {
-      const g = this.save ? Math.floor(this.save.chips) : 0, gn = this.cur.querySelector('.up-g b');
-      if (gn.textContent !== num(g)) { gn.textContent = num(g); if (!first) this._an(gn, 'pop', K.pop, 320); }
+      const g = this.save ? Math.floor(this.save.chips) : 0;
+      if (this.inRun && this.sim) {
+        const chipsBox = this.cur.querySelector('.up-chips');
+        if (chipsBox) {
+          const prevHeld = chipsBox.querySelector('[data-chip=held] b')?.textContent;
+          chipsBox.innerHTML = this._chipSummary(this.sim).html;
+          const nextHeld = chipsBox.querySelector('[data-chip=held] b');
+          if (!first && nextHeld && prevHeld !== nextHeld.textContent) this._an(nextHeld, 'pop', K.pop, 320);
+        }
+        const goldEl = this.cur.querySelector('.up-gold b');
+        if (goldEl) goldEl.textContent = num(Math.floor(this.sim.gold));
+        const rows = this.sim.shop ? this.sim.shop() : [];
+        for (const id of ['ward', 'max_hp']) {
+          const row = rows.find(r => r.id === id), btn = this.cur.querySelector('[data-act=betweenTrade][data-id=' + id + ']');
+          if (!btn || !row) continue;
+          btn.disabled = !row.ok;
+          btn.querySelector('.between-value b').textContent = num(row.cost);
+        }
+        const boxBtn = this.cur.querySelector('[data-act=openBox]');
+        if (boxBtn) { boxBtn.hidden = !this.sim.boxes; boxBtn.querySelector('.bl').textContent = '상자 ' + this.sim.boxes; }
+      } else {
+        const gn = this.cur.querySelector('.up-g b');
+        if (gn && gn.textContent !== num(g)) { gn.textContent = num(g); if (!first) this._an(gn, 'pop', K.pop, 320); }
+      }
       this.cur.querySelectorAll('.hw-branch').forEach(branch => { branch.querySelector('.hw-spent span').textContent = num(PG.HW.filter(u => u.tab === branch.dataset.branch).reduce((n,u) => n + (this.save.spent[u.id] || 0), 0)); });
       for (const u of PG.HW) {
         const r = this.cur.querySelector('[data-act=hwSelect][data-id=' + u.id + ']'), lv = this._lv(u.id), st = PG.Hardware.state(this.save, u.id);

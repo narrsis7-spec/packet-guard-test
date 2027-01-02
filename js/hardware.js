@@ -38,11 +38,11 @@
   ];
   function find(id) { return PG.HW.find(function (u) { return u.id === id; }); }
   function cost(id, lv) {
-    var u = find(id), n = lv + 1;
+    var u = find(id), n = lv + 1, p = PG.Hardware && PG.Hardware.prices || prices;
     if (!u || lv < 0 || !Number.isInteger(lv) || lv >= u.max) return Infinity;
-    if (n <= 10) return prices[lv];
-    if (n <= 30) return Math.ceil(440 * Math.pow(1.1, n - 10));
-    return Math.ceil(440 * Math.pow(1.1, 20)) + 300 * (n - 30);
+    if (n <= 10) return p[lv];
+    if (n <= 30) return Math.ceil(p[9] * Math.pow(1.1, n - 10));
+    return Math.ceil(p[9] * Math.pow(1.1, 20)) + 300 * (n - 30);
   }
   function effect(id, lv) {
     var u = find(id); if (!u) return 0;
@@ -83,6 +83,6 @@
     if (!PG.Save.store(next)) return false;
     Object.assign(s, next); return true;
   }
-  PG.Hardware = { cost: cost, effect: effect, state: state, buy: buy, refund: refund };
+  PG.Hardware = { prices: prices, cost: cost, effect: effect, state: state, buy: buy, refund: refund };
   if (typeof module !== 'undefined' && module.exports) module.exports = PG;
 })(globalThis.PG = globalThis.PG || {});

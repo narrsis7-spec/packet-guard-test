@@ -39,6 +39,9 @@
     this.wave = 0; this.waveTime = 0; this.waveTotal = 0; this.remaining = 0;
     this.gold = 0; this.kills = 0; this.combo = 0; this.comboT = 0; this.maxCombo = 0;
     this.chips = 0; this.bought = { reroll: 0, repair: 0, main_up: 0, max_hp: 0, ward: 0 };
+    this._stageStartChips = 0; this._stageRecordChips = 0;
+    this.runStartChips = typeof opt.startChips === 'number' && isFinite(opt.startChips) ? opt.startChips : null;
+    this.runSpentChips = this.runStartChips == null ? null : 0;
     this.autoMain = { on: false, reserve: 0 }; this.wardNext = false; this.biteImmune = 0; this._bitePending = null;
     this.shopAt = { repair: 0, main_up: 0 }; // 다시 살 수 있는 웨이브(0부터)
     this.bossBest = opt.bossBest == null ? Math.floor((opt.best || 0) / PG.STAGE_LEN) * PG.STAGE_LEN : opt.bossBest;
@@ -416,6 +419,7 @@
   P._chip = function (amount, why) {
     amount = Math.round(amount * (1 + this.hwEffect('chip')));
     this.chips += amount;
+    if (why === 'record') this._stageRecordChips = (this._stageRecordChips || 0) + amount;
     this._ev({ t: 'chip', amount: amount, why: why });
   };
 
@@ -570,8 +574,10 @@
 
   P.waveChips = function (n, grade) {
     var boss = n % PG.STAGE_LEN === 0;
-    var amount = PG.GRADE.chips[grade] * (boss ? 4 : 1);
-    if (boss && (this.diff === 'endless' || n > this.mainWaves)) amount = Math.round(12.5 * PG.GRADE.multiplier[grade]);
+    var stage = Math.max(0, Math.floor((Math.min(n, this.mainWaves) - 1) / PG.STAGE_LEN));
+    var scale = 1 + (PG.GRADE.stageStep || 0) * stage;
+    var amount = PG.GRADE.chips[grade] * scale * (boss ? (PG.GRADE.bossMultiplier || 4) : 1);
+    if (boss && (this.diff === 'endless' || n > this.mainWaves)) amount = Math.round(12.5 * PG.GRADE.multiplier[grade] * scale);
     return Math.round(amount * this._diffFactor('clear') * (1 + this.hwEffect('chip')));
   };
   P._finishWaveGrade = function () {
@@ -625,16 +631,23 @@
   P._showChips = function (r) {
     function part(name) { return r.first.reduce(function (sum, f) { return f[0].indexOf(name + ':') === 0 ? Math.round(f[1] * r.bonus) : sum; }, 0); }
     var s = part('firstS'), clear = part('firstClear');
+    var hasBoss = r.first.some(function (f) { return f[0].indexOf('boss:') === 0; });
+    if (!r.base && !hasBoss) {
+      if (clear > 0 && s > 0) clear = r.paid - s;
+      else if (clear > 0) clear = r.paid;
+      else if (s > 0) s = r.paid;
+    }
     return { boss: this.lastWaveGrade ? this.lastWaveGrade.chips : 0, clear: r.paid - s - clear, firstS: s, firstClear: clear };
   };
   // 다른 판이 이미 받은 몫을 판의 칩에서 뺀다. taken(이름)이 참이면 다른 판이 받은 것이다
   P.dropFirsts = function (taken) {
-    var self = this, cut = 0;
+    var self = this, cut = 0, stageStart = Math.floor(this.wave / PG.STAGE_LEN) * PG.STAGE_LEN;
     this.bonuses.forEach(function (r) {
       var kept = r.first.filter(function (f) { return !taken(f[0]); }), was = r.paid;
       if (kept.length === r.first.length) return;
       r.first.forEach(function (f) { if (kept.indexOf(f) < 0) { delete self._earnedFirstClear[f[0].replace('firstClear:', '')]; delete self._earnedFirstS[f[0].replace('firstS:', '')]; } });
       r.first = kept; self._sumChips(r); cut += was - r.paid;
+      if (r.why === 'record' && r.wave >= stageStart && self._stageRecordChips > 0) self._stageRecordChips = Math.max(0, self._stageRecordChips - (was - r.paid));
       if (self.state === 'choice' && r.why === 'clear' && r.wave === self.wave && self._gradeReport) { self._gradeReport.chips = self._showChips(r); self._gradeReport.firstS = kept.some(function (f) { return f[0].indexOf('firstS:') === 0; }); }
     });
     this.chips -= cut;
@@ -806,7 +819,7 @@
   };
   P._startWave = function (n) {
     var def = this.waveDef(n), self = this, total = 0;
-    if (n % PG.STAGE_LEN === 0) { this._gradeTrack = { waves: [] }; this._gradeReport = null; this._stageKills = this.kills; }
+    if (n % PG.STAGE_LEN === 0) { this._gradeTrack = { waves: [] }; this._gradeReport = null; this._stageKills = this.kills; this._stageStartChips = this.chips; this._stageRecordChips = 0; }
     this._waveGradeTrack = { taken: 0 }; this.lastWaveGrade = null;
     this.swirl = this.rand() < 0.5 ? -1 : 1; // 이번 웨이브의 떼가 도는 방향
     this.drops = PG.Drops.start(this.time, this.kills, this.drops);

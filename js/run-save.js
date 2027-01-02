@@ -135,6 +135,10 @@
     if (!Object.hasOwn(data, 'baseMaxHp')) data.baseMaxHp = data.core.maxHp;
     if (!Object.hasOwn(data, 'chestWard')) data.chestWard = 0;
     if (!Object.hasOwn(data, 'wardNext')) data.wardNext = false;
+    if (!Object.hasOwn(data, '_stageStartChips')) data._stageStartChips = null;
+    if (!Object.hasOwn(data, '_stageRecordChips')) data._stageRecordChips = 0;
+    if (!Object.hasOwn(data, 'runStartChips')) data.runStartChips = null;
+    if (!Object.hasOwn(data, 'runSpentChips')) data.runSpentChips = null;
     if (!Object.hasOwn(data.bought, 'max_hp')) data.bought.max_hp = 0;
     if (!Object.hasOwn(data.bought, 'ward')) data.bought.ward = 0;
     Object.keys(s).forEach(function (k) {

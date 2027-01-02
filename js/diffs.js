@@ -5,9 +5,9 @@
   'use strict';
   PG.DIFFS = {
     easy: { vaccine: { eliteChance: .16, stageCap: 4, chestWeight: .8, cap: 3 }, foes: {}, name: '초보', hp: 1, count: 1, dmg: 1, clear: 1, lose: 1, bossVariant: false },
-    normal: { vaccine: { eliteChance: .12, stageCap: 3, chestWeight: .6, cap: 3 }, foes: {}, growth: .15, mirrors: [7, 7, 7], mirrorPattern: 'side', late: {}, guards: {}, guardAt: 14, name: '숙련', hp: 1.15, count: 1.25, dmg: 1.2, clear: 1.4, lose: 1.2, bossVariant: true },
-    hard: { vaccine: { eliteChance: .08, stageCap: 2, chestWeight: .4, cap: 2 }, foes: { mitm_phantom: { mirror: { burst: 2, window: 1.5 } }, logic_bomb: { hp: 360, dmg: 2.2, aim: 160, bomb: { clock: 4.5, rush: 1.8 } } }, growth: .2, mirrors: [7, 7, 7], mirrorPattern: 'ring', late: { logic_bomb: 9, ddos_tank: 7, crawler: 6 }, guards: { mitm_phantom: 1, logic_bomb: 4, ddos_tank: 4 }, guardAt: 14, name: '어려움', hp: 1.75, count: 1.5, dmg: 1.45, clear: 1.9, lose: 1.4, bossVariant: false },
-    extreme: { vaccine: { eliteChance: .04, stageCap: 1, chestWeight: .2, cap: 2 }, foes: { mitm_phantom: { mirror: { burst: 2, window: 1.5, dmg: 1.6 } }, logic_bomb: { hp: 420, dmg: 1.75, aim: 160, bomb: { clock: 4.5, rush: 1.8 } }, trojan: { hp: 350, dmg: 1.75 } }, growth: .3, mirrors: [9, 8, 8], mirrorPattern: 'ring', late: { worm_hive: 10, logic_bomb: 10, trojan: 14, ddos_tank: 6, crawler: 6 }, guards: { mitm_phantom: 3, trojan: 9, logic_bomb: 8, ddos_tank: 6 }, guardAt: 32, name: '매우 어려움', hp: 2.3, count: 1.8, dmg: 1.75, clear: 2.5, lose: 1.6, bossVariant: true }
+    normal: { vaccine: { eliteChance: .12, stageCap: 3, chestWeight: .6, cap: 3 }, foes: {}, growth: .15, step: .4, mirrors: [7, 7, 7], mirrorPattern: 'side', late: {}, guards: {}, guardAt: 14, name: '숙련', hp: 1.15, count: 1.25, dmg: 1.2, clear: 1.4, lose: 1.2, bossVariant: true },
+    hard: { vaccine: { eliteChance: .08, stageCap: 2, chestWeight: .4, cap: 2 }, foes: { mitm_phantom: { mirror: { burst: 2, window: 1.5 } }, logic_bomb: { hp: 360, dmg: 2.2, aim: 160, bomb: { clock: 4.5, rush: 1.8 } } }, growth: .2, step: .3, mirrors: [7, 7, 7], mirrorPattern: 'ring', late: { logic_bomb: 9, ddos_tank: 7, crawler: 6 }, guards: { mitm_phantom: 1, logic_bomb: 4, ddos_tank: 4 }, guardAt: 14, name: '어려움', hp: 1.75, count: 1.5, dmg: 1.45, clear: 1.9, lose: 1.4, bossVariant: false },
+    extreme: { vaccine: { eliteChance: .04, stageCap: 1, chestWeight: .2, cap: 2 }, foes: { mitm_phantom: { mirror: { burst: 2, window: 1.5, dmg: 1.6 } }, logic_bomb: { hp: 420, dmg: 1.75, aim: 160, bomb: { clock: 4.5, rush: 1.8 } }, trojan: { hp: 350, dmg: 1.75 } }, growth: .3, step: .2, mirrors: [9, 8, 8], mirrorPattern: 'ring', late: { worm_hive: 10, logic_bomb: 10, trojan: 14, ddos_tank: 6, crawler: 6 }, guards: { mitm_phantom: 3, trojan: 9, logic_bomb: 8, ddos_tank: 6 }, guardAt: 32, name: '매우 어려움', hp: 2.3, count: 1.8, dmg: 1.75, clear: 2.5, lose: 1.6, bossVariant: true }
   };
   var bosses = { hard: ['ransom_boss', 'rootkit_boss', 'zero_day_boss'], extreme: ['wannacry_boss', 'codered_boss', 'zero_day_boss'] };
   PG.diffWave = function (id, wave) {
@@ -16,7 +16,10 @@
     var w = Object.assign({}, source, { groups: source.groups.map(function (g) { return Object.assign({}, g); }) });
     if (w.boss) w.bossHp = (source.bossHp || PG.ENEMIES[source.boss].hp) * diff.hp;
     if (id === 'easy') return w;
-    w.hp *= diff.hp; w.dmg *= diff.dmg;
+    // 웨이브마다 산 증설만큼 뒤 스테이지의 적도 단단하고 아파진다
+    var step = 1 + diff.step * Math.floor(wave / 5);
+    if (w.boss) w.bossHp *= step;
+    w.hp *= diff.hp * step; w.dmg *= diff.dmg * step;
     if (id === 'normal') w.circle = (w.circle || 1) * 0.85;
     function add(type, n, t, elite) { var g = { t: t, type: type, n: n, every: 1.2, pattern: 'side' }; if (elite) g.elite = elite; w.groups.push(g); }
     var n = wave + 1, elite = ['fast', 'shield', 'revive', 'split'];
@@ -35,7 +38,7 @@
     if (w.boss) {
       if (bosses[id] && wave < 15) { var boss = bosses[id][Math.floor(wave / 5)]; w.groups.forEach(function (g) { if (g.type === w.boss) g.type = boss; }); w.boss = boss; w.title = PG.ENEMIES[boss].name; }
       if (source.boss === 'stuxnet_boss' && w.boss !== source.boss) {
-        w.bossHp = source.bossHp * 1.2 * diff.hp;
+        w.bossHp = source.bossHp * 1.2 * diff.hp * step;
         w.bossDmg = 1;
       }
       w.bossVariant = diff.bossVariant || source.boss === 'kraken_boss' && id === 'hard';

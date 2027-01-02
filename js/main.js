@@ -5,7 +5,7 @@
   var canvas = $('gl'), save = PG.Save.load(), R, atlas, fx, view, audio, ui, sim, demo;
   PG.Settings.init(save);
   var run = PG.RunSave, nextSave = 0, ended = false;
-  var mode = 'boot';            // boot | title | fight | chest | between | cards(옛 판) | choice | pause | result | upgrades
+  var mode = 'boot';            // boot | title | fight | chest | cards(옛 판) | choice | pause | result | upgrades
   var speed = 1, fast = 1, debug = false, acc = 0, last = 0, wait = 0, back = 'title', rookie = false, comboBase = 0; // rookie: 처음 두 판(안내를 띄운다)
   var fps = 60, frameMs = 16.7, simMs = 0, drawMs = 0, noStop = false, hudState = {}, raf = 0;
 
@@ -25,13 +25,14 @@
     fx = new PG.Fx(); audio = new PG.Audio(); fx.hear = function (n, o) { if (sim) audio.play(n, o); }; // 구르는 파편의 쇳소리
     if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) fx.calm = true;
     fx.setFlash(PG.Settings.get('flash') || (fx.calm ? 'low' : 'full'));
-    fx.feel.shake = PG.Settings.get('shake') ? 1 : 0;
+    fx.feel.shake = PG.Settings.get('shake');
     var number = fx.number; fx.number = function () { if (PG.Settings.get('damage')) return number.apply(this, arguments); };
     try {
       if (!PG.ART_LIST) throw new Error('그림 목록이 오지 않음');
       var a = atlas = PG.Atlas.open(function (id) { a.upload(R); ui.art(id); }); // 그림은 오는 대로 채운다. 화면은 기다리지 않고 먼저 띄운다
       R.setAtlas(a); a._dirty = []; fx.at = a; view = new PG.View(R, a, fx);
       ui = new PG.UI($('ui'), { icon: function (s, n) { return a.icon(s, n); }, on: handlers });
+      ui.setShake(PG.Settings.get('shake'));
       audio.setMute(PG.Settings.get('muted')); audio.setVolumes(PG.Settings.get('music'), PG.Settings.get('effects'));
       resize(); home(); if (window.PGboot) PGboot.up = true; $('boot').className = 'off';
       audio.prepare(); last = performance.now(); raf = requestAnimationFrame(frame);
@@ -139,7 +140,8 @@
     }
     keepCooling = !!(saved && !saved.legacyHardware && saved.hw && saved.hw.cooling > 0 && !(save.hw && save.hw.cooling > 0) && saved._keepFreeCooling !== false);
     openBefore = save.diff.open.slice();
-    topScore = save.score; save.offlineChips = 0; fx.reset(); view.shieldA = 0; sim = saved || new PG.Sim({ seed: seed(), up: save.up, hw: save.hw, auto: save.auto, diff: diff || save.diff.last, endlessBest: save.endlessBest, endlessBossBest: save.endlessBossBest, startWeapon: save.startWeapon, best: save.best, bossBest: save.bossBest, coreSkin: save.coreSkin, firstS: save.firstS, firstClear: save.firstClear, signatureDB: save.signatureDB, runSerial: save.runs }); PG.Loader.stage(sim.wave, sim.diff); demo = null; say.left = 0; told = {}; mark = 0; tapped = false; view.quiet = false; rookie = save.runs <= 1; acc = 0; wait = 0; comboBase = 0;
+    if (!saved) PG.Save.accrue(save);
+    topScore = save.score; save.offlineChips = 0; fx.reset(); view.shieldA = 0; sim = saved || new PG.Sim({ seed: seed(), up: save.up, hw: save.hw, auto: save.auto, diff: diff || save.diff.last, endlessBest: save.endlessBest, endlessBossBest: save.endlessBossBest, startWeapon: save.startWeapon, best: save.best, bossBest: save.bossBest, coreSkin: save.coreSkin, firstS: save.firstS, firstClear: save.firstClear, signatureDB: save.signatureDB, runSerial: save.runs, startChips: save.chips }); PG.Loader.stage(sim.wave, sim.diff); demo = null; say.left = 0; told = {}; mark = 0; tapped = false; view.quiet = false; rookie = save.runs <= 1; acc = 0; wait = 0; comboBase = 0;
     if (saved && !sim.legacyHardware && saved._keepFreeCooling === false) { sim.hw.cooling = save.hw.cooling || 0; sim.auto.cooling = !!save.auto.cooling; }
     if (!saved) sim._keepFreeCooling = false;
     else if (!Object.hasOwn(sim, '_keepFreeCooling')) sim._keepFreeCooling = keepCooling ? true : 'old';
@@ -174,9 +176,9 @@
       audio.setVolumes(PG.Settings.get('music'), PG.Settings.get('effects'));
     }
     fx.setFlash(PG.Settings.get('flash') || (fx.calm ? 'low' : 'full'));
-    fx.feel.shake = PG.Settings.get('shake') ? 1 : 0;
+    fx.feel.shake = PG.Settings.get('shake');
     if (!PG.Settings.get('damage')) fx.pops.length = 0;
-    if (ui) ui.refreshKeys();
+    if (ui) { ui.setShake(PG.Settings.get('shake')); ui.refreshKeys(); }
   }
   function hardware() {
     var prevCool = keepCooling && !(save.hw && save.hw.cooling > 0) ? { lv: sim.hw.cooling, auto: sim.auto.cooling } : null;
@@ -207,7 +209,11 @@
   }
   function showBetween(shouldBank) {
     var failed = shouldBank && run.bank(sim, save) === false;
-    mode = 'between'; wait = 0; ui.screen(mode, { sim: sim });
+    PG.Save.store(save);
+    save.offlineChips = 0;
+    back = 'between';
+    mode = 'upgrades'; wait = 0;
+    ui.screen('upgrades', { save: save, sim: sim, inRun: true });
     PG.Loader.stage(sim.wave + 1, sim.diff);
     nextArtReady();
     if (failed) ui.saveError('데이터 칩 정산 실패 · 저장 공간 확인');
@@ -231,10 +237,10 @@
       save = PG.Save.load(); PG.Settings.init(save); applySettings(); audio.hold(false); home();
     },
     trade: function (id) { return run.buy(sim, id); },
-    betweenTrade: function (id) { if (mode !== 'between' || !['ward', 'max_hp'].includes(id)) return false; return run.buy(sim, id); },
-    betweenSkip: function () { if (mode === 'between') nextWave(); },
+    betweenTrade: function (id) { if (mode !== 'upgrades' || !sim || sim.state !== 'between' || !['ward', 'max_hp'].includes(id)) return false; return run.buy(sim, id); },
+    betweenSkip: function () { if (mode === 'upgrades' && sim && sim.state === 'between') nextWave(); },
     openBox: function () {
-      if ((mode !== 'fight' && mode !== 'between') || !sim.openBox()) return false;
+      if ((mode !== 'fight' && !(mode === 'upgrades' && sim && sim.state === 'between')) || !sim.openBox()) return false;
       showBoxState(); return true;
     },
     chestTake: function (o) {
@@ -260,14 +266,15 @@
     repair: function () { audio.unlock(); if (mode !== 'fight' || !sim.repairInfo) return false; var info = sim.repairInfo(); return info.ok ? (info.mode === 'buy' ? run.buy(sim, 'repair') : sim.repairNow()) : false; },
     autoSet: function (id) { var a = sim.autoMain; if (!a || !sim.setAutoMain) return; var on = id === 'on' ? true : id === 'off' ? false : a.on, reserve = id === 'on' || id === 'off' ? a.reserve : Number(id); var previous = save.autoMain; save.autoMain = { on: on, reserve: reserve }; if (!PG.Save.store(save)) { save.autoMain = previous; return false; } sim.setAutoMain(on, reserve); saveRun(); return true; },
     speed: function () { if (mode === 'fight' || mode === 'cards') { speed = speed === 1 ? 2 : 1; audio.play('click'); } },
-    advance: function () { if (mode === 'choice') handlers.upgrades(); },
+    advance: function () {
+      if (mode !== 'choice') return;
+      if (sim.choice && sim.choice.skin && PG.Save.unlockCoreSkin(save, sim) === false) return ui.saveError('코어 색 저장 실패 · 저장 공간 확인');
+      if (!sim.advance()) return;
+      saveRun();
+      showBetween(true);
+    },
     continueUpgrade: function () {
-      if (mode !== 'upgrades') return;
-      if (back === 'choice') {
-        if (sim.choice && sim.choice.skin && PG.Save.unlockCoreSkin(save, sim) === false) return ui.saveError('코어 색 저장 실패 · 저장 공간 확인');
-        if (!sim.advance()) return;
-      } else if (back !== 'between') return;
-      showBetween(back === 'choice');
+      if (mode === 'upgrades' && sim && sim.state === 'between') nextWave();
     },
     retreat: function () { if (mode !== 'choice' || !sim.retreat()) return; bank(); mode = 'fight'; ui.screen('fight', {}); },
     pause: function () { if ((mode === 'fight' || mode === 'stageIntro') && sim.state === 'fight') { if (mode === 'stageIntro') closeIntro(); mode = 'pause'; var saved = saveRun(); ui.screen('pause', { save: save, sim: sim }); if (!saved) ui.saveError('저장 실패 · 공간과 권한 확인 후 다시 일시정지'); audio.play('click'); audio.hold(true); } },
@@ -281,8 +288,18 @@
     restart: function () { openRun(false, false, sim && sim.diff); },
     quit: function () { if (!window.confirm('진행 중인 판을 끝내고 그만두기?')) return; if (bank() === false) return ui.saveError('데이터 칩 정산 실패'); home(); },
     home: function () { if (sim && !ended) saveRun(); if (mode === 'upgrades' && back === 'result') { back = 'title'; } home(); },
-    upgrades: function () { back = mode; PG.Save.store(save); save.offlineChips = 0; mode = 'upgrades'; ui.screen('upgrades', { save: save }); audio.play('click'); },
-    buy: function (id) { var ok = PG.Hardware.buy(save, id); audio.play(ok ? 'buy' : 'deny'); if (ok) { if (id === 'cooling') changedCooling(); ui.screen('upgrades', { save: save, bought: id }); } return ok; },
+    upgrades: function () { back = mode; PG.Save.store(save); save.offlineChips = 0; mode = 'upgrades'; ui.screen('upgrades', { save: save, inRun: false }); audio.play('click'); },
+    buy: function (id) {
+      var cost = PG.Hardware.cost(id, (save.hw && save.hw[id]) || 0);
+      var ok = PG.Hardware.buy(save, id);
+      audio.play(ok ? 'buy' : 'deny');
+      if (ok) {
+        if (sim && !ended && sim.state === 'between' && sim.runSpentChips != null) { sim.runSpentChips += cost; saveRun(); }
+        if (id === 'cooling') changedCooling();
+        ui.screen('upgrades', { save: save, sim: sim, inRun: !!(sim && sim.state === 'between'), bought: id });
+      }
+      return ok;
+    },
     startWeapon: function (id) {
       var old = save.startWeapon; save.startWeapon = id;
       if (PG.Save.store(save)) return true;
@@ -296,7 +313,18 @@
       if (PG.Save.store(save)) return true;
       save.diff = old; return false;
     },
-    refund: function () { var ok = PG.Hardware.refund(save); if (ok) changedCooling(); return ok; },
+    refund: function () {
+      var ok = PG.Hardware.refund(save);
+      if (ok) {
+        if (sim && !ended && sim.state === 'between') {
+          hardware();
+          if (sim.runSpentChips != null) sim.runSpentChips = 0;
+          saveRun();
+        }
+        changedCooling();
+      }
+      return ok;
+    },
     hardwareAuto: function (id) { if (!Object.hasOwn(save.auto, id) || !save.hw[id]) return false; var old = save.auto; save.auto = Object.assign({}, old); save.auto[id] = !save.auto[id]; if (!PG.Save.store(save)) { save.auto = old; return false; } return true; },
     debug: function () { if (new URLSearchParams(location.search).get('debug') === '1') debug = !debug; },
     mute: function () { var m = !PG.Settings.get('muted'); if (PG.Settings.set('muted', m)) audio.setMute(m); return PG.Settings.get('muted'); },
@@ -304,7 +332,7 @@
       if (k === 'muted') audio.setMute(PG.Settings.get('muted'));
       if (k === 'music' || k === 'effects') audio.setVolumes(PG.Settings.get('music'), PG.Settings.get('effects'));
       if (k === 'damage' && !PG.Settings.get('damage')) fx.pops.length = 0;
-      if (k === 'shake') fx.feel.shake = PG.Settings.get('shake') ? 1 : 0;
+      if (k === 'shake') { fx.feel.shake = PG.Settings.get('shake'); if (ui) ui.setShake(PG.Settings.get('shake')); }
       if (k === 'flash') fx.setFlash(PG.Settings.get('flash'));
       if (k === 'keys') ui.refreshKeys();
       if (k === 'fullscreen') {
@@ -513,12 +541,12 @@
         acc = DT; settle(s, gdt); drain(s, true);
       }
       else if (mode === 'title' || mode === 'upgrades' && !sim) { feedDemo(); gdt = advance(s, rdt, 1, false); if (s.state !== 'fight') { if (s.state === 'cards') s.pick(s.offer[0]); else if (s.state === 'chest') s.skip(); else if (s.state === 'between') s.next(); else if (s.state === 'choice') s.advance(); else newDemo(); } }
-      else if (['cards', 'chest', 'between', 'choice', 'result', 'upgrades'].indexOf(mode) >= 0) { gdt = rdt * (mode === 'chest' ? 0 : mode === 'cards' ? 0.5 : 0.6); if (gdt) settle(s, gdt); drain(s, mode !== 'result' && mode !== 'upgrades'); }
+      else if (['cards', 'chest', 'choice', 'result', 'upgrades'].indexOf(mode) >= 0) { gdt = rdt * (mode === 'chest' ? 0 : mode === 'cards' ? 0.5 : 0.6); if (gdt) settle(s, gdt); drain(s, mode !== 'result' && mode !== 'upgrades'); }
       if (mode === 'fight') {
         if (s.state === 'fight' && now >= nextSave) saveRun();
         flow(s, rdt);
       }
-      if (mode === 'between' && waitingForArt) nextArtReady();
+      if (mode === 'upgrades' && sim && sim.state === 'between' && waitingForArt) nextArtReady();
       var t1 = performance.now();
       var fgdt = fx.stop > 0 && !noStop ? Math.max(gdt, rdt * 0.06) : gdt; // 멈춤이 막 걸린 화면에서도 이미 돈 규칙만큼은 이펙트가 늙는다
       fx.update(mode === 'pause' ? 0 : fgdt, mode === 'pause' || mode === 'stageIntro' && ui.rm ? 0 : rdt, s);
@@ -573,7 +601,7 @@
     if (e.key !== C.SAVE_KEY || !e.newValue) return;
     var n; try { n = JSON.parse(e.newValue); } catch (x) { return; }
     adopt(n);
-    if (ui && (mode === 'title' || mode === 'upgrades')) ui.screen(mode, { save: save });
+    if (ui && (mode === 'title' || mode === 'upgrades')) ui.screen(mode, { save: save, sim: sim, inRun: !!(sim && sim.state === 'between') });
   });
   // 저장소의 값을 이 창으로 옮긴다
   function adopt(n) {
@@ -617,8 +645,8 @@
   // 돌아온 창: 저장소를 다시 읽고, 그 사이 다른 창이 가져간 판이면 첫 화면으로 간다
   function comeBack() {
     reread();
-    if (sim && !ended) claim(function () { if (!run.owns(sim)) home(); });
-    else if (ui && (mode === 'title' || mode === 'upgrades')) { PG.Save.store(save); ui.screen(mode, { save: save }); }
+    if (sim && !ended) claim(function () { if (!run.owns(sim)) home(); else if (ui && mode === 'upgrades') ui.screen('upgrades', { save: save, sim: sim, inRun: sim.state === 'between' }); });
+    else if (ui && (mode === 'title' || mode === 'upgrades')) { PG.Save.store(save); ui.screen(mode, { save: save, sim: sim, inRun: !!(sim && sim.state === 'between') }); }
     last = performance.now();
   }
   function leave() {

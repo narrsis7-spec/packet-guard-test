@@ -3,7 +3,9 @@
   'use strict';
   PG.GRADE = {
     multiplier: { C: 0.8, B: 1, A: 1.3, S: 1.6 },
-    chips: { C: 3, B: 4, A: 5, S: 6 }
+    chips: { C: 8, B: 10, A: 12, S: 15 },
+    stageStep: 0.25,
+    bossMultiplier: 2.5
   };
   PG.scoreWaveGrade = function (sim) {
     var taken = sim._waveGradeTrack.taken;

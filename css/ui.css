@@ -247,7 +247,7 @@ html { font-size: min(5.208333vw, 9.259259vh); }
 @keyframes pg-in { from { opacity: 0; } }
 @keyframes pg-blink { 50% { opacity: .35; } }
 @keyframes pg-glow { from { opacity: .15; } to { opacity: .9; } }
-@keyframes pg-buzz { 0% { transform: translate(-.015rem, .01rem); } 50% { transform: translate(.018rem, -.012rem); } 100% { transform: translate(-.01rem, -.01rem); } }
+@keyframes pg-buzz { 0% { transform: translate(calc(-.015rem * var(--shake, 1)), calc(.01rem * var(--shake, 1))); } 50% { transform: translate(calc(.018rem * var(--shake, 1)), calc(-.012rem * var(--shake, 1))); } 100% { transform: translate(calc(-.01rem * var(--shake, 1)), calc(-.01rem * var(--shake, 1))); } }
 @keyframes pg-throb { 0%, 100% { transform: none; } 35% { transform: scale(1.09); } }
 @keyframes pg-beat { from { transform: scale(1); opacity: 1; } to { transform: scale(1.22, 1.4); opacity: 0; } }
 @keyframes pg-bob { 50% { transform: translateY(-.04rem); } }
